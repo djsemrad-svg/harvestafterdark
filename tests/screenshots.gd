@@ -1255,6 +1255,51 @@ func _ready() -> void:
 		await shot("61_tackle_details")
 		get_tree().quit()
 		return
+	if only == "invdrop":
+		main.ui.close_all()
+		Game.add_item("baseball_cap", 1, {"silent": true})
+		Game.add_item("wood", 12, {"silent": true})
+		var idx := -1
+		for i in Game.state.inventory.size():
+			if Game.state.inventory[i] != null and Game.state.inventory[i].id == "baseball_cap": idx = i
+		main.ui.open("journal", {"tab": "inventory", "sel": idx})
+		await frames(6)
+		await shot("inv_hat")
+		Game.equip_from(idx)
+		main.ui.open("journal", {"tab": "inventory", "eq": "head"})
+		await frames(6)
+		await shot("inv_worn")
+		get_tree().quit()
+		return
+	if only == "shopui":
+		# the shop windows as they are, with a few things in the pack to sell
+		main.ui.close_all()
+		Game.state.time = 720
+		Game.state.money = 1800
+		Game.grow_pack(24)
+		for id in ["parsnip", "egg", "copper_ore", "trout", "wood"]:
+			Game.add_item(id, 6, {"silent": true})
+		var views := [["general", {}], ["general", {"skey": "", "stab": "services"}], ["general", {"stab": "sell", "sslot": -1}], ["ranch", {"scat": "Animals"}], ["guild", {}], ["clinic", {}], ["baitshack", {}]]
+		var n := 0
+		for vw in views:
+			var sid: String = vw[0]
+			if not Data.shops.has(sid): continue
+			main.ui.close_all()
+			main.ui.open("shop", {"shop": sid})
+			for k in vw[1]: main.ui.overlay[k] = vw[1][k]
+			if vw[1].get("stab", "") == "sell":
+				for i in Game.state.inventory.size():
+					var st = Game.state.inventory[i]
+					if st != null and Game.shop_buys_item(sid, st.id):
+						main.ui.overlay.sslot = i
+						main.ui.overlay.sqty = int(st.qty)
+						break
+			main.ui.render_overlay()
+			await frames(6)
+			await shot("shopui_%d_%s" % [n, sid])
+			n += 1
+		get_tree().quit()
+		return
 	if only == "shops":
 		main.ui.close_all()
 		Game.state.time = 720

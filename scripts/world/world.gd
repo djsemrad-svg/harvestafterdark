@@ -591,6 +591,10 @@ func update_drops(dt: float) -> void:
 			continue
 		var to: Vector2 = (p + Vector2(0, -6)) - d.pos
 		var dist := to.length()
+		if d.get("hold", false):
+			# something you just dropped stays put until you've walked away from it
+			if dist > 26: d.hold = false
+			continue
 		if d.get("retrieve", false):
 			# a knife or axe you threw: it goes back into the weapon, not the pack
 			if dist < 12:

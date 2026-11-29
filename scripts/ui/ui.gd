@@ -2022,86 +2022,399 @@ func _move_stack(from: Array, to: Array, i: int, discover: bool) -> void:
 	render_overlay()
 
 # ---------------------------------------------------------------- shops and forge
+## A line from whoever keeps the shop, picked by the day.
+const SHOP_LINES := {
+	"general": ["Seeds, tools, odds and ends. If I haven't got it, you probably don't need it.", "Fresh stock came in this morning. Well, fresh-ish.", "Pay what's on the tag. I'm too old to haggle before lunch."],
+	"forge": ["Bars, tools, stones. Mind the sparks.", "If it's metal, I can probably fix it. Probably.", "Bring me something odd from the mine. I like odd."],
+	"ranch": ["Healthy animals, good hay. Treat them right and they'll treat you right.", "Feed first, then pet. In that order.", "Fences hold animals in. Love keeps them happy."],
+	"clinic": ["Bandages are cheaper than blood. Stock up.", "Clean every cut. I mean it.", "Come back in one piece, please."],
+	"workshop": ["If it's broken, it's a job. If it's a job, it costs.", "Parts, power, the odd miracle.", "Measure twice. Buy once."],
+	"guild": ["Gear for people who'd rather not get bitten.", "New arms come in every Monday.", "Pick something with reach. Trust me."],
+	"baitshack": ["Bait's fresh. The fish don't know that, but still.", "Early morning's best for bass.", "Mom's tackle still works fine. Mostly."],
+	"tavern": ["Sit down, eat something warm.", "Today's special is whatever we had the most of.", "Nobody leaves here hungry."],
+}
+
+## The shop menu: Buy, Services and Sell tabs; a list on the left and the chosen thing's details on the right.
+## overlay keys: stab (tab), scat (category filter), skey (chosen entry), sslot (chosen pack slot), sqty, buyback.
 func _shop_box(shop_id: String) -> Control:
 	var st: Dictionary = Game.state
 	var sh: Dictionary = Data.shops[shop_id]
-	var qty: int = overlay.get("qty", 1)
-	var h := K.hbox(8)
-	var buy := K.vbox(2)
-	var bh := K.hbox()
-	var bl := K.label("Buy", 8, K.WOOD_DARK)
-	bl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bh.add_child(bl)
-	for n in [1, 5, 10]:
-		var nn: int = n
-		var qb := K.button("x%d" % n, func():
-			overlay.qty = nn
-			render_overlay(), "small")
-		if qty == n: qb.modulate = Color(1.2, 1.2, 0.8)
-		bh.add_child(qb)
-	buy.add_child(bh)
-	var bl2 := K.vbox(2)
 	var stock := Game.shop_stock(shop_id)
-	for i in stock.size():
-		var e: Dictionary = stock[i]
-		var row := K.row_box()
+	var goods: Array = stock.filter(func(e): return not e.has("service") or e.service in ["animal", "coop"])
+	var services: Array = stock.filter(func(e): return e.has("service") and not e.service in ["animal", "coop"])
+	var tab: String = overlay.get("stab", "buy")
+	if tab == "services" and services.is_empty(): tab = "buy"
+	if tab == "buy" and goods.is_empty(): tab = "services" if not services.is_empty() else "sell"
+	var v := K.vbox(3)
+	# tabs
+	var tabs := K.hbox(2)
+	var tab_list := [["buy", "Buy"]]
+	if not services.is_empty(): tab_list.append(["services", "Services"])
+	tab_list.append(["sell", "Sell"])
+	for t in tab_list:
+		var tid: String = t[0]
+		var b := K.button(t[1], func():
+			overlay.stab = tid
+			overlay.erase("skey"); overlay.erase("sslot"); overlay.sqty = 1; overlay.err = ""
+			render_overlay(), "small", 52)
+		if tid == tab: b.modulate = Color(1.25, 1.2, 0.85)
+		tabs.add_child(b)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tabs.add_child(spacer)
+	v.add_child(tabs)
+	var body := K.hbox(6)
+	if tab == "sell":
+		body.add_child(_shop_sell_grid(shop_id))
+		body.add_child(_shop_sell_detail(shop_id))
+	else:
+		var list: Array = goods if tab == "buy" else services
+		body.add_child(_shop_list(list, tab == "buy"))
+		body.add_child(_shop_buy_detail(shop_id, list))
+	v.add_child(body)
+	return v
+
+func _shop_key(e: Dictionary) -> String:
+	return str(e.get("id", "")) + "|" + str(e.get("animal", "")) + "|" + str(e.get("service", "")) + "|" + str(e.get("name", ""))
+
+func _shop_cat(e: Dictionary) -> String:
+	if e.get("service", "") == "animal": return "Animals"
+	if e.get("service", "") == "coop": return "Buildings"
+	if e.has("id"): return Data.categories[Data.items[e.id].cat].label
+	return "Services"
+
+func _shop_icon(e: Dictionary) -> Texture2D:
+	match e.get("service", ""):
+		"pack_upgrade": return Art.get_icon("hiking_pack")
+		"animal": return Art.get_animal(e.animal, 0, "down", 0, true)
+		"coop": return Art.get_icon("coop_kit")
+		"house_repair", "house_upgrade": return Art.get_icon("builders_hammer")
+		"repair": return Art.get_icon("toolbox")
+		"treatment": return Art.get_icon("med_kit") if Data.items.has("med_kit") else Art.get_icon("bandage")
+		"contracts", "bounty": return Art.get_icon("conspiracy_note")
+	if e.has("id"): return Art.get_icon(e.id)
+	return Art.get_icon("scrap")
+
+func _shop_name(e: Dictionary) -> String:
+	return Data.items[e.id].name if e.has("id") and not e.has("name") else str(e.get("name", Data.items[e.id].name if e.has("id") else "?"))
+
+const SHOP_CAT_SHORT := {"Crafting Station": "Stations", "Ammunition": "Ammo", "Provisions": "Food", "Cooked Dish": "Dishes", "Farm Equipment": "Farm gear", "Placeable": "Things"}
+
+## The list: a column of categories, then one compact row per thing (icon, name, price).
+func _shop_list(list: Array, with_cats: bool) -> Control:
+	var st: Dictionary = Game.state
+	var v := K.vbox(2)
+	var cat: String = overlay.get("scat", "All")
+	var outer := K.hbox(3)
+	var row_w := 250
+	if with_cats:
+		var cats := ["All"]
+		for e in list:
+			var c := _shop_cat(e)
+			if not cats.has(c): cats.append(c)
+		if not cats.has(cat): cat = "All"
+		if cats.size() > 2:
+			var ch := K.vbox(1)
+			for c in cats:
+				var cc: String = c
+				var b := K.button(SHOP_CAT_SHORT.get(c, c), func():
+					overlay.scat = cc
+					overlay.erase("skey")
+					overlay.sqty = 1
+					render_overlay(), "small", 50)
+				if c == cat: b.modulate = Color(1.25, 1.2, 0.85)
+				ch.add_child(b)
+			outer.add_child(ch)
+			row_w = 196
+	var rows := K.vbox(1)
+	var key: String = overlay.get("skey", "")
+	var shown := list.filter(func(e): return cat == "All" or _shop_cat(e) == cat)
+	if not shown.is_empty() and not shown.any(func(e): return _shop_key(e) == key):
+		key = _shop_key(shown[0])
+		overlay.skey = key
+	for e in shown:
+		var ent: Dictionary = e
+		var k := _shop_key(e)
+		var b := Button.new()
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(row_w, 16)
+		var chosen := k == key
+		var bg := Color("#fff4d6") if chosen else K.PARCH_2
+		var sbn := K.sb(bg, Color("#e8402a") if chosen else K.PARCH_3, 1, 2, Color(0, 0, 0, 0), 0, 1)
+		b.add_theme_stylebox_override("normal", sbn)
+		b.add_theme_stylebox_override("pressed", sbn)
+		var sbh: StyleBoxFlat = sbn.duplicate()
+		sbh.border_color = K.GOLD
+		b.add_theme_stylebox_override("hover", sbh)
+		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 		var rh := K.hbox(3)
-		var owned: bool = e.get("service", "") == "backpack" and st.flags.get("backpack", false)
-		if e.get("service", "") == "pack_upgrade":
-			rh.add_child(K.icon(Art.get_icon("hiking_pack"), 14))
-		if e.get("service", "") == "pack_upgrade": pass
-		elif e.has("id"): rh.add_child(K.icon(Art.get_icon(e.id), 14))
-		elif e.get("service", "") == "animal": rh.add_child(K.icon(Art.get_animal(e.animal, 0, "down", 0, true), 14))
-		elif e.get("service", "") == "coop": rh.add_child(K.icon(Art.get_icon("coop_kit"), 14))
-		else: rh.add_child(K.label("★", 10, K.GOLD))
-		var nm := K.rich("[b]%s[/b]%s\n[font_size=5][color=#5c3a1c]%s[/color][/font_size]" % [Data.items[e.id].name if e.has("id") else e.name, " [color=#b3392e]SALE[/color]" if e.sale else "", Data.items[e.id].desc if e.has("id") else e.desc], 6)
-		nm.custom_minimum_size.x = 110
+		rh.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		rh.offset_left = 2; rh.offset_right = -3
+		rh.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var ic := K.icon(_shop_icon(e), 14)
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rh.add_child(ic)
+		var nm := K.label(_shop_name(e), 6)
+		nm.clip_text = true
 		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		rh.add_child(nm)
-		var pl := K.rich(("[s]%d[/s] " % e.price if e.sale else "") + "[b]%d[/b]" % e.final_price, 6)
-		pl.autowrap_mode = TextServer.AUTOWRAP_OFF      # without this the price was squeezed to one pixel wide
-		rh.add_child(pl)
-		if owned:
-			rh.add_child(K.label("Owned", 6, K.INK_SOFT))
-		else:
-			var q: int = 1 if e.has("service") else qty
-			var entry := e
-			var b := K.button("Buy" + (" %d" % q if q > 1 else ""), func():
-				overlay.err = Game.shop_buy(shop_id, entry, q)
-				render_overlay(), "small")
-			b.disabled = int(st.money) < e.final_price * q
-			rh.add_child(b)
-		row.add_child(rh)
-		bl2.add_child(row)
-	buy.add_child(K.scroll(bl2, 150))
-	buy.custom_minimum_size.x = 210
-	h.add_child(buy)
-	var sell := K.vbox(2)
-	sell.add_child(K.label("Sell", 8, K.WOOD_DARK))
-	var sl := K.vbox(2)
-	var any := false
+		if e.get("sale", false):
+			var sl := K.label("SALE", 6, K.DANGER)
+			sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			rh.add_child(sl)
+		var afford: bool = int(st.money) >= int(e.final_price)
+		var pr := K.label("%s g" % _num(int(e.final_price)), 6, Color("#6a4a10") if afford else K.DANGER)
+		pr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rh.add_child(pr)
+		b.add_child(rh)
+		b.pressed.connect(func():
+			overlay.skey = k
+			overlay.sqty = 1
+			overlay.err = ""
+			render_overlay())
+		b.tooltip_text = "Right-click to buy one" if ent.has("id") and not ent.has("service") else ""
+		b.gui_input.connect(func(ev):
+			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_RIGHT and ent.has("id") and not ent.has("service"):
+				overlay.skey = k
+				overlay.err = Game.shop_buy(_shop_id_now(), ent, 1)
+				render_overlay())
+		rows.add_child(b)
+	if shown.is_empty():
+		rows.add_child(K.label("Nothing here today.", 6, K.INK_SOFT))
+	v.add_child(K.scroll(rows, 134))
+	outer.add_child(v)
+	return outer
+
+func _shop_id_now() -> String:
+	return "forge" if overlay.get("type", "") == "forge" else str(overlay.get("shop", ""))
+
+## Largest number of this item that fits in the pack.
+func _room_for(id: String, cap: int) -> int:
+	var lo := 0
+	var hi := cap
+	while lo < hi:
+		var mid := (lo + hi + 1) / 2
+		if Game.can_fit(id, mid): lo = mid
+		else: hi = mid - 1
+	return lo
+
+func _qty_stepper(q: int, mx: int) -> HBoxContainer:
+	var h := K.hbox(2)
+	var set_q := func(n: int):
+		overlay.sqty = clampi(n, 1, maxi(1, mx))
+		render_overlay()
+	var minus := K.button("-", func(): set_q.call(q - 1), "small", 16)
+	minus.disabled = q <= 1
+	h.add_child(minus)
+	var ql := K.label(str(q), 7)
+	ql.custom_minimum_size.x = 20
+	ql.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	h.add_child(ql)
+	var plus := K.button("+", func(): set_q.call(q + 1), "small", 16)
+	plus.disabled = q >= mx
+	h.add_child(plus)
+	var five := K.button("+5", func(): set_q.call(q + 5), "small")
+	five.disabled = q >= mx
+	h.add_child(five)
+	var mb := K.button("Max", func(): set_q.call(mx), "small")
+	mb.disabled = q >= mx
+	h.add_child(mb)
+	return h
+
+## Extra facts for the details box: how a seed grows, what food restores, a weapon's numbers.
+func _shop_facts(id: String) -> String:
+	var it: Dictionary = Data.items[id]
+	var lines := []
+	if it.has("crop") and Data.crops.has(it.crop):
+		var cr: Dictionary = Data.crops[it.crop]
+		var seas: String = ", ".join(cr.seasons.map(func(x): return str(x).capitalize()))
+		var right_now: bool = cr.seasons.has(Game.season())
+		lines.append("[color=%s]Grows in %s[/color] · ready in %d days%s" % ["#3f7a2c" if right_now else "#b3392e", seas, int(cr.days), (" · regrows every %d days" % int(cr.regrow)) if int(cr.get("regrow", 0)) > 0 else ""])
+		lines.append("Sells for about %d" % int(cr.get("sell", 0)))
+	if it.has("edible"):
+		var e: Dictionary = it.edible
+		var parts := []
+		if e.get("energy", 0): parts.append("%d energy" % e.energy)
+		if e.get("hp", 0): parts.append("%d health" % e.hp)
+		if Game.is_survivor() and e.get("hunger", 0): parts.append("%d hunger" % e.hunger)
+		if Game.is_survivor() and e.get("thirst", 0): parts.append("%d thirst" % e.thirst)
+		if not parts.is_empty(): lines.append("Restores " + ", ".join(parts))
+	return "\n".join(lines)
+
+func _shop_buy_detail(shop_id: String, list: Array) -> Control:
+	var st: Dictionary = Game.state
+	var box := K.row_box(Color("#fbe9c4"))
+	box.custom_minimum_size = Vector2(150, 0)
+	var v := K.vbox(3)
+	var key: String = overlay.get("skey", "")
+	var found := list.filter(func(e): return _shop_key(e) == key)
+	if found.is_empty():
+		v.add_child(K.label("Pick something on the left to see it here.", 6, K.INK_SOFT, true))
+		box.add_child(v)
+		return box
+	var e: Dictionary = found[0]
+	var outer_v := v
+	v = K.vbox(3)
+	var hh := K.hbox(4)
+	hh.add_child(K.icon(_shop_icon(e), 32))
+	var tv := K.vbox(0)
+	var t := K.label(_shop_name(e), 7, null, true)
+	t.custom_minimum_size.x = 104
+	tv.add_child(t)
+	var cl := K.label(_shop_cat(e), 6, Color(Data.categories[Data.items[e.id].cat].color) if e.has("id") and not e.has("service") else K.INK_SOFT)
+	tv.add_child(cl)
+	hh.add_child(tv)
+	v.add_child(hh)
+	if e.has("id") and not e.has("service") and (Data.items[e.id].has("weapon") or Data.items[e.id].has("gear")):
+		var gi := K.rich(gear_info({"id": e.id, "qty": 1}), 5)
+		gi.custom_minimum_size.x = 140
+		v.add_child(gi)
+	else:
+		var dtext := str(e.get("desc", Data.items[e.id].desc if e.has("id") else ""))
+		if e.has("mats"):
+			# the materials are listed below with what you have, so leave them out of the description
+			var rx := RegEx.create_from_string("\\s*Needs [^.]*\\.")
+			dtext = rx.sub(dtext, "", true)
+		var desc := K.label(dtext, 6, null, true)
+		desc.custom_minimum_size.x = 140
+		v.add_child(desc)
+	if e.has("id") and not e.has("service"):
+		var facts := _shop_facts(e.id)
+		if facts != "":
+			var fr := K.rich(facts, 6)
+			fr.custom_minimum_size.x = 140
+			v.add_child(fr)
+		v.add_child(K.label("In your pack: %d" % Game.count_item(e.id), 6, K.INK_SOFT))
+	if e.has("mats"):
+		var mt := []
+		for m in e.mats:
+			var have := Game.count_item(m[0])
+			mt.append("[color=%s]%d %s (have %d)[/color]" % ["#3f7a2c" if have >= int(m[1]) else "#b3392e", int(m[1]), Data.items[m[0]].name, have])
+		var mr := K.rich("Also needs: " + ", ".join(mt), 6)
+		mr.custom_minimum_size.x = 140
+		v.add_child(mr)
+	var price := int(e.final_price)
+	if e.get("sale", false):
+		v.add_child(K.rich("[color=#b3392e]On sale today[/color] (was %d)" % int(e.price), 6))
+	outer_v.add_child(K.scroll(v, 96))
+	v = outer_v
+	var is_goods: bool = e.has("id") and not e.has("service")
+	var q := 1
+	var why := ""
+	if is_goods:
+		var by_money: int = int(st.money) / maxi(1, price)
+		var mx: int = mini(99, mini(by_money, _room_for(e.id, 99)))
+		q = clampi(int(overlay.get("sqty", 1)), 1, maxi(1, mx))
+		v.add_child(_qty_stepper(q, mx))
+		if _room_for(e.id, 1) < 1: why = "No room in your pack."
+	if int(st.money) < price * q: why = "Not enough gold."
+	var total := K.hbox(4)
+	var tl := K.label("Total", 7)
+	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	total.add_child(tl)
+	total.add_child(K.label("%s g" % _num(price * q), 8, Color("#6a4a10") if why == "" else K.DANGER))
+	v.add_child(total)
+	var bb := K.button(("Buy %d" % q) if q > 1 else ("Buy" if is_goods else str(e.get("verb", "Get"))), func():
+		overlay.err = Game.shop_buy(shop_id, e, q)
+		if overlay.err == "" and is_goods:
+			overlay.sqty = 1
+			toast("Bought %d %s" % [q, _shop_name(e)], e.id)
+		render_overlay(), "big")
+	bb.disabled = why != ""
+	v.add_child(bb)
+	if why != "": v.add_child(K.label(why, 6, K.DANGER))
+	box.add_child(v)
+	return box
+
+## Sell: your whole pack as a grid; things this shop won't take are faded.
+func _shop_sell_grid(shop_id: String) -> Control:
+	var st: Dictionary = Game.state
+	var sh: Dictionary = Data.shops[shop_id]
+	var v := K.vbox(3)
+	v.add_child(K.label("%s buys: %s" % [sh.name, ", ".join(sh.buys.map(func(c): return Data.categories[c].label))], 6, K.INK_SOFT, true))
+	var g := GridContainer.new()
+	g.columns = 12
+	g.add_theme_constant_override("h_separation", 1)
+	g.add_theme_constant_override("v_separation", 1)
+	var chosen: int = overlay.get("sslot", -1)
 	for i in st.inventory.size():
 		var s = st.inventory[i]
-		if s == null or not Game.shop_buys_item(shop_id, s.id): continue
-		any = true
 		var idx: int = i
-		var row := K.row_box()
-		var rh := K.hbox(3)
-		rh.add_child(K.icon(Art.get_icon(s.id), 14))
-		var nm := K.label("%s x%d" % [Data.items[s.id].name, s.qty], 6)
-		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		rh.add_child(nm)
-		rh.add_child(K.label(str(Game.sell_price(s)), 6, Color("#6a4a10")))
-		rh.add_child(K.button("1", func(): Game.shop_sell(shop_id, idx, 1); render_overlay(), "small"))
-		rh.add_child(K.button("All", func(): Game.shop_sell(shop_id, idx, 999); render_overlay(), "small"))
-		row.add_child(rh)
-		sl.add_child(row)
-	if not any:
-		sl.add_child(K.label("%s buys: %s. You have nothing they want right now." % [sh.name, ", ".join(sh.buys.map(func(c): return Data.categories[c].label))], 6, K.INK_SOFT, true))
-	sell.add_child(K.scroll(sl, 150))
-	sell.custom_minimum_size.x = 170
-	h.add_child(sell)
-	return h
+		var ok: bool = s != null and Game.shop_buys_item(shop_id, s.id)
+		var tier := Game.tool_tier(Data.items[s.id].tool) if (s != null and Data.items[s.id].has("tool")) else 0
+		var sl := K.slot(s, func(_b):
+			overlay.sslot = idx
+			overlay.sqty = int(st.inventory[idx].qty) if st.inventory[idx] != null else 1
+			overlay.err = ""
+			render_overlay(), tier, chosen == i, s != null and not ok, 20)
+		if s != null and not ok: sl.tooltip_text = "%s won't buy this." % sh.name
+		g.add_child(sl)
+	v.add_child(g)
+	var bk = overlay.get("buyback")
+	if bk != null and bk.shop == shop_id:
+		var bh := K.hbox(4)
+		var bl := K.label("Sold by mistake? %s x%d" % [Data.items[bk.stack.id].name, int(bk.stack.qty)], 6, K.INK_SOFT)
+		bl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bh.add_child(bl)
+		var b := K.button("Buy back (%s g)" % _num(int(bk.price)), func():
+			overlay.err = Game.shop_buyback(bk.stack, int(bk.price))
+			if overlay.err == "": overlay.erase("buyback")
+			render_overlay(), "small")
+		b.disabled = int(st.money) < int(bk.price)
+		bh.add_child(b)
+		v.add_child(bh)
+	return v
+
+func _shop_sell_detail(shop_id: String) -> Control:
+	var st: Dictionary = Game.state
+	var box := K.row_box(Color("#fbe9c4"))
+	box.custom_minimum_size = Vector2(150, 0)
+	var v := K.vbox(3)
+	var idx: int = overlay.get("sslot", -1)
+	var s = st.inventory[idx] if idx >= 0 and idx < st.inventory.size() else null
+	if s == null:
+		v.add_child(K.label("Click something in your pack to sell it.", 6, K.INK_SOFT, true))
+		var total := 0
+		for x in st.inventory:
+			if x != null and Game.shop_buys_item(shop_id, x.id): total += Game.sell_price(x) * int(x.qty)
+		if total > 0:
+			v.add_child(K.label("Everything they'd take: %s g" % _num(total), 6, K.INK_SOFT, true))
+		box.add_child(v)
+		return box
+	var it: Dictionary = Data.items[s.id]
+	var hh := K.hbox(4)
+	hh.add_child(K.icon(Art.get_icon(s.id, Game.tool_tier(it.tool) if it.has("tool") else 0), 32))
+	var qn := Game.quality_of(s)
+	var t := K.rich("[b]%s%s[/b]\nx%d" % ["[color=%s]%s[/color] " % [FarmCare.QUALITY_COLOR[qn], FarmCare.QUALITY[qn]] if qn > 0 else "", Game.item_display_name(s.id), int(s.qty)], 7)
+	t.custom_minimum_size.x = 104
+	hh.add_child(t)
+	v.add_child(hh)
+	if not Game.shop_buys_item(shop_id, s.id):
+		v.add_child(K.label("%s doesn't buy this." % Data.shops[shop_id].name, 6, K.DANGER, true))
+		box.add_child(v)
+		return box
+	var each := Game.sell_price(s)
+	v.add_child(K.label("They pay %s g each" % _num(each), 6))
+	var q := clampi(int(overlay.get("sqty", int(s.qty))), 1, int(s.qty))
+	v.add_child(_qty_stepper(q, int(s.qty)))
+	var total := K.hbox(4)
+	var tl := K.label("You get", 7)
+	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	total.add_child(tl)
+	total.add_child(K.label("%s g" % _num(each * q), 8, Color("#6a4a10")))
+	v.add_child(total)
+	var sb := K.button("Sell %d" % q, func():
+		var copy: Dictionary = s.duplicate(true)
+		copy.qty = q
+		Game.shop_sell(shop_id, idx, q)
+		overlay.buyback = {"shop": shop_id, "stack": copy, "price": each * q}
+		if st.inventory[idx] == null: overlay.erase("sslot")
+		overlay.sqty = 1
+		render_overlay(), "big")
+	v.add_child(sb)
+	box.add_child(v)
+	return box
 
 func _shop_head(owner: Variant, title: String, sub: String) -> HBoxContainer:
 	var h := K.hbox(6)
@@ -2123,7 +2436,7 @@ func _shop_head(owner: Variant, title: String, sub: String) -> HBoxContainer:
 
 func _ov_shop() -> Control:
 	var sh: Dictionary = Data.shops[overlay.shop]
-	var pw := _window("", 410)
+	var pw := _window("", 440)
 	var v: VBoxContainer = pw[1]
 	if sh.get("resident", false):        # a shopkeeper who isn't a neighbour (Mabel at the Curio Cabinet)
 		v.add_child(_shop_head(sh.look, sh.name, "%s · Open %s to %s · Closed %s" % [sh.keeper, Game.fmt_time(sh.open), Game.fmt_time(sh.close), ", ".join(sh.closed_days)]))
@@ -2131,6 +2444,12 @@ func _ov_shop() -> Control:
 		v.add_child(_shop_head(sh.look if not sh.look.is_empty() else Data.npcs[sh.owner].look, sh.name, "%s · Here today until %s" % [sh.keeper, Game.fmt_time(sh.close)]))
 	else:
 		v.add_child(_shop_head(sh.owner, sh.name, "%s · Open %s to %s · Closed %s" % [Data.npcs[sh.owner].name, Game.fmt_time(sh.open), Game.fmt_time(sh.close), ", ".join(sh.closed_days)]))
+	var lines: Array = SHOP_LINES.get(str(overlay.shop), [])
+	if not lines.is_empty():
+		# the keeper's line sits under the hours in the header
+		var head: HBoxContainer = v.get_child(v.get_child_count() - 1)
+		var tv: VBoxContainer = head.get_child(1)
+		tv.add_child(K.label("\"%s\"" % lines[int(Game.state.day) % lines.size()], 6, K.MOSS))
 	v.add_child(_shop_box(overlay.shop))
 	if overlay.get("err", "") != "": v.add_child(K.label(overlay.err, 7, K.DANGER))
 	v.add_child(_close_btn("Leave"))
@@ -2446,6 +2765,13 @@ func _tab_inventory() -> Control:
 			overlay.erase("pick"); overlay.erase("sel")
 			overlay.eq = sname
 			render_overlay(), 0, overlay.get("eq", "") == slot, false, 20)
+		if es != null:
+			gsl.tooltip_text = "%s: click to see it, right-click to take it off" % Data.items[es.id].name
+			gsl.gui_input.connect(func(ev):
+				if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_RIGHT:
+					if Game.unequip(sname): Sfx.play("pickup")
+					overlay.erase("eq")
+					render_overlay())
 		sv.add_child(gsl)
 		sv.add_child(K.label(Arsenal.SLOT_NAMES[slot], 5, K.INK_SOFT))
 		gslots.add_child(sv)
@@ -2468,7 +2794,7 @@ func _tab_inventory() -> Control:
 	if sel == null and eq_slot != "":
 		dv.add_child(K.label("Nothing worn on your %s. Click clothing or armour in your pack, then Wear." % Arsenal.SLOT_NAMES[eq_slot].to_lower(), 6, K.INK_SOFT, true))
 	elif sel == null:
-		dv.add_child(K.label("Click an item to see details. Drag an item to another slot to move it, or onto the bin to throw it away (clicking two slots in a row works too). The top row is your toolbar.", 6, K.INK_SOFT, true))
+		dv.add_child(K.label("Click an item to see details, and to drop it or throw it away. Drag an item to another slot to move it, or onto the bin to throw it away (clicking two slots in a row works too). Right-click something you're wearing to take it off. The top row is your toolbar.", 6, K.INK_SOFT, true))
 	else:
 		var it: Dictionary = Data.items[sel.id]
 		var fl := Game.item_flags(sel.id)
@@ -2512,7 +2838,7 @@ func _tab_inventory() -> Control:
 		if fl.donatable: tags.append("[bgcolor=#7a4aa0][color=white] Collectible [/color][/bgcolor]")
 		if fl.placeable: tags.append("[bgcolor=#4a7a6a][color=white] Placeable [/color][/bgcolor]")
 		if fl.plantable: tags.append("[bgcolor=#3f7a2c][color=white] Plantable [/color][/bgcolor]")
-		if fl.tool or fl.weapon: tags.append("[bgcolor=#3f6fb5][color=white] Equipment (protected) [/color][/bgcolor]")
+		if fl.tool or fl.weapon: tags.append("[bgcolor=#3f6fb5][color=white] %s [/color][/bgcolor]" % ("Tool (kept safe)" if fl.protected else "Equipment"))
 		if Data.recipes.any(func(r): return r.inputs.any(func(p): return Game.matches(p[0], sel.id))): tags.append("[bgcolor=#6a5a4a][color=white] Crafting ingredient [/color][/bgcolor]")
 		dv.add_child(K.rich(" ".join(tags), 5))
 		var br := K.hbox()
@@ -2534,8 +2860,20 @@ func _tab_inventory() -> Control:
 				if s2 != null: Game.eat_item(s2.id)
 				overlay.erase("pick")
 				render_overlay(), "small"))
-		if not fl.protected:
-			br.add_child(K.button("Discard 1", func(): _ask_discard(sidx, 1), "danger"))
+		if not fl.protected and sidx >= 0:
+			var many: bool = int(sel.qty) > 1
+			br.add_child(K.button("Drop 1" if many else "Drop", func():
+				Game.drop_from_slot(sidx, 1)
+				if Game.state.inventory[sidx] == null: overlay.erase("sel"); overlay.erase("pick")
+				render_overlay(), "small"))
+			if many:
+				br.add_child(K.button("Drop all", func():
+					Game.drop_from_slot(sidx, 999)
+					overlay.erase("sel"); overlay.erase("pick")
+					render_overlay(), "small"))
+			br.add_child(K.button("Throw away", func(): _ask_discard(sidx, int(sel.qty)), "danger"))
+		elif fl.protected:
+			dv.add_child(K.label("You need this, so it can't be dropped or thrown away.", 5, K.INK_SOFT, true))
 		dv.add_child(br)
 	det.add_child(dv)
 	h.add_child(det)

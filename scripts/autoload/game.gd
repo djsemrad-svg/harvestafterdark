@@ -326,9 +326,12 @@ func sort_inventory() -> void:
 func item_flags(id: String) -> Dictionary:
 	var it: Dictionary = Data.items[id]
 	var cat: Dictionary = Data.categories[it.cat]
+	# Nov 29: weapons and clothing can be dropped or thrown away (Daniel couldn't get rid of a hat);
+	# tools and quest items still can't, so you can't lose something you need
+	var keep: bool = cat.get("protected", false) and not it.cat in ["weapon", "gear"]
 	return {
 		"sellable": it.price > 0 and not cat.get("protected", false),
-		"edible": it.has("edible"), "donatable": cat.get("donatable", false), "protected": cat.get("protected", false),
+		"edible": it.has("edible"), "donatable": cat.get("donatable", false), "protected": keep,
 		"placeable": it.has("place"), "plantable": it.has("crop") and it.cat == "seed", "tool": it.has("tool"), "weapon": it.has("weapon"),
 		"giftable": not cat.get("protected", false) and it.cat != "placeable",
 	}
@@ -698,6 +701,7 @@ func write_save() -> bool:
 	if sandbox_on():
 		return true      # the weapons sandbox never touches your saves
 	state.saved_at = Time.get_unix_time_from_system()
+	_keep_dropped()
 	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
 	var path := slot_path(state.mode, int(state.slot))
 	var f := FileAccess.open(path + ".tmp", FileAccess.WRITE)
@@ -841,6 +845,7 @@ func build_persistent_maps() -> void:
 		else:
 			state.maps_dyn[id] = {"objects": m.objects, "soil": m.soil}
 		if m.layout != "": state.maps_dyn[id].layout = m.layout
+	_restore_dropped()
 	sync_gates()
 	Terrain.setup(maps)
 	Festivals.setup(maps)
@@ -1039,6 +1044,43 @@ func change_map(id: String, tx: int, ty: int, dir: String, opts := {}) -> void:
 		else: label = Data.location_names.get(id, "")
 		if label != "" and ui:
 			ui.banner(label)
+
+## Things you dropped stay where they fell, even after saving and loading (kept in maps_dyn[map].dropped).
+func _keep_dropped() -> void:
+	for id in maps:
+		if not state.maps_dyn.has(id): continue
+		var keep := []
+		for d in maps[id].drops:
+			if d.get("dropped", false):
+				keep.append({"id": d.id, "qty": int(d.qty), "x": float(d.pos.x), "y": float(d.pos.y), "extra": d.get("extra", {})})
+		if keep.is_empty(): state.maps_dyn[id].erase("dropped")
+		else: state.maps_dyn[id].dropped = keep
+
+func _restore_dropped() -> void:
+	for id in maps:
+		if not state.maps_dyn.has(id): continue
+		for d in state.maps_dyn[id].get("dropped", []):
+			if not Data.items.has(str(d.id)): continue
+			maps[id].drops.append({"id": str(d.id), "qty": int(d.qty), "pos": Vector2(float(d.x), float(d.y)), "z": 0.0, "vz": 0.0,
+				"vel": Vector2.ZERO, "t": 1.0, "dropped": true, "extra": d.get("extra", {})})
+
+## Drops a stack (or part of it) from the pack at your feet. You can pick it up again by walking back over it.
+func drop_from_slot(i: int, n: int) -> bool:
+	var s = inv()[i] if i >= 0 and i < inv().size() else null
+	if s == null or n <= 0 or map == null or player == null:
+		return false
+	if item_flags(s.id).protected:
+		toast("You'd better keep the %s." % Data.items[s.id].name, s.id, "warn")
+		return false
+	n = mini(n, int(s.qty))
+	var extra := stack_extras(s)
+	var face := {"left": Vector2(-10, 0), "right": Vector2(10, 0), "up": Vector2(0, -8), "down": Vector2(0, 8)}.get(str(player.get("dir", "down")), Vector2.ZERO) as Vector2
+	map.drops.append({"id": s.id, "qty": n, "pos": player.pos + face + Vector2(0, -2), "z": 4.0, "vz": 30.0, "vel": face * 2.0, "t": 0.0,
+		"dropped": true, "hold": true, "extra": extra})
+	remove_from_slot(i, n)
+	Sfx.play("drop")
+	toast("Dropped %d %s" % [n, Data.items[s.id].name], s.id)
+	return true
 
 ## Leaving a map: knives, axes and javelins you threw come back with you.
 func _recover_thrown() -> void:
@@ -3436,6 +3478,20 @@ func shop_sell(shop_id: String, slot: int, qty: int) -> void:
 	state.stats.earned = int(state.stats.earned) + gain
 	remove_from_slot(slot, qty)
 	Sfx.play("coin")
+
+## Buying back a stack you just sold, for what you were paid for it.
+func shop_buyback(stack: Dictionary, price: int) -> String:
+	if int(state.money) < price:
+		Sfx.play("error")
+		return "Not enough gold."
+	if not can_fit(stack.id, int(stack.qty), null, stack_extras(stack)):
+		Sfx.play("error")
+		return "No room in your pack."
+	add_item(stack.id, int(stack.qty), {"silent": true, "extra": stack_extras(stack)})
+	state.money = int(state.money) - price
+	state.stats.earned = maxi(0, int(state.stats.earned) - price)
+	Sfx.play("coin")
+	return ""
 
 # ================================================================ Varga Forge
 ## Cracking a geode yourself with a Builder's Hammer: no fee.

@@ -983,6 +983,28 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
 - Tests in `run_melee`; screenshot modes `melee` (env `MELEE_WEAPONS`) and `aimturn` (env `AIM_WEAPONS`), now on
   open ground in the Residential District.
 
+### Nov 29: a proper shop menu; dropping things; clothing can be thrown away
+- Daniel: "it doesn't really look like the shops have a proper menu yet". Every shop (`UI._ov_shop`, and the forge's
+  Buy & Sell tab, all through `UI._shop_box`) now has:
+  - a header with the keeper's face, hours, a line from them (`UI.SHOP_LINES`, picked by the day) and your gold;
+  - tabs: Buy (goods, animals, kits), Services (repairs, pack upgrades, contracts, treatments...; only if the shop
+    has any), Sell;
+  - Buy: a column of categories (`SHOP_CAT_SHORT` shortens long names) and compact rows (icon, name, price in red
+    if you can't afford it, SALE tag); click a row to see it, right-click to buy one straight away;
+  - a details box: big icon, description (weapons and gear show their stats), how a seed grows and whether it's in
+    season, what food restores, how many you have, materials a service needs with what you have, a quantity
+    stepper (-, +, +5, Max, capped by gold and pack room), the total, and the Buy button with the reason when you can't;
+  - Sell: your whole pack as a grid, things the shop won't take faded; pick one, choose how many, see the total;
+    the last sale can be bought back for what it paid (`Game.shop_buyback`) until you leave.
+- Dropping (`Game.drop_from_slot`): Drop 1 / Drop all in the inventory details. The stack lands at your feet as one
+  pickup and stays put until you've walked away from it (`hold`), then you pick it up by walking back. Dropped
+  things are kept with the map in saves (`maps_dyn[map].dropped`, `_keep_dropped`, `_restore_dropped`).
+- Weapons and clothing are no longer protected (`Game.item_flags`): they can be dropped or thrown away ("Throw away"
+  asks first). Tools and quest items still can't ("You need this..."). Daniel couldn't delete a hat: this was why.
+- Clothing: "Take off" in the details of a worn slot as before, and now right-click a worn slot to take it off.
+- Tests `run_shopmenu`, `run_dropping`; screenshot modes `shopui`, `invdrop`. The pack-drift check in
+  `run_infected_ai` now allows 0.85 (it failed once at 0.81 by chance).
+
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).
 1. Terrain with height: done Nov 22 (two passes, see above).

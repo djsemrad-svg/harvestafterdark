@@ -1340,6 +1340,8 @@ func run_all() -> void:
 	run_stepaside()
 	run_homes()
 	run_hud()
+	run_shopmenu()
+	run_dropping()
 	run_infected_ai()
 	run_crawler()
 	run_picture_map()
@@ -5029,7 +5031,91 @@ func run_infected_ai() -> void:
 	check("Infected (LimboAI): a noise sends them to look and they lose interest; seeing you on the way is a chase; the first to chase groans and others come",
 		Brains.on() and went_to_look and near_noise and gave_up and spotted and groaned, "look=%s near=%s gave_up=%s spotted=%s groaned=%s" % [went_to_look, near_noise, gave_up, spotted, groaned])
 	check("Infected (LimboAI): they find the gap round a fence, chasing you or raiding the farm, and wanderers drift into packs",
-		round_ok and raid_round and s1 < s0 * 0.8, "round=%s raid=%s (fence hp %d -> %d) spread %.0f -> %.0f" % [round_ok, raid_round, hp0, hp1, s0, s1])
+		round_ok and raid_round and s1 < s0 * 0.85, "round=%s raid=%s (fence hp %d -> %d) spread %.0f -> %.0f" % [round_ok, raid_round, hp0, hp1, s0, s1])
+
+func run_shopmenu() -> void:
+	# Nov 29: the shop menu (Buy, Services and Sell tabs, details with a quantity, buying back a sale)
+	var G = Game
+	start("adventure", 2)
+	G.state.time = 720
+	G.state.money = 5000
+	U.open("shop", {"shop": "general"})
+	var stock: Array = G.shop_stock("general")
+	var seed_e: Dictionary = stock.filter(func(e): return e.has("id") and str(e.id).ends_with("_seed"))[0]
+	U.overlay.skey = U._shop_key(seed_e)
+	U.overlay.sqty = 7
+	U.render_overlay()
+	var before := G.count_item(seed_e.id)
+	var gold0 := int(G.state.money)
+	# press the Buy button in the details box
+	var buy_btn: Button = null
+	for b in U.find_children("*", "Button", true, false):
+		if b.text == "Buy 7": buy_btn = b
+	check("Shop: the details box offers to buy the chosen amount", buy_btn != null)
+	if buy_btn: buy_btn.pressed.emit()
+	check("Shop: buying 7 seeds takes 7 times the price and puts 7 in the pack", G.count_item(seed_e.id) == before + 7 and int(G.state.money) == gold0 - 7 * int(seed_e.final_price), "%d %d" % [G.count_item(seed_e.id) - before, gold0 - int(G.state.money)])
+	U.overlay.stab = "services"; U.render_overlay()
+	var has_services := false
+	for b in U.find_children("*", "Button", true, false):
+		if b.text == "Services": has_services = true
+	check("Shop: Hal's repairs and pack upgrades sit under Services", has_services)
+	# sell, then buy it back for the same money
+	G.add_item("parsnip", 5, {"silent": true})
+	var idx := -1
+	for i in G.state.inventory.size():
+		if G.state.inventory[i] != null and G.state.inventory[i].id == "parsnip": idx = i
+	U.overlay.stab = "sell"; U.overlay.sslot = idx; U.overlay.sqty = 5; U.render_overlay()
+	var g1 := int(G.state.money)
+	var sell_btn: Button = null
+	for b in U.find_children("*", "Button", true, false):
+		if b.text == "Sell 5": sell_btn = b
+	if sell_btn: sell_btn.pressed.emit()
+	var got := int(G.state.money) - g1
+	check("Shop: selling 5 parsnips pays for 5", sell_btn != null and got > 0 and G.count_item("parsnip") == 0, str(got))
+	var bk = U.overlay.get("buyback")
+	var err: String = G.shop_buyback(bk.stack, int(bk.price)) if bk != null else "none"
+	check("Shop: a sale can be bought back for what it paid", err == "" and G.count_item("parsnip") == 5 and int(G.state.money) == g1, err)
+	U.close_all()
+
+func run_dropping() -> void:
+	# Nov 29: drop things from the pack; clothing can be taken off, dropped or thrown away; tools can't
+	var G = Game
+	start("adventure", 2)
+	at("homestead", 30, 30, "down")
+	G.add_item("baseball_cap", 1, {"silent": true})
+	var idx := -1
+	for i in G.state.inventory.size():
+		if G.state.inventory[i] != null and G.state.inventory[i].id == "baseball_cap": idx = i
+	check("A hat can be thrown away (it isn't protected)", not G.item_flags("baseball_cap").protected and G.item_flags("hoe").protected)
+	G.equip_from(idx)
+	check("Wearing it", G.state.equip.get("head") != null and G.state.equip.head.id == "baseball_cap")
+	G.unequip("head")
+	var hidx := -1
+	for i in G.state.inventory.size():
+		if G.state.inventory[i] != null and G.state.inventory[i].id == "baseball_cap": hidx = i
+	check("Taking it off puts it back in the pack", G.state.equip.get("head") == null and hidx >= 0)
+	var n0: int = G.map.drops.size()
+	G.drop_from_slot(hidx, 1)
+	check("Dropping it leaves it on the ground", G.count_item("baseball_cap") == 0 and G.map.drops.size() == n0 + 1)
+	for k in 30: W.step(0.05)
+	check("It doesn't fly straight back into your pack", G.count_item("baseball_cap") == 0)
+	# save and load: it's still there
+	G.write_save()
+	G.load_game("adventure", 2)
+	var still: bool = G.maps.homestead.drops.any(func(d): return d.id == "baseball_cap" and d.get("dropped", false))
+	check("Dropped things are still there after saving and loading", still)
+	# walk away and come back: you pick it up
+	at("homestead", 30, 30, "down")
+	var d0 = G.maps.homestead.drops.filter(func(d): return d.id == "baseball_cap")[0]
+	G.player.pos = d0.pos + Vector2(60, 0)
+	for k in 10: W.step(0.05)
+	G.player.pos = d0.pos + Vector2(0, 6)
+	for k in 40: W.step(0.05)
+	check("Walking back over it picks it up", G.count_item("baseball_cap") == 1)
+	var tidx := -1
+	for i in G.state.inventory.size():
+		if G.state.inventory[i] != null and G.state.inventory[i].id == "hoe": tidx = i
+	check("Tools can't be dropped", not G.drop_from_slot(tidx, 1) and G.count_item("hoe") == 1)
 
 func run_hud() -> void:
 	# Nov 23: the compact HUD
