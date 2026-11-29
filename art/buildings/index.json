@@ -1,342 +1,372 @@
 {
- "archive": {
-  "door": 40,
-  "h": 160,
-  "w": 96
- },
- "archive_open": {
-  "door": 40,
-  "h": 160,
-  "w": 96
- },
- "baitshack": {
-  "door": 40,
-  "h": 86,
-  "w": 92
- },
- "clinic": {
-  "door": 24,
-  "h": 122,
-  "w": 80
- },
- "d_bait": {
-  "door": 40,
-  "h": 86,
-  "w": 92
- },
- "d_bar": {
-  "door": 40,
-  "h": 160,
-  "w": 96
- },
- "d_boathouse": {
-  "door": 40,
-  "h": 90,
-  "w": 156
- },
- "d_booth": {
-  "door": 24,
-  "h": 78,
-  "w": 79
- },
- "d_burger": {
-  "door": 56,
-  "h": 185,
-  "w": 112
- },
- "d_cabin": {
-  "door": 42,
-  "h": 120,
-  "w": 124
- },
- "d_chicken": {
-  "door": 56,
-  "h": 139,
-  "w": 112
- },
- "d_church": {
-  "door": 40,
-  "h": 141,
-  "w": 80
- },
- "d_clubhouse": {
-  "door": 42,
-  "h": 90,
-  "w": 156
- },
- "d_diner": {
-  "door": 56,
-  "h": 181,
-  "w": 112
- },
- "d_farmhouse": {
-  "door": 145,
-  "h": 224,
-  "sw": 236,
-  "w": 248
- },
- "d_firehouse": {
-  "door": 46,
-  "h": 229,
-  "sw": 249,
-  "w": 251
- },
- "d_garage": {
-  "door": 56,
-  "h": 135,
-  "w": 112
- },
- "d_gas": {
-  "door": 56,
-  "h": 139,
-  "w": 112
- },
- "d_guns": {
-  "door": 24,
-  "h": 119,
-  "w": 80
- },
- "d_hardware": {
-  "door": 40,
-  "h": 142,
-  "w": 128
- },
- "d_hotdog": {
-  "door": 24,
-  "h": 122,
-  "w": 80
- },
- "d_house_blue": {
-  "door": 124,
-  "h": 145,
-  "w": 205
- },
- "d_house_green": {
-  "door": 123,
-  "h": 145,
-  "w": 207
- },
- "d_house_red": {
-  "door": 124,
-  "h": 145,
-  "w": 205
- },
- "d_house_yellow": {
-  "door": 123,
-  "h": 145,
-  "w": 207
- },
- "d_lab": {
-  "door": 65,
-  "h": 329,
-  "sw": 429,
-  "w": 432
- },
- "d_lab6": {
-  "door": 67,
-  "h": 181,
-  "sw": 124,
-  "w": 127
- },
- "d_lumber_office": {
-  "door": 40,
-  "h": 90,
-  "w": 124
- },
- "d_mill": {
-  "door": 77,
-  "h": 201,
-  "sw": 167,
-  "w": 176
- },
- "d_pawn": {
-  "door": 24,
-  "h": 119,
-  "w": 80
- },
- "d_pharmacy": {
-  "door": 24,
-  "h": 119,
-  "w": 80
- },
- "d_pizza": {
-  "door": 56,
-  "h": 181,
-  "w": 112
- },
- "d_police": {
-  "door": 56,
-  "h": 203,
-  "w": 112
- },
- "d_ranger": {
-  "door": 42,
-  "h": 120,
-  "w": 156
- },
- "d_ruin": {
-  "door": 123,
-  "h": 145,
-  "w": 207
- },
- "d_school": {
-  "door": 185,
-  "h": 364,
-  "w": 370
- },
- "d_scrap_office": {
-  "door": 35,
-  "h": 66,
-  "w": 71
- },
- "d_shed": {
-  "door": 40,
-  "h": 96,
-  "w": 86
- },
- "d_taco": {
-  "door": 56,
-  "h": 135,
-  "w": 112
- },
- "d_thrift": {
-  "door": 56,
-  "h": 135,
-  "w": 112
- },
- "d_warehouse": {
-  "door": 77,
-  "h": 201,
-  "sw": 167,
-  "w": 176
- },
- "farmhouse": {
-  "door": 124,
-  "h": 145,
-  "w": 205
- },
- "forge": {
-  "door": 40,
-  "h": 115,
-  "w": 96
- },
- "greenhouse": {
-  "door": 60,
-  "h": 112,
-  "w": 120
- },
- "guild": {
-  "door": 56,
-  "h": 203,
-  "w": 112
- },
- "home_b2": {
-  "door": 40,
-  "h": 90,
-  "w": 156
- },
- "home_m2": {
-  "door": 39,
-  "h": 90,
-  "w": 124
- },
- "home_m4": {
-  "door": 39,
-  "h": 90,
-  "w": 124
- },
- "home_s3": {
-  "door": 39,
-  "h": 86,
-  "w": 92
- },
- "home_s4": {
-  "door": 39,
-  "h": 86,
-  "w": 92
- },
- "home_v3": {
-  "door": 36,
-  "h": 208,
-  "sw": 128,
-  "w": 144
- },
- "home_v5": {
-  "door": 36,
-  "h": 208,
-  "sw": 128,
-  "w": 144
- },
- "house_a": {
-  "door": 36,
-  "h": 208,
-  "sw": 128,
-  "w": 144
- },
- "house_b": {
-  "door": 36,
-  "h": 208,
-  "sw": 128,
-  "w": 144
- },
- "ranch": {
-  "door": 145,
-  "h": 224,
-  "sw": 236,
-  "w": 248
- },
- "ruin": {
-  "door": 123,
-  "h": 145,
-  "w": 207
- },
- "store": {
-  "door": 56,
-  "h": 135,
-  "w": 112
- },
- "tavern": {
-  "door": 88,
-  "h": 224,
-  "sw": 235,
-  "w": 240
- },
- "tavern_open": {
-  "door": 88,
-  "h": 224,
-  "sw": 235,
-  "w": 240
- },
- "townhall": {
-  "door": 36,
-  "h": 208,
-  "sw": 128,
-  "w": 144
- },
- "workshop": {
-  "door": 32,
-  "h": 144,
-  "w": 128
- },
- "coop": {
-  "door": 38,
-  "w": 96,
-  "h": 80,
-  "base": 80,
-  "nosign": true
- },
- "barn": {
-  "door": 31,
-  "w": 128,
-  "h": 160,
-  "base": 160,
-  "nosign": true
- },
- "hutch": {
-  "door": 27,
-  "w": 64,
-  "h": 48,
-  "base": 48,
-  "nosign": true
- }
+"archive": {
+"door": 40,
+"h": 160,
+"w": 96
+},
+"archive_open": {
+"door": 40,
+"h": 160,
+"w": 96
+},
+"baitshack": {
+"door": 40,
+"h": 86,
+"w": 92
+},
+"clinic": {
+"door": 24,
+"h": 122,
+"w": 80
+},
+"d_bait": {
+"door": 40,
+"h": 86,
+"w": 92
+},
+"d_bar": {
+"door": 40,
+"h": 160,
+"w": 96
+},
+"d_boathouse": {
+"door": 40,
+"h": 90,
+"w": 156
+},
+"d_booth": {
+"door": 24,
+"h": 78,
+"w": 79
+},
+"d_burger": {
+"door": 56,
+"h": 185,
+"w": 112
+},
+"d_cabin": {
+"door": 42,
+"h": 120,
+"w": 124
+},
+"d_chicken": {
+"door": 56,
+"h": 139,
+"w": 112
+},
+"d_church": {
+"door": 40,
+"h": 141,
+"w": 80
+},
+"d_clubhouse": {
+"door": 42,
+"h": 90,
+"w": 156
+},
+"d_diner": {
+"door": 56,
+"h": 181,
+"w": 112
+},
+"d_farmhouse": {
+"door": 145,
+"h": 224,
+"sw": 236,
+"w": 248
+},
+"d_firehouse": {
+"door": 46,
+"h": 229,
+"sw": 249,
+"w": 251
+},
+"d_garage": {
+"door": 56,
+"h": 135,
+"w": 112
+},
+"d_gas": {
+"door": 56,
+"h": 139,
+"w": 112
+},
+"d_guns": {
+"door": 24,
+"h": 119,
+"w": 80
+},
+"d_hardware": {
+"door": 40,
+"h": 142,
+"w": 128
+},
+"d_hotdog": {
+"door": 24,
+"h": 122,
+"w": 80
+},
+"d_house_blue": {
+"door": 124,
+"h": 145,
+"w": 205
+},
+"d_house_green": {
+"door": 123,
+"h": 145,
+"w": 207
+},
+"d_house_red": {
+"door": 124,
+"h": 145,
+"w": 205
+},
+"d_house_yellow": {
+"door": 123,
+"h": 145,
+"w": 207
+},
+"d_lab": {
+"door": 65,
+"h": 329,
+"sw": 429,
+"w": 432
+},
+"d_lab6": {
+"door": 67,
+"h": 181,
+"sw": 124,
+"w": 127
+},
+"d_lumber_office": {
+"door": 40,
+"h": 90,
+"w": 124
+},
+"d_mill": {
+"door": 77,
+"h": 201,
+"sw": 167,
+"w": 176
+},
+"d_pawn": {
+"door": 24,
+"h": 119,
+"w": 80
+},
+"d_pharmacy": {
+"door": 24,
+"h": 119,
+"w": 80
+},
+"d_pizza": {
+"door": 56,
+"h": 181,
+"w": 112
+},
+"d_police": {
+"door": 56,
+"h": 203,
+"w": 112
+},
+"d_ranger": {
+"door": 42,
+"h": 120,
+"w": 156
+},
+"d_ruin": {
+"door": 123,
+"h": 145,
+"w": 207
+},
+"d_school": {
+"door": 185,
+"h": 364,
+"w": 370
+},
+"d_scrap_office": {
+"door": 35,
+"h": 66,
+"w": 71
+},
+"d_shed": {
+"door": 40,
+"h": 96,
+"w": 86
+},
+"d_taco": {
+"door": 56,
+"h": 135,
+"w": 112
+},
+"d_thrift": {
+"door": 56,
+"h": 135,
+"w": 112
+},
+"d_warehouse": {
+"door": 77,
+"h": 201,
+"sw": 167,
+"w": 176
+},
+"farmhouse": {
+"door": 124,
+"h": 145,
+"w": 205
+},
+"forge": {
+"door": 40,
+"h": 115,
+"w": 96
+},
+"greenhouse": {
+"door": 60,
+"h": 112,
+"w": 120
+},
+"guild": {
+"door": 56,
+"h": 203,
+"w": 112
+},
+"home_b2": {
+"door": 40,
+"h": 90,
+"w": 156
+},
+"home_m2": {
+"door": 39,
+"h": 90,
+"w": 124
+},
+"home_m4": {
+"door": 39,
+"h": 90,
+"w": 124
+},
+"home_s3": {
+"door": 39,
+"h": 86,
+"w": 92
+},
+"home_s4": {
+"door": 39,
+"h": 86,
+"w": 92
+},
+"home_v3": {
+"door": 36,
+"h": 208,
+"sw": 128,
+"w": 144
+},
+"home_v5": {
+"door": 36,
+"h": 208,
+"sw": 128,
+"w": 144
+},
+"house_a": {
+"door": 36,
+"h": 208,
+"sw": 128,
+"w": 144
+},
+"house_b": {
+"door": 36,
+"h": 208,
+"sw": 128,
+"w": 144
+},
+"ranch": {
+"door": 145,
+"h": 224,
+"sw": 236,
+"w": 248
+},
+"ruin": {
+"door": 123,
+"h": 145,
+"w": 207
+},
+"store": {
+"door": 56,
+"h": 135,
+"w": 112
+},
+"tavern": {
+"door": 88,
+"h": 224,
+"sw": 235,
+"w": 240
+},
+"tavern_open": {
+"door": 88,
+"h": 224,
+"sw": 235,
+"w": 240
+},
+"townhall": {
+"door": 36,
+"h": 208,
+"sw": 128,
+"w": 144
+},
+"workshop": {
+"door": 32,
+"h": 144,
+"w": 128
+},
+"coop": {
+"door": 38,
+"w": 96,
+"h": 80,
+"base": 80,
+"nosign": true
+},
+"barn": {
+"door": 31,
+"w": 128,
+"h": 160,
+"base": 160,
+"nosign": true
+},
+"hutch": {
+"door": 27,
+"w": 64,
+"h": 48,
+"base": 48,
+"nosign": true
+},
+"c_lighthouse": {
+"w": 112,
+"h": 247,
+"door": 56,
+"nosign": true
+},
+"c_beachbar": {
+"w": 112,
+"h": 77,
+"door": 56,
+"nosign": true
+},
+"c_cottage_a": {
+"w": 92,
+"h": 86,
+"door": 40,
+"nosign": true
+},
+"c_cottage_b": {
+"w": 92,
+"h": 86,
+"door": 40,
+"nosign": true
+},
+"c_cottage_c": {
+"w": 92,
+"h": 86,
+"door": 40,
+"nosign": true
+}
 }

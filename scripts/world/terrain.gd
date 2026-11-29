@@ -33,6 +33,7 @@ const PLANS := {
 	"mountain": [["stone", 45, true], ["boulder", 30, false], ["earth", 20, false]],
 	"dry_creek": [["stone", 45, true]],
 	"halvorsen": [["stone", 30, true], ["turf", 25, false]],
+	"coast": [["stone", 40, true], ["boulder", 25, false]],
 }
 ## Rise sizes [min w, max w, min h, max h] where the default is too big (town has little open ground)
 const SIZES := {"town": [4, 9, 3, 5], "mountain": [5, 11, 4, 8], "residential": [5, 10, 4, 6], "industrial": [6, 12, 4, 7]}
@@ -43,7 +44,7 @@ const FIXED := {"town": [[6, 74, 12, 3, "turf"], [24, 74, 12, 3, "turf"], [39, 7
 ## How often the way up is a steep trail instead of steps, and how often a cliff gets a waterfall (one per map)
 const TRAIL := {"earth": 0.5, "turf": 0.5, "stone": 0.2, "boulder": 0.0}
 const FALL_CHANCE := 0.65
-const MAX_RISES := {"homestead": 3, "town": 4, "residential": 4, "industrial": 3, "riverlands": 5, "mountain": 5, "dry_creek": 3, "halvorsen": 3}
+const MAX_RISES := {"coast": 3, "homestead": 3, "town": 4, "residential": 4, "industrial": 3, "riverlands": 5, "mountain": 5, "dry_creek": 3, "halvorsen": 3}
 
 # ================================================================ applying
 ## Make the planned rises for every outdoor map (planning them the first time), after saved objects are back.
@@ -60,6 +61,8 @@ static func setup(maps: Dictionary) -> void:
 		var m: GameMap = maps[id]
 		if not Game.state.terrain.has(id):
 			Game.state.terrain[id] = plan(m, id)
+		if id == "riverlands":      # the coast road east (Nov 29) runs where older plans may have put a rise
+			Game.state.terrain[id] = Game.state.terrain[id].filter(func(r): return not Rect2i(int(r.x), int(r.y), int(r.w), int(r.h) + 3).intersects(Rect2i(90, 34, 30, 14)))
 		if id == "town":      # the refugee camp's bank stays flat (older plans had banks there)
 			Game.state.terrain[id] = Game.state.terrain[id].filter(func(r): return not Rect2i(int(r.x), int(r.y), int(r.w), int(r.h) + 2).intersects(Refugees.CAMP))
 		for r in Game.state.terrain[id]:

@@ -351,6 +351,7 @@ const UNLOCKS := {
 	"residential": {"gate": "Maple Street barricade", "locked": "Cole's barricade across Maple Street. A Guild padlock holds the chain. \"No entry without Guild say-so.\" Cole at the Combat Guild has the key."},
 	"industrial": {"gate": "East gate", "locked": "The east gate is an electric roller gate, and the power's been out for years. Jo at Mercer Workshop could get it running."},
 	"riverlands": {"gate": "South road", "locked": "Sawhorses across the road. A note: \"Far bridge is out. Don't bother.\" Jo at Mercer Workshop could rebuild it."},
+	"coast": {"gate": "Coast road", "locked": "A fallen pine lies across the coast road, and the bank behind it has slumped into mud. Jo at Mercer Workshop could clear it."},
 }
 
 # ================================================================ registering
@@ -772,3 +773,12 @@ static func _riverlands(m: GameMap, r: RandomNumberGenerator) -> void:
 	m.clear.append(Rect2i(29, 33, 5, 11))
 	m.purge.append(Rect2i(29, 33, 5, 11))
 	m.add_obj(33, 40, "sign", {"text": "HALVORSEN BIOMEDICAL, 1 MI. SERVICE ROAD. Someone added in marker: \"the chopper came from here\"", "anchor": true})
+	# the coast road east, over the creek footbridge, to Gull Point (Jo clears it: Coast)
+	m.fill(47, 20, 4, 2, "dirt")
+	m.fill(55, 20, 5, 2, "dirt")
+	for y in [20, 21]:
+		m.add_obj(57, y, "district_gate", {"region": "coast", "anchor": true})
+	m.warps.append({"x": 59, "y": 20, "w": 1, "h": 2, "to": "coast", "tx": 2, "ty": Coast.ROAD_Y, "dir": "right"})
+	m.clear.append(Rect2i(46, 18, 14, 5))
+	m.purge.append(Rect2i(46, 18, 14, 5))
+	m.add_obj(56, 18, "sign", {"text": "COAST ROAD. GULL POINT BEACH 3 MI. The paint is sun-bleached nearly white.", "anchor": true})

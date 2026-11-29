@@ -119,7 +119,7 @@ func region_of(m: GameMap) -> String:
 	var d := str(m.district)
 	if d in ["residential", "industrial", "dry_creek"]: return "district"
 	if d == "halvorsen": return "lab" if not m.outdoor else "district"
-	if d == "riverlands" or m.id in ["riverlands", "mountain"]: return "wild"
+	if d == "riverlands" or m.id in ["riverlands", "mountain"] or d == "coast": return "wild"
 	if m.id == "sandbox": return "district"
 	if m.id in ["homestead", "house", "cellar"] or m.farmable or str(m.id).begins_with("coop") or str(m.id).begins_with("barn") or str(m.id).begins_with("hutch"):
 		return "farm"
@@ -247,6 +247,12 @@ func ambience_targets() -> Dictionary:
 		out["wind_forest"] = maxf(float(out.get("wind_forest", 0.0)), 0.35)
 	# water and waterfalls, louder the closer you are
 	var pt := Vector2i(int(Game.player.pos.x) / 16, int(Game.player.pos.y - 4) / 16)
+	if m.fish_zone == "ocean":
+		# the sea: heard all over Gull Point, louder down on the sand
+		var sd := _nearest_water(m, pt, 16)
+		out["sea"] = 0.25 + clampf(1.0 - sd / 16.0, 0.0, 1.0) * 0.65
+		_fires(m, out, 1.0)
+		return out
 	var wd := _nearest_water(m, pt, 10)
 	if wd < 99:
 		out["river_moderate" if m.id in RIVER_MAPS else "stream_calm"] = clampf(1.0 - wd / 10.0, 0.0, 1.0) * 0.8

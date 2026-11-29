@@ -10,7 +10,7 @@ extends RefCounted
 
 const SCALED := {"town": 2, "residential": 2, "industrial": 2, "riverlands": 2, "halvorsen": 2, "dry_creek": 2}
 ## Bump when the layout of the scaled maps changes, so older saves rebuild their outdoor objects.
-const VERSION := 7      # 7: Brightwater dressed (homes, yards, salvage wall); 2: buildings line up on their real doors; 3: narrower roads, bigger wrecks; 4: new ranch and clubhouse; 5: paths keep their ends; 6: small-town buildings
+const VERSION := 8      # 8: the coast road out of the Riverlands; 7: Brightwater dressed (homes, yards, salvage wall); 2: buildings line up on their real doors; 3: narrower roads, bigger wrecks; 4: new ranch and clubhouse; 5: paths keep their ends; 6: small-town buildings
 
 ## Sprinkled again after scaling: [chance for each of the 4 tiles of a design tile].
 const NATURE := {"tree": 0.45, "pine": 0.45, "weeds": 0.8, "twig": 0.4, "rock": 0.4, "bush": 0.5, "stump": 0.3,

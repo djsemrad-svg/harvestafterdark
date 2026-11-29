@@ -635,7 +635,7 @@ func update_projectiles(dt: float) -> void:
 		if owner == "enemy":
 			if (p.pos + Vector2(0, -8)).distance_to(pr.pos) < 8.0 and p.iframes <= 0:
 				player_hurt(pr.pos - pr.vel.normalized() * 8.0, float(pr.dmg), pr.get("hurt", "acid"), null)
-				if pr.has("puddle"): add_fire(pr.pos + Vector2(0, 8), 14.0, 4.0, 4.0, "acid")
+				if pr.has("puddle"): add_fire(pr.pos + Vector2(0, 8), 14.0, 4.0, 4.0, str(pr.get("puddle_kind", "acid")))
 				Game.projectiles.remove_at(i)
 				continue
 		else:

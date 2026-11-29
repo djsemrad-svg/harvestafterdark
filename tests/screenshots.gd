@@ -1255,6 +1255,42 @@ func _ready() -> void:
 		await shot("61_tackle_details")
 		get_tree().quit()
 		return
+	if only == "coast":
+		# Gull Point: the road in, the boardwalk, the beach, the pier, the lighthouse, the Wreckers, night
+		main.ui.close_all()
+		main.ui.visible = false
+		Game.state.time = 720; Game.state.weather = "sun"
+		Game.unlock_region("riverlands", true)
+		Game.change_map("riverlands", 112, 40, "right", {"silent": true})
+		Game.enemies.clear()
+		await frames(20)
+		await shot("coast_00_road_closed")
+		Game.unlock_region("coast", true)
+		Coast.daily_beach(Game.maps, Game.rng)
+		var spots := [["01_arrive", 6, 15], ["02_boardwalk", 36, 31], ["03_beach", 40, 39], ["04_pier", 51, 50], ["05_pier_end", 50, 58],
+			["06_harbor", 74, 36], ["07_lighthouse", 89, 44], ["08_wreckers", 10, 37]]
+		for sp in spots:
+			Game.change_map("coast", int(sp[1]), int(sp[2]), "down", {"silent": true})
+			Game.enemies.clear()
+			Game.player.pos = Vector2(int(sp[1]) * 16 + 8, int(sp[2]) * 16 + 14)
+			main.world.view.snap_camera()
+			await frames(30)
+			await shot("coast_" + str(sp[0]))
+		Game.state.time = 1290
+		Game.change_map("coast", 40, 36, "down", {"silent": true})
+		Game.enemies.clear()
+		for k in 4:
+			var dz: Dictionary = main.world.spawn_enemy("drowned", 32 + k * 5, Coast.shore_y(32 + k * 5) - 1)
+			dz.state = "wander"; dz.wt = 99.0; dz.wander = Vector2.ZERO
+		var wf: Dictionary = main.world.spawn_enemy("wrecker_flare", 30, 33)
+		wf.state = "wander"; wf.wt = 99.0; wf.wander = Vector2.ZERO
+		await frames(4)
+		Game.paused = true
+		await frames(20)
+		await shot("coast_09_night")
+		Game.paused = false
+		get_tree().quit()
+		return
 	if only == "invdrop":
 		main.ui.close_all()
 		Game.add_item("baseball_cap", 1, {"silent": true})

@@ -277,9 +277,13 @@ func _gunner(e: Dictionary, d: Dictionary, to: Vector2, dist: float, dt: float) 
 		var n: int = int(G.get("n", 1))
 		for i in n:
 			var ang: float = to.angle() + Game.rng.randf_range(-1.0, 1.0) * float(G.spread) + (i - (n - 1) / 2.0) * 0.12
-			Game.projectiles.append({"pos": e.pos + Vector2(0, -12), "vel": Vector2.from_angle(ang) * float(G.speed), "life": float(G.range) / float(G.speed) + 0.2,
-				"kind": "round", "owner": "enemy", "dmg": float(G.dmg), "hurt": "shot", "hit": []})
-		Sfx.play("shot")
+			var shot := {"pos": e.pos + Vector2(0, -12), "vel": Vector2.from_angle(ang) * float(G.speed), "life": float(G.range) / float(G.speed) + 0.2,
+				"kind": str(G.get("kind", "round")), "owner": "enemy", "dmg": float(G.dmg), "hurt": "shot", "hit": []}
+			if G.get("fire", false):
+				shot.puddle = true      # a flare sets the ground burning where it hits you
+				shot.puddle_kind = "fire"
+			Game.projectiles.append(shot)
+		Sfx.play("swing" if str(G.get("kind", "round")) == "harpoon" else "shot")
 		w.cb.alert(e.pos, 8 * 16.0)
 		e.mag = int(e.mag) - 1
 		e.spit_cd = float(G.cd) * float(e.get("bt_cd", 1.0))

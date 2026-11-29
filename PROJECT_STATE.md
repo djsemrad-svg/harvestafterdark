@@ -5,7 +5,7 @@ Godot 4.7 (GDScript), renderer GL Compatibility, 480x270 pixel viewport scaled 3
 ## Status (Nov 21, 2026)
 
 Phase 1 foundation ported from the earlier HTML prototype ("Quiet Fields") to Godot.
-Automated tests: 333 / 333 pass (`godot --headless --path . res://tests/test_runner.tscn`). Run one section with `-- --only=hordes` (any `run_` name); `REPEAT=8` repeats it to catch chance-based failures.
+Automated tests: 417 / 417 pass (`godot --headless --path . res://tests/test_runner.tscn`). Run one section with `-- --only=hordes` (any `run_` name); `REPEAT=8` repeats it to catch chance-based failures.
 
 Working: title screens, two modes (Survivor, Adventure), 3 save slots per mode, character creator,
 homestead naming, clock and seasons, bed saves, hunger and thirst, bite rollback, tools and upgrades,
@@ -1004,6 +1004,26 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
 - Clothing: "Take off" in the details of a worn slot as before, and now right-click a worn slot to take it off.
 - Tests `run_shopmenu`, `run_dropping`; screenshot modes `shopui`, `invdrop`. The pack-drift check in
   `run_infected_ai` now allows 0.85 (it failed once at 0.81 by chance).
+
+### Nov 29: the coast (Gull Point)
+- Daniel: "develop the coast". Built from the Nov 20 plan as Gull Point, a beach town east of the Riverlands, so
+  Saltmere can be added further up the coast later. Code: `scripts/world/coast.gd` (class `Coast`), art from
+  `tools/coast_art.py` (run by import_packs.py).
+- Getting there: Jo's "Clear the coast road" (2500 gold, 60 wood, 2 rope) shows up once the Riverlands are open.
+  Overnight the gates at the east end of the Riverlands road (57,20) open and the road leads to Gull Point.
+- Map (100x70, real tiles, not scaled): the coast road, a car park, the boardwalk with sandbags, three beach cottages,
+  The Gull's Nest bar (read-only), Gull Point Bait & Tackle, the Harbor Boathouse, the lighthouse out on the point
+  (path round its east side), a pier with a T end, harbor boats and crates, and the Wreckers' camp in the west.
+  Height: up to 3 rock rises inland (`Terrain` plan "coast"), a sandbag line along the top of the beach.
+- Sea fishing: 18 sea fish (`SEA_FISH`, locs "ocean"). Wren sells Shrimp (bait, used first at the sea, small fish
+  bite more) and the Jig (tackle, rare small fish more often).
+- Beach finds: 5 to 8 a day wash up just above the waterline (18 kinds, cap 14). The Heart of the Ocean only once.
+- Enemies: the Drowned (slow, tough, grab you). From 8 pm to 5 am they walk up out of the surf near you (up to 7).
+  Wreckers (humans): melee, harpooners and flare throwers (flares leave fire on the ground).
+- Moving sea: depth tint, swell lines, ripples round the pier posts, foam washing up the sand. Sea sound by the shore.
+- Wren's shack was not moved. She has a new service, "Wren's fish checklist": 300 gold and 10 premium bait for every
+  5 new kinds you've caught, and 2000 gold plus a prize for finishing all the fish of a water (river, pond, lake, sea).
+- Tests `run_coast` (16 checks); screenshot mode `coast`. MapScale VERSION 8.
 
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).

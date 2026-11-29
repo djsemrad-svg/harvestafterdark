@@ -1094,6 +1094,7 @@ func _init() -> void:
 	Restoration.register(self)
 	Festivals.register(self)
 	Refugees.register(self)
+	Coast.register(self)
 
 
 func item(id: String) -> Dictionary:

@@ -2461,3 +2461,6 @@ runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "paint_b
 
 # ---------------------------------------------------------------- melee weapons, bows and crossbow icons from the 16x16 item pack (Nov 23)
 runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "item_pack_weapons.py"), init_globals={"SRC": SRC, "OUT": OUT, "save": save})
+
+# ---------------------------------------------------------------- the coast (Nov 29): buildings, beach props, boats, sea fish and beach finds
+runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "coast_art.py"), init_globals={"SRC": SRC, "OUT": OUT, "save": save})

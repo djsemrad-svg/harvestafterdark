@@ -145,6 +145,7 @@ func step(dt: float) -> void:
 		return
 	update_player(dt)
 	update_aim(dt)
+	Coast.tick(dt)
 	update_fishing(dt)
 	var mini: bool = Game.fishing != null and Game.fishing.phase == "mini"
 	if not mini:
@@ -1823,12 +1824,15 @@ func release_cast() -> void:
 	if f == null or f.phase != "charge":
 		return
 	Game.state.energy = max(0.0, Game.state.energy - 3)
-	for bt in ["minnows", "premium_bait", "bait"]:
+	var baits := ["minnows", "premium_bait", "bait"]
+	if Game.map.fish_zone == "ocean": baits.push_front("shrimp_bait")      # shrimp only at the sea
+	for bt in baits:
 		if Game.count_item(bt) > 0:
 			Game.remove_item(bt, 1)
 			f.bait = true
-			f.premium = bt == "premium_bait"
+			f.premium = bt == "premium_bait" or bt == "shrimp_bait"
 			f.minnows = bt == "minnows"
+			f.shrimp = bt == "shrimp_bait"
 			break
 	var d: Vector2i = DIRS[Game.player.dir]
 	var pt := player_tile()
@@ -1887,7 +1891,7 @@ func rod_id() -> String:
 ## Tackle, in Wren's shop order. You choose what's on your rod by using a piece from the toolbar (rig_toggle);
 ## until you do, the first pieces you carry in this order are used.
 const TACKLE := ["spinner", "cork_bobber", "lead_weight", "trap_bobber", "glow_lure", "treasure_hook", "circle_hook", "barbed_hook",
-	"braided_line", "fluoro_line", "crankbait", "spoon_lure", "popper", "moonlight_lure"]
+	"braided_line", "fluoro_line", "crankbait", "spoon_lure", "popper", "moonlight_lure", "jig_lure"]
 const PREDATORS := ["pike", "pickerel", "gar", "bass", "trout", "char", "catfish", "lurker", "sturgeon"]
 
 func rod_slots(rod := "") -> int:
@@ -1940,6 +1944,7 @@ func bite_bonus() -> float:
 	if has_tackle("fluoro_line") and clear_water(): k *= 0.9
 	if has_tackle("popper") and ((tm >= 300 and tm < 480) or (tm >= 1050 and tm < 1230)): k *= 0.6
 	if has_tackle("moonlight_lure") and (Game.map.mine or tm >= 1140 or tm < 300): k *= 0.55
+	if has_tackle("jig_lure") and Game.map.fish_zone == "ocean": k *= 0.9
 	return k
 
 func pick_fish(zone: String) -> String:
@@ -1956,6 +1961,9 @@ func pick_fish(zone: String) -> String:
 			if has_tackle("spoon_lure") and _fish_name_has(id, ["pike", "pickerel", "gar"]): w *= 3.0
 			if has_tackle("moonlight_lure") and int(d.time[0]) >= 1080: w *= 2.0
 			if Game.fishing != null and Game.fishing.get("minnows", false) and _fish_name_has(id, PREDATORS): w *= 2.5
+			if zone == "ocean" and float(d.w) <= 6.0:
+				if has_tackle("jig_lure"): w *= 2.5      # the rare sea fish go for a jig
+				if Game.fishing != null and Game.fishing.get("shrimp", false): w *= 1.8
 			pool.append({"id": id, "w": w})
 	if pool.is_empty() or Game.rng.randf() < Balance.fishing.junk_chance:
 		if has_tackle("treasure_hook") and Game.rng.randf() < 0.4:

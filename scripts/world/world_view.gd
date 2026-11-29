@@ -329,6 +329,9 @@ func _draw() -> void:
 ## banks and one sunken log. Only pictures: nothing here gets in the way of fishing or swimming.
 var _logs := {}
 func _water_detail(m: GameMap, x: int, y: int, pos: Vector2, season: String) -> void:
+	if m.fish_zone == "ocean":
+		_sea_detail(m, x, y, pos)
+		return
 	var river: bool = m.fish_zone == "river"
 	var land := func(dx: int, dy: int) -> bool:
 		var tt := m.tile_at(x + dx, y + dy)
@@ -374,6 +377,42 @@ func _water_detail(m: GameMap, x: int, y: int, pos: Vector2, season: String) -> 
 		if ly != null:
 			var bob := roundf(sin(anim_t * 0.9 + h * 20.0) * 0.5)
 			draw_texture(ly, pos + Vector2(int(Art.hash2(x, y, 39) * (16 - ly.get_width())), int(Art.hash2(x, y, 40) * 8) + bob))
+
+## The sea at Gull Point (Nov 29): darker further out, swells rolling in toward the beach, a foam line that
+## washes up the sand and draws back, and ripples round the pier's posts.
+func _sea_detail(m: GameMap, x: int, y: int, pos: Vector2) -> void:
+	var shore := Coast.shore_y(x) if m.id == Coast.OUT.id else y
+	var depth := y - shore
+	if depth > 0:
+		draw_rect(Rect2(pos, Vector2(16, 16)), Color(0.04, 0.12, 0.28, clampf(depth * 0.022, 0.0, 0.3)))
+	var h := Art.hash2(x, y, 41)
+	# swells: short light lines rolling up toward the beach
+	if h < 0.42:
+		var sp := 4.0 + h * 3.0
+		var yy := pos.y + 15.0 - fmod(anim_t * sp + h * 37.0, 16.0)
+		var len := 4 + int(Art.hash2(x, y, 42) * 6)
+		var x0 := pos.x + int(Art.hash2(x, y, 43) * (16 - len))
+		var a := 0.22 if depth < 6 else 0.14
+		draw_rect(Rect2(x0, roundf(yy), len, 1), Color(0.85, 0.95, 1.0, a))
+	# ripples where the pier's posts stand in the water
+	var by_pier := false
+	for d in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1)]:
+		if m.tile_at(x + d.x, y + d.y) == "bridge": by_pier = true
+	if by_pier:
+		var ph := 0.5 + 0.5 * sin(anim_t * 2.2 + h * 9.0)
+		var cx := pos.x + (2.0 if m.tile_at(x - 1, y) == "bridge" else 11.0)
+		draw_rect(Rect2(cx, pos.y + 4 + ph * 2, 4, 1), Color(1, 1, 1, 0.35 + ph * 0.25))
+		draw_rect(Rect2(cx + 1, pos.y + 9 + ph * 2, 3, 1), Color(1, 1, 1, 0.25))
+	# the waterline: foam that washes up over the sand and slides back
+	if depth == 0:
+		var w := 0.5 + 0.5 * sin(anim_t * 0.9 + x * 0.35)
+		var reach := roundf(w * 6.0)
+		draw_rect(Rect2(pos.x, pos.y - reach, 16, reach + 2), Color(0.55, 0.68, 0.72, 0.18))      # wet sand
+		draw_rect(Rect2(pos.x, pos.y - reach, 16, 2), Color(0.96, 0.98, 1.0, 0.75))
+		for i in 3:
+			var fx := pos.x + int(Art.hash2(x, i, 44) * 14)
+			draw_rect(Rect2(fx, pos.y - reach + 2, 2, 1), Color(1, 1, 1, 0.5))
+		draw_rect(Rect2(pos.x, pos.y + 3 + roundf((1.0 - w) * 2.0), 16, 1), Color(1, 1, 1, 0.35))
 
 ## The pond's sunken log: a water tile with open water either side of it, two tiles long.
 func _pick_log(m: GameMap) -> Vector2i:

@@ -1342,6 +1342,7 @@ func run_all() -> void:
 	run_hud()
 	run_shopmenu()
 	run_dropping()
+	run_coast()
 	run_infected_ai()
 	run_crawler()
 	run_picture_map()
@@ -4285,7 +4286,7 @@ func run_tackle() -> void:
 	var W = main.world
 	start("adventure", 2)
 	var ids := ["circle_hook", "barbed_hook", "braided_line", "fluoro_line", "crankbait", "spoon_lure", "popper", "moonlight_lure", "minnows"]
-	var stock: Array = Data.shops.baitshack.stock.map(func(e): return e.id)
+	var stock: Array = Data.shops.baitshack.stock.map(func(e): return e.get("id", ""))
 	var ok := ids.filter(func(id): return Data.items.has(id) and stock.has(id) and FileAccess.file_exists("res://art/icons/%s.png" % id))
 	check("Wren sells 9 new pieces of tackle, each with an icon", ok.size() == ids.size(), str(ids.filter(func(id): return not ok.has(id))))
 	# putting tackle on the rod: two kept, the Fiberglass rod uses the first, Iron-Reel both
@@ -5076,6 +5077,104 @@ func run_shopmenu() -> void:
 	var err: String = G.shop_buyback(bk.stack, int(bk.price)) if bk != null else "none"
 	check("Shop: a sale can be bought back for what it paid", err == "" and G.count_item("parsnip") == 5 and int(G.state.money) == g1, err)
 	U.close_all()
+
+func run_coast() -> void:
+	# Nov 29: Gull Point, the coast down the road east of the Riverlands
+	var G = Game
+	start("adventure", 2)
+	G.state.money = 50000
+	G.add_item("wood", 100, {"silent": true}); G.add_item("rope", 3, {"silent": true})
+	var job = func() -> Dictionary:
+		var f := G.shop_stock("workshop").filter(func(e): return e.get("region", "") == "coast")
+		return f[0] if not f.is_empty() else {}
+	check("Coast: Jo's coast road job waits until the Riverlands are open", job.call().is_empty())
+	G.unlock_region("riverlands", true)
+	var e: Dictionary = job.call()
+	check("Coast: then Jo offers to clear the coast road", not e.is_empty())
+	var rv: GameMap = G.maps.riverlands
+	var gates := []
+	for kk in rv.objects:
+		if rv.objects[kk].type == "district_gate" and rv.objects[kk].region == "coast": gates.append(rv.objects[kk])
+	check("Coast: the road out of the Riverlands is blocked", not gates.is_empty() and gates.all(func(o): return not o.get("open", false)))
+	var err := G.shop_buy("workshop", e, 1)
+	G.end_day("sleep")
+	check("Coast: overnight Jo clears it and the road opens", err == "" and G.state.unlocked.get("coast", false) and gates.all(func(o): return o.get("open", false)), err)
+	# the way there and back
+	var cm: GameMap = G.maps.coast
+	var to_coast := rv.warps.filter(func(w): return w.get("to", "") == "coast")
+	var back := cm.warps.filter(func(w): return w.get("to", "") == "riverlands")
+	var ok_there: bool = not to_coast.is_empty() and not cm.is_solid(int(to_coast[0].tx), int(to_coast[0].ty))
+	var ok_back: bool = not back.is_empty() and not rv.is_solid(int(back[0].tx), int(back[0].ty))
+	check("Coast: the warps there and back land on open ground", ok_there and ok_back)
+	# from the road in, every door, the pier end, the lighthouse and the Wreckers' crates can be reached
+	var seen := reach(cm, Vector2i(int(to_coast[0].tx), int(to_coast[0].ty)))
+	var doors_ok := true
+	var bad_d := []
+	for w in cm.warps:
+		if w.get("door", false) and not seen.has(Vector2i(int(w.x), int(w.y) + 1)): doors_ok = false; bad_d.append([w.to, w.x, w.y])
+	check("Coast: every door can be reached from the road", doors_ok, str(bad_d))
+	check("Coast: you can walk out to the end of the pier", seen.has(Vector2i(51, 58)))
+	var crates_ok := true
+	for kk in cm.objects:
+		var o: Dictionary = cm.objects[kk]
+		if o.type in ["supply_crate", "fish_crate", "tent"] and not reachable(seen, o): crates_ok = false
+	check("Coast: every crate and tent can be searched", crates_ok)
+	# every building's room leads back out onto open ground
+	var rooms_ok := true
+	for b in Coast.BUILDINGS:
+		if not b.has("room"): continue
+		var rm: GameMap = G.maps[b.id]
+		for w in rm.warps:
+			if w.get("to", "") == "coast" and not seen.has(Vector2i(int(w.tx), int(w.ty))): rooms_ok = false; bad_d.append([b.id, w.tx, w.ty])
+	check("Coast: leaving a building puts you outside its door", rooms_ok, str(bad_d))
+	# sea fishing
+	G.state.time = 720
+	at("coast", 51, 50, "down")
+	var got := {}
+	for i in 80: got[W.pick_fish("ocean")] = true
+	check("Coast: the sea has sea fish", got.keys().any(func(f): return Coast.SEA_FISH.has(f)) and not got.keys().any(func(f): return Data.fish.has(f) and not Data.fish[f].locs.has("ocean")))
+	G.add_item("shrimp_bait", 3, {"silent": true}); G.add_item("bait", 3, {"silent": true})
+	G.fishing = {"phase": "charge", "power": 0.5, "up": true}
+	W.release_cast()
+	check("Coast: at the sea, Shrimp is used before other bait", G.count_item("shrimp_bait") == 2 and G.count_item("bait") == 3 and G.fishing.get("shrimp", false))
+	G.fishing = null
+	# beach finds wash up on the sand by the water
+	for kk in cm.objects.keys():
+		if cm.objects[kk].type == "forage": cm.objects.erase(kk)
+	Coast.daily_beach(G.maps, G.rng)
+	var finds := []
+	for kk in cm.objects:
+		if cm.objects[kk].type == "forage": finds.append(cm.objects[kk])
+	check("Coast: beach finds wash up on the sand near the water", finds.size() >= 5 and finds.all(func(o): return cm.tile_at(int(o.x), int(o.y)) == "sand" and int(o.y) >= Coast.shore_y(int(o.x)) - 4 and Coast.FINDS.has(str(o.item))), str(finds.size()))
+	# the Drowned come up out of the surf at night
+	G.enemies.clear()
+	G.state.time = 1300
+	Coast._surf_t = 0.0
+	Coast.tick(0.1)
+	var dz: Array = G.enemies.filter(func(x): return x.type == "drowned")
+	check("Coast: at night a Drowned walks up out of the surf", dz.size() == 1 and int(dz[0].pos.y / 16) >= Coast.shore_y(int(dz[0].pos.x / 16)) - 2)
+	# a Wrecker's flare sets the ground burning
+	G.enemies.clear()
+	G.projectiles.clear()
+	var p: Dictionary = G.player
+	var wf: Dictionary = W.spawn_enemy("wrecker_flare", int(p.pos.x / 16) + 5, int(p.pos.y / 16))
+	wf.state = "chase"; wf.spit_cd = 0.0
+	var to: Vector2 = p.pos - wf.pos
+	W.inf._gunner(wf, Data.enemies.wrecker_flare, to, to.length(), 0.1)
+	check("Coast: Wreckers fire flares that leave fire", G.projectiles.size() == 1 and G.projectiles[0].kind == "flare" and G.projectiles[0].get("puddle_kind", "") == "fire")
+	G.projectiles.clear(); G.enemies.clear()
+	# Wren's checklist: every 5 new kinds of fish pays out
+	G.state.fish_log = {}
+	var five := Coast.SEA_FISH.keys().slice(0, 5)
+	for f in five: G.state.fish_log[f] = {"n": 1, "best": 10.0}
+	var g0 := int(G.state.money)
+	var cl := G.shop_stock("baitshack").filter(func(x): return x.get("service", "") == "fish_checklist")
+	var cerr: String = G.shop_buy("baitshack", cl[0], 1) if not cl.is_empty() else "no checklist"
+	check("Coast: Wren's checklist pays for every 5 new kinds of fish (once)", cerr == "" and str(cl[0].desc).contains("5") and int(G.state.money) == g0 + 300 and Coast.claim_checklist() != "", cerr)
+	# saved and loaded
+	G.write_save()
+	G.load_game("adventure", 2)
+	check("Coast: the road stays open after saving and loading", G.state.unlocked.get("coast", false) and G.maps.has("coast"))
 
 func run_dropping() -> void:
 	# Nov 29: drop things from the pack; clothing can be taken off, dropped or thrown away; tools can't

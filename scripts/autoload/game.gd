@@ -813,6 +813,7 @@ func build_persistent_maps() -> void:
 	maps.merge(Districts.all_maps(int(state.seed)))
 	maps.merge(Halvorsen.all_maps(int(state.seed)))
 	maps.merge(Raiders.all_maps(int(state.seed)))
+	maps.merge(Coast.all_maps(int(state.seed)))
 	Angling.add_to_town(maps)
 	Restoration.setup(maps)
 	# outdoor maps are laid out on a design grid and built at twice the size (see MapScale)
@@ -918,19 +919,25 @@ func _reconcile(m: GameMap, anchors: Array) -> void:
 
 ## District gates in town stand open once that district is unlocked.
 func sync_gates() -> void:
-	if not maps.has("town"):
-		return
-	for kk in maps.town.objects:
-		var o: Dictionary = maps.town.objects[kk]
-		if o.type == "district_gate":
-			o.open = state.unlocked.get(o.region, false)
+	for mid in ["town", "riverlands"]:
+		if not maps.has(mid): continue
+		for kk in maps[mid].objects:
+			var o: Dictionary = maps[mid].objects[kk]
+			if o.type == "district_gate":
+				o.open = state.unlocked.get(o.region, false)
 
 func unlock_region(id: String, silent := false) -> void:
 	state.unlocked[id] = true
 	state.flags["open_" + id] = true
 	sync_gates()
 	if not silent:
-		toast("%s is open: %s" % [Districts.UNLOCKS[id].gate, Districts.DISTRICTS[id].name], "", "gold")
+		toast("%s is open: %s" % [Districts.UNLOCKS[id].gate, region_title(id)], "", "gold")
+
+## A region's name for messages (the three districts, or the coast).
+func region_title(id: String) -> String:
+	if Districts.DISTRICTS.has(id): return Districts.DISTRICTS[id].name
+	if id == "coast": return Coast.OUT.name
+	return id.capitalize()
 
 func start_session() -> void:
 	gear_changed()
@@ -2377,6 +2384,7 @@ func spawn_daily_content(first: bool) -> void:
 				if m.tile_at(x, y) == "grass" and m.tile_free(x, y) and not m.is_clear(x, y):
 					m.add_obj(x, y, "dig_spot")
 					break
+	Coast.daily_beach(maps, r)
 	if first:
 		return
 	var hm: GameMap = maps.homestead
@@ -3071,6 +3079,10 @@ func shop_stock(shop_id: String) -> Array:
 			continue
 		if e.get("service", "") == "unlock" and (state.unlocked.get(e.region, false) or state.flags.get("pending_unlocks", []).has(e.region)):
 			continue
+		if e.get("service", "") == "unlock" and e.has("needs_region") and not state.unlocked.get(e.needs_region, false):
+			continue
+		if e.get("service", "") == "fish_checklist":
+			e.desc = Coast.checklist_text()
 		if e.get("service", "") == "contracts":
 			var avail := Contracts.CONTRACTS.filter(func(c): return contract_available(c)).size()
 			e.desc = "Bosses, Guild jobs and neighbours' jobs. %d posted, %d in progress, %d done." % [avail, contract_state().active.size(), contract_state().done.size()]
@@ -3200,6 +3212,8 @@ func shop_buy(shop_id: String, e: Dictionary, qty: int) -> String:
 	if e.get("service", "") == "contracts":
 		ui.open("contracts")
 		return ""
+	if e.get("service", "") == "fish_checklist":
+		return Coast.claim_checklist()
 	if e.get("service", "") == "unlock":
 		for m in e.mats:
 			if count_item(m[0]) < m[1]:
@@ -3768,7 +3782,8 @@ func end_day(reason: String) -> void:
 		rep.lines.append("Jo rebuilt your greenhouse overnight. Crops planted inside grow in any season.")
 	for reg in state.flags.get("pending_unlocks", []):
 		unlock_region(reg, true)
-		rep.lines.append({"industrial": "Jo got the east gate running overnight. The Industrial District is open.", "riverlands": "Jo rebuilt the far bridge overnight. The Riverlands are open."}.get(reg, "%s is open." % Districts.DISTRICTS[reg].name))
+		rep.lines.append({"industrial": "Jo got the east gate running overnight. The Industrial District is open.", "riverlands": "Jo rebuilt the far bridge overnight. The Riverlands are open.",
+			"coast": "Jo's crew cleared the coast road overnight. Gull Point is open: the road runs east from the Riverlands, past the marina."}.get(reg, "%s is open." % region_title(reg)))
 	state.flags.erase("pending_unlocks")
 	if state.flags.has("house_upgrade_to"):
 		state.house_level = int(state.flags.house_upgrade_to)
