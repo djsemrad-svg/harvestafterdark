@@ -2464,3 +2464,6 @@ runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "item_pa
 
 # ---------------------------------------------------------------- the coast (Nov 29): buildings, beach props, boats, sea fish and beach finds
 runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "coast_art.py"), init_globals={"SRC": SRC, "OUT": OUT, "save": save})
+
+# ---------------------------------------------------------------- Riverside Row and the Long Night Supper (Nov 30): supper tables, share crate
+runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "riverside_art.py"), init_globals={"SRC": SRC, "OUT": OUT, "save": save})

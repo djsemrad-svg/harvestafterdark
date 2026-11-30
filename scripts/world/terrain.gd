@@ -34,17 +34,19 @@ const PLANS := {
 	"dry_creek": [["stone", 45, true]],
 	"halvorsen": [["stone", 30, true], ["turf", 25, false]],
 	"coast": [["stone", 40, true], ["boulder", 25, false]],
+	"riverside": [],
 }
 ## Rise sizes [min w, max w, min h, max h] where the default is too big (town has little open ground)
 const SIZES := {"town": [4, 9, 3, 5], "mountain": [5, 11, 4, 8], "residential": [5, 10, 4, 6], "industrial": [6, 12, 4, 7]}
 static var enabled := true      # the test runner turns terrain off except in the terrain tests
 ## Hand-placed rises tried before the random ones: [x, y, w, h, style] (town is too built up for random ones)
 ## Their trees and brush are cleared ("clear"), so the bank isn't walled in by the woods on the south bank.
-const FIXED := {"town": [[6, 74, 12, 3, "turf"], [24, 74, 12, 3, "turf"], [39, 74, 10, 3, "turf"]]}      # east of the bridge is the refugee camp
+const FIXED := {"town": [[6, 74, 12, 3, "turf"], [24, 74, 12, 3, "turf"], [39, 74, 10, 3, "turf"]],      # east of the bridge is the refugee camp
+	"riverside": [[2, 1, 16, 5, "turf"], [25, 1, 17, 5, "turf"]]}      # the Row's garden terraces, either side of the path down
 ## How often the way up is a steep trail instead of steps, and how often a cliff gets a waterfall (one per map)
 const TRAIL := {"earth": 0.5, "turf": 0.5, "stone": 0.2, "boulder": 0.0}
 const FALL_CHANCE := 0.65
-const MAX_RISES := {"coast": 3, "homestead": 3, "town": 4, "residential": 4, "industrial": 3, "riverlands": 5, "mountain": 5, "dry_creek": 3, "halvorsen": 3}
+const MAX_RISES := {"riverside": 2, "coast": 3, "homestead": 3, "town": 4, "residential": 4, "industrial": 3, "riverlands": 5, "mountain": 5, "dry_creek": 3, "halvorsen": 3}
 
 # ================================================================ applying
 ## Make the planned rises for every outdoor map (planning them the first time), after saved objects are back.

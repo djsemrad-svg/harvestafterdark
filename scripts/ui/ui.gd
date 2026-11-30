@@ -1504,14 +1504,20 @@ func _ov_restoration() -> Control:
 
 # ---------------------------------------------------------------- the refugee camp's needs (Refugees, Nov 22)
 func _ov_camp() -> Control:
-	var pw := _window("What the camp needs", 380)
+	var where: String = str(overlay.get("where", Refugees.where_now()))
+	var pw := _window({"camp": "What the camp needs", "coast": "Mara's list", "row": "The Riverside Row board"}.get(where, "What the camp needs"), 380)
 	var v: VBoxContainer = pw[1]
 	var gw := Refugees.goodwill()
 	var mood := "wary of the town" if gw < 10 else ("settling in" if gw < 40 else ("part of the town" if gw < 70 else "glad they came"))
-	v.add_child(K.label("Nell's list, pinned to the camp board. Bring what you can; you'll see the difference the next morning. The camp is %s." % mood, 6, K.INK_SOFT, true))
+	var intro := "Nell's list, pinned to the camp board. Bring what you can; you'll see the difference the next morning. The camp is %s." % mood
+	if where == "coast":
+		intro = "Mara's list, nailed to a driftwood post. The families are wintering here until the town wants them back."
+	elif where == "row":
+		intro = "The Row's board. The Row is %s. Every job done lifts it, and you'll see the difference the next morning." % Riverside.tier_name()
+	v.add_child(K.label(intro, 6, K.INK_SOFT, true))
 	if overlay.has("msg"): v.add_child(K.label(str(overlay.msg), 6, K.MOSS, true))
 	var list := K.vbox(3)
-	for n in Refugees.NEEDS:
+	for n in Refugees.needs_for(where):
 		var ns := Refugees.need_state(n.id)
 		var box := K.row_box(Color("#e8f0d8") if ns.done else Color("#fff6e4"))
 		var col := K.vbox(1)
@@ -1543,9 +1549,17 @@ func _ov_camp() -> Control:
 		box.add_child(col)
 		list.add_child(box)
 	v.add_child(K.scroll(list, 190))
-	if Refugees.need_state("work").get("done", false):
-		v.add_child(K.button("Mara's swap blanket", func(): open("shop", {"shop": "camp_swap"}), "small"))
-	v.add_child(_close_btn())
+	# the shop button sits beside Close, so the window still fits the screen
+	var row := K.hbox(6)
+	if where == "row":
+		row.add_child(K.button("Riverside Trading Post", func(): open("shop", {"shop": "camp_swap"}), "small"))
+	elif where == "camp" and Refugees.need_state("work").get("done", false):
+		row.add_child(K.button("Mara's swap blanket", func(): open("shop", {"shop": "camp_swap"}), "small"))
+	var cb := _close_btn()
+	cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for c in row.get_children(): c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(cb)
+	v.add_child(row)
 	return pw[0]
 
 func _ov_museum() -> Control:
@@ -2439,11 +2453,11 @@ func _ov_shop() -> Control:
 	var pw := _window("", 440)
 	var v: VBoxContainer = pw[1]
 	if sh.get("resident", false):        # a shopkeeper who isn't a neighbour (Mabel at the Curio Cabinet)
-		v.add_child(_shop_head(sh.look, sh.name, "%s · Open %s to %s · Closed %s" % [sh.keeper, Game.fmt_time(sh.open), Game.fmt_time(sh.close), ", ".join(sh.closed_days)]))
+		v.add_child(_shop_head(sh.look, sh.name, "%s · Open %s to %s%s" % [sh.keeper, Game.fmt_time(sh.open), Game.fmt_time(sh.close), (" · Closed " + ", ".join(sh.closed_days)) if not sh.closed_days.is_empty() else ""]))
 	elif sh.has("keeper"):        # a visiting merchant (festivals): their own face and name, open today only
 		v.add_child(_shop_head(sh.look if not sh.look.is_empty() else Data.npcs[sh.owner].look, sh.name, "%s · Here today until %s" % [sh.keeper, Game.fmt_time(sh.close)]))
 	else:
-		v.add_child(_shop_head(sh.owner, sh.name, "%s · Open %s to %s · Closed %s" % [Data.npcs[sh.owner].name, Game.fmt_time(sh.open), Game.fmt_time(sh.close), ", ".join(sh.closed_days)]))
+		v.add_child(_shop_head(sh.owner, sh.name, "%s · Open %s to %s%s" % [Data.npcs[sh.owner].name, Game.fmt_time(sh.open), Game.fmt_time(sh.close), (" · Closed " + ", ".join(sh.closed_days)) if not sh.closed_days.is_empty() else ""]))
 	var lines: Array = SHOP_LINES.get(str(overlay.shop), [])
 	if not lines.is_empty():
 		# the keeper's line sits under the hours in the header

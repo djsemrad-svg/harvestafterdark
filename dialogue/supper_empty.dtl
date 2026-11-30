@@ -1,0 +1,10 @@
+Ruth: Sit down. It's a quieter table than I hoped for.
+Ruth: I asked Mara and Nell to come down from the coast for the night. They came. The rest stayed with the fires on the beach.
+Mara: We were sent away, and now we're asked to supper. You'll forgive me if I eat first and decide how I feel after.
+- The town was wrong.
+	Mara: Say it louder, next time it matters.
+	Ruth: Come spring, we'll make room. Properly. I promise you that.
+- I'm glad you came.
+	Mara: So am I. Don't tell anyone.
+Nell: Eat. Arguing is easier on a full stomach.
+[signal arg="supper:sat"]

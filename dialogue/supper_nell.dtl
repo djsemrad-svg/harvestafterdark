@@ -1,0 +1,8 @@
+Nell: Sit, sit. There's a bowl for everyone tonight, and I counted twice.
+- What's cooking?
+	Nell: Stew, chowder, and a pie I'm not telling you the secret of. Buy a bowl to take home, if you like.
+	[signal arg="shop:festival"]
+- What is the Long Night?
+	Nell: Where I come from, the last night of the year you leave the door open and set a place for whoever walks in. Ruth liked the idea.
+- Maybe later.
+	Nell: The table's not going anywhere. Neither am I.

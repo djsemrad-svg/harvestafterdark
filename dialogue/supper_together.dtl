@@ -1,0 +1,9 @@
+Ruth: Everyone, sit. Town and camp, all of you. Squeeze up.
+Ruth: A year ago most of us had never met. Tonight we eat at one table. That's worth a cup raised.
+Mara: You spoke for us when it would've been easier to look away. I haven't forgotten.
+- It's what anyone should do.
+	Mara: Then I hope more people do what anyone should do.
+- You'd have done the same.
+	Mara: I'd like to think so. Pass the bread.
+Nell: Bowls up. Nobody leaves this table hungry.
+[signal arg="supper:sat"]

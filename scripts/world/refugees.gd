@@ -12,12 +12,25 @@ extends RefCounted
 ## Autumn 10: someone breaks into Hal's store and the town blames the camp. Two things don't fit: a torn Dry Creek
 ## MC patch behind the store and boot prints heading for the east gate. Autumn 13 on, Ruth holds a town meeting at
 ## her ledger: clear the camp with the evidence, let it stay under a curfew, or send it away.
+## Winter (Nov 30): Nell adds Winter Warmth to her list from autumn 21. If it isn't done by winter 14, two families
+## walk out into the snow (goodwill down). If the town sent the camp away, the families winter in tents on the beach
+## at Gull Point, with their own short list (Mara's). Winter 30 is the Long Night Supper on the square (Festivals):
+## sit at the long table with town and camp for goodwill and friendship.
+## Spring 1 of Year 2 (MOVE_DAY) everyone moves into Riverside Row, below the south bank, whatever the town decided.
+## How well the Row does depends on the goodwill you built up (see Riverside).
 ## Kept in state.refugees; camp objects are marked "camp" and rebuilt each morning.
 
 const ARRIVE_DAY := 35        # summer 5
 const LET_IN_DAYS := 3        # if nobody speaks for them, the town lets them in after this many days anyway
 const THEFT_DAY := 70         # autumn 10
 const MEETING_DAY := 73       # autumn 13
+const WARM_FROM := 81         # autumn 21: Nell adds Winter Warmth to the list
+const COLD_DAY := 104         # winter 14: without it, two families leave in the cold
+const MOVE_DAY := 121         # spring 1, Year 2: everyone moves into Riverside Row
+const COAST_TARPS := [[57, 34], [61, 34], [65, 34]]     # Gull Point (coast map tiles), if the town sent the camp away
+const COAST_FIRE := Vector2i(61, 36)
+const COAST_BOARD := Vector2i(56, 37)
+const BRAZIERS := [66, 81, 96]     # winter fires between the shelters once Winter Warmth is done
 const CAMP := Rect2i(62, 74, 49, 6)      # town tiles: the south bank east of the bridge
 const TARPS := [63, 68, 73, 78, 83, 88, 93, 98, 103]     # shelter x positions (3 wide), on row TARP_Y
 const TARP_Y := 78
@@ -47,6 +60,21 @@ const NEEDS := [
 	{"id": "work", "name": "Tools to Work", "who": "Mara", "desc": "People want to earn their keep, not wait for rations.",
 		"unlock": "Mara opens a swap blanket at the camp board: cheap salvage, and she buys forage.",
 		"needs": [["iron_bar", 5], ["wood", 40], ["nails", 30]], "goodwill": 15, "give": []},
+	{"id": "warmth", "name": "Winter Warmth", "who": "Nell", "from": WARM_FROM, "desc": "Tarps and tents won't keep a winter out. Firewood, coal and blankets, before the hard frost.",
+		"unlock": "Braziers burn between the shelters, and every family has a blanket.",
+		"needs": [["wood", 80], ["coal", 20], ["cloth", 15]], "goodwill": 15, "give": []},
+	{"id": "coast_stores", "where": "coast", "name": "Winter Stores", "who": "Mara", "desc": "A beach is no place to winter in a tent. Food and cloth would see us through to spring.",
+		"unlock": "The families at Gull Point have enough to last until spring.",
+		"needs": [["canned_beans", 10], ["cloth", 10], ["wood", 40]], "goodwill": 20, "give": []},
+	{"id": "roofs", "where": "row", "name": "Mend the Roofs", "who": "Tomas", "desc": "Half the Row's roofs are tin and tarp. Proper boards and nails would keep the rain out.",
+		"unlock": "The roofs are boarded and tarred. Nobody sleeps under a bucket any more.",
+		"needs": [["wood", 60], ["nails", 40], ["iron_bar", 3]], "goodwill": 20, "give": []},
+	{"id": "well", "where": "row", "name": "A Proper Well", "who": "Mara", "desc": "Every bucket comes up from the river. A well would be cleaner and closer.",
+		"unlock": "The Row has its own well, and the river's for washing now.",
+		"needs": [["stone", 80], ["iron_bar", 5], ["rope", 3]], "goodwill": 20, "give": []},
+	{"id": "gardens", "where": "row", "name": "Seed for the Gardens", "who": "Nell", "desc": "The terraces are dug. They just need something to grow.",
+		"unlock": "The terraces are planted. Nell's already planning soups.",
+		"needs": [["cat:seed", 30]], "goodwill": 15, "give": [["quality_fertilizer", 5]]},
 ]
 
 const LINES := {
@@ -61,6 +89,8 @@ const LINES := {
 		"I fed forty people from one pot last night. Don't ask me how."],
 	"arrival": ["Please. We don't need much.", "Grandpa's feet are bad. We walked all night.",
 		"Is it true you have walls here? Real walls?"],
+	"coast_camp": ["The sea's loud at night. Louder than the infected, at least.", "Mara says we'll go back when they want us. I say we wait for spring.",
+		"There are men with harpoons down the beach. We keep the fire small.", "Nobody here sent us away. That's something."],
 	"town_grumble": ["Another family came over the bridge last night. Where does it end?", "Hal says his stock's going faster than ever.",
 		"I don't mind them. I mind not knowing them.", "Ruth says we were all strangers once. Easy for Ruth."],
 }
@@ -74,12 +104,24 @@ static func st() -> Dictionary:
 static func stage() -> int:
 	return int(st().stage) if Game.state.has("day") else 0
 
-## Is the camp on the south bank? (not after the town sent it away)
+## Is the camp on the south bank? (not after the town sent it away, and not once they've moved into the Row)
 static func camp_up() -> bool:
-	return stage() >= 2 and str(st().outcome) != "left"
+	return stage() == 2 and str(st().outcome) != "left"
+
+## Sent away: wintering on the beach at Gull Point until spring.
+static func at_coast() -> bool:
+	return stage() == 2 and str(st().outcome) == "left"
+
+## Living in Riverside Row (spring of Year 2 on).
+static func moved_in() -> bool:
+	return stage() >= 3
+
+## Which list the board shows: the camp's, Mara's at the coast, or the Row's.
+static func where_now() -> String:
+	return "row" if moved_in() else ("coast" if at_coast() else "camp")
 
 static func goodwill() -> int:
-	return int(st().goodwill)
+	return int(st().goodwill) if Game.state.has("day") else 0
 
 static func register(d) -> void:
 	for id in ["camp_tarp", "camp_tent"]:
@@ -102,6 +144,7 @@ static func register(d) -> void:
 		"buys": ["forage", "fruit"],
 		"stock": [{"id": "wood", "price": 8}, {"id": "cloth", "price": 30}, {"id": "rope", "price": 45}, {"id": "nails", "price": 4},
 			{"id": "duct_tape", "price": 40}, {"id": "canned_beans", "price": 35}, {"id": "bandage", "price": 60}]}
+	Riverside.register(d)
 
 # ================================================================ the days
 ## Each morning (Game overnight): the story moves on.
@@ -122,8 +165,8 @@ static func overnight(rep: Dictionary) -> void:
 			rep.lines.append("After you spoke up for the Vosses, Ruth put it to the town and it said yes. More families came over the bridge by morning; they're camping on the south bank.")
 		else:
 			rep.lines.append("The town let the Voss family stay. More families came over the bridge by morning; they're camping on the south bank, east of the bridge.")
-	elif camp_up():
-		# needs finished yesterday take effect
+	elif int(s.stage) >= 2:
+		# needs finished yesterday take effect (the camp's, Mara's at the coast, or the Row's)
 		for n in NEEDS:
 			var ns: Dictionary = need_state(n.id)
 			if ns.get("ready", false) and not ns.get("done", false):
@@ -131,20 +174,61 @@ static func overnight(rep: Dictionary) -> void:
 				s.goodwill = int(s.goodwill) + int(n.goodwill)
 				for g in n.give:
 					if Data.items.has(g[0]): Game.add_item(g[0], int(g[1]))
-				rep.lines.append("The camp: %s %s" % [n.name, n.unlock])
-		if int(s.theft) == 0 and day >= THEFT_DAY and str(s.outcome) == "":
-			s.theft = 1
-			rep.lines.append("Someone broke into Hal's General Store overnight and took the cash box. Half the town is already saying it was someone from the camp.")
-		elif int(s.theft) == 1 and day >= MEETING_DAY:
-			s.theft = 2
-			rep.lines.append("Ruth has called a town meeting about the break-in. Go to her ledger in the square and have your say.")
+				rep.lines.append("%s: %s %s" % [{"camp": "The camp", "coast": "Gull Point", "row": "Riverside Row"}[str(n.get("where", "camp"))], n.name, n.unlock])
+		if camp_up():
+			if int(s.theft) == 0 and day >= THEFT_DAY and str(s.outcome) == "":
+				s.theft = 1
+				rep.lines.append("Someone broke into Hal's General Store overnight and took the cash box. Half the town is already saying it was someone from the camp.")
+			elif int(s.theft) == 1 and day >= MEETING_DAY:
+				s.theft = 2
+				rep.lines.append("Ruth has called a town meeting about the break-in. Go to her ledger in the square and have your say.")
+			if day >= WARM_FROM and not s.get("warm_said", false):
+				s.warm_said = true
+				rep.lines.append("Nell has added Winter Warmth to the camp's list. The nights are getting cold on the south bank.")
+			if day >= COLD_DAY and not s.get("cold_checked", false):
+				s.cold_checked = true
+				var nw := need_state("warmth")
+				if not (nw.done or nw.ready):
+					s.cold_failed = true
+					s.goodwill = int(s.goodwill) - 10
+					rep.lines.append("The first hard frost came down on the camp. Two families couldn't face a winter under tarps and walked out into the snow.")
+		if at_coast() and not s.get("coast_said", false):
+			s.coast_said = true
+			if Game.state.unlocked.get("coast", false):
+				rep.lines.append("Word came back about the camp: the families went east to the coast. They're wintering in tents on the beach at Gull Point.")
+			else:
+				rep.lines.append("Word came back about the camp: the families went east, toward the coast. Gull Point, someone said, past the Riverlands.")
+		if int(s.stage) == 2 and day >= MOVE_DAY:
+			_move_in(rep)
 	setup(Game.maps)
+
+## Spring of Year 2: the camp (or the families at the coast) move into Riverside Row.
+static func _move_in(rep: Dictionary) -> void:
+	var s := st()
+	var came_back := str(s.outcome) == "left"
+	if str(s.outcome) == "":
+		s.outcome = "quiet"      # the meeting was never held; the clues stop mattering
+		s.theft = 3
+	s.stage = 3
+	s.moved = int(Game.state.day)
+	var tr := Riverside.tier()
+	if came_back:
+		rep.lines.append("Ruth went up the coast road herself and asked the families back. This time the town said yes and meant it. They're building homes in the hollow below the south bank: Riverside Row.")
+	else:
+		rep.lines.append("The camp came down overnight. In the hollow below the south bank, the families have started homes of their own: Riverside Row. The path is where the tarps used to be.")
+	rep.lines.append(["The Row is patched together from salvage, and most of the town keeps its distance.",
+		"The homes are plain and solid, and Nell has a kitchen going for anyone who sits down.",
+		"Half the town turned out with hammers. Gardens, lamps, a trading post: the Row won't forget who stood by them, and neither will Brightwater."][tr])
+	if tr == 2:
+		for id in Game.state.npcs:
+			Game.state.npcs[id].points = int(Game.state.npcs[id].points) + 30
 
 ## How many shelters stand: four to start, one more a week, up to nine.
 static func shelters() -> int:
 	var s := st()
 	var n := 4 + int(maxi(0, int(Game.state.day) - int(s.camp_day)) / 7)
 	if str(s.outcome) == "curfew": n -= 2
+	if s.get("cold_failed", false): n -= 2
 	return clampi(n, 2, TARPS.size())
 
 # ================================================================ the camp on the map
@@ -152,10 +236,13 @@ static func shelters() -> int:
 static func setup(maps: Dictionary) -> void:
 	if not maps.has("town"): return
 	var m: GameMap = maps.town
-	for kk in m.objects.keys():
-		var o = m.objects.get(kk)
-		if o != null and (o.get("camp", false) or o.type in [CLUE_PATCH, CLUE_PRINTS]):
-			m.remove_obj(int(o.x), int(o.y))
+	for mm in [m, maps.get("coast")]:
+		if mm == null: continue
+		for kk in mm.objects.keys():
+			var o = mm.objects.get(kk)
+			if o != null and (o.get("camp", false) or o.type in [CLUE_PATCH, CLUE_PRINTS]):
+				mm.remove_obj(int(o.x), int(o.y))
+	Riverside.setup(maps)
 	if not Game.state.has("day"): return
 	var s := st()
 	if camp_up():
@@ -173,6 +260,14 @@ static func setup(maps: Dictionary) -> void:
 		for i in LINES_AT.size():
 			if i < 1 or shelters() >= 6:
 				_put(m, LINES_AT[i].x, LINES_AT[i].y, "laundry_line" if i == 0 else "laundry_line_2")
+		if need_state("warmth").get("done", false):
+			for x in BRAZIERS: _put(m, x, TARP_Y, "campfire")
+	if at_coast() and maps.has("coast"):
+		var cm: GameMap = maps.coast
+		for i in COAST_TARPS.size():
+			_put(cm, COAST_TARPS[i][0], COAST_TARPS[i][1], "camp_tarp", {"v": (i + 2) % 4})
+		_put(cm, COAST_FIRE.x, COAST_FIRE.y, "campfire")
+		_put(cm, COAST_BOARD.x, COAST_BOARD.y, "camp_board", {"where": "coast"})
 	if int(s.theft) >= 1 and str(s.outcome) == "":
 		if not s.clues.has("patch"): _put_near(m, "store", Vector2i(2, 1), CLUE_PATCH)
 		if not s.clues.has("prints"): _put_east_gate(m)
@@ -182,7 +277,7 @@ static func _put(m: GameMap, x: int, y: int, type: String, extra := {}) -> void:
 	for dx in w:
 		var o = m.get_obj(x + dx, y)
 		if o != null:
-			if o.get("camp", false) or Terrain.NATURAL.has(str(o.type)): m.remove_obj(int(o.x), int(o.y))
+			if o.get("camp", false) or Terrain.NATURAL.has(str(o.type)) or str(o.type) == "dune_grass": m.remove_obj(int(o.x), int(o.y))
 			else: return
 		if not m.in_bounds(x + dx, y) or m.tile_at(x + dx, y) == "water": return
 	var e := {"camp": true}
@@ -228,7 +323,14 @@ static func _put_any(m: GameMap, type: String, near: Vector2i) -> void:
 static func interact(o: Dictionary) -> bool:
 	match str(o.type):
 		"camp_board":
-			Game.ui.open("camp")
+			Game.ui.open("camp", {"where": str(o.get("where", where_now()))})
+		"supper_table":
+			supper_sit()
+		"share_crate":
+			Riverside.open_share()
+		"fest_stall_0":
+			if not o.get("trading", false): return false
+			Game.ui.open("shop", {"shop": "camp_swap"})
 		"camp_bonfire":
 			Game.ui.say("", "A cookfire the size of a bonfire. Someone's always feeding it, day and night.")
 		"camp_cookpot":
@@ -272,6 +374,11 @@ static func decide(outcome: String) -> void:
 	s.outcome = outcome
 	s.theft = 3
 	match outcome:
+		"curfew":
+			s.goodwill = int(s.goodwill) - 15
+		"left":
+			s.goodwill = int(s.goodwill) - 30
+	match outcome:
 		"cleared":
 			s.goodwill = int(s.goodwill) + 30
 			for id in ["dry_creek_patch", "boot_print_sketch"]:
@@ -288,8 +395,42 @@ static func decide(outcome: String) -> void:
 static func on_signal(arg: String) -> void:
 	var p := arg.split(":")
 	if p.size() >= 2 and p[0] == "camp": decide(p[1])
+	if p.size() >= 2 and p[0] == "supper": _supper_done()
+
+# ================================================================ the Long Night Supper (winter 30, Festivals)
+static func supper_key() -> String:
+	return "supper_sat_%d" % Game.year()
+
+## E on the long table at the Long Night Supper: sit down with everyone.
+static func supper_sit() -> void:
+	if not Festivals.on_now():
+		Game.ui.say("", "A long table, wiped down and waiting.")
+		return
+	if Game.state.flags.get(supper_key(), false):
+		Game.ui.say("", "You've had your fill. Someone keeps topping up your cup anyway.")
+		return
+	var tl := "supper_row"
+	if camp_up(): tl = "supper_together" if goodwill() >= Riverside.TIER_AT[0] else "supper_uneasy"
+	elif at_coast(): tl = "supper_empty"
+	if not Talk.play(tl):
+		_supper_done()
+		Game.ui.say("", "You sit down at the long table. Somebody passes you bread, somebody else a bowl. For a few hours nobody talks about the dark.")
+
+static func _supper_done() -> void:
+	if Game.state.flags.get(supper_key(), false): return
+	Game.state.flags[supper_key()] = true
+	if int(st().stage) == 2: st().goodwill = goodwill() + 10
+	for id in Game.state.npcs:
+		Game.state.npcs[id].points = int(Game.state.npcs[id].points) + 20
+	Game.state.hunger = Balance.survival.hunger_max
+	Game.state.energy = minf(Game.max_energy(), float(Game.state.energy) + 40.0)
+	Game.toast("The Long Night Supper: a full belly, and everyone at the table thinks a little better of you.", "", "gold")
 
 # ================================================================ the camp's needs (like Ruth's ledger)
+## The needs one board shows: the camp's (Winter Warmth from autumn 21), Mara's at the coast, or the Row's.
+static func needs_for(where: String) -> Array:
+	return NEEDS.filter(func(n): return str(n.get("where", "camp")) == where and int(Game.state.day) >= int(n.get("from", 0)))
+
 static func need(id: String) -> Dictionary:
 	for n in NEEDS:
 		if n.id == id: return n
@@ -326,6 +467,7 @@ static func give(id: String, idx: int) -> int:
 
 ## What townsfolk and camp people say depends on how things stand.
 static func line(role: String, k: int) -> String:
+	if role == "coast_camp": return LINES.coast_camp[k % LINES.coast_camp.size()]
 	var r := role
 	if role == "refugee" and (goodwill() < 10 or str(st().outcome) == "curfew"): r = "refugee_low"
 	var l: Array = LINES.get(r, LINES.refugee)

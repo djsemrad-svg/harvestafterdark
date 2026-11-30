@@ -566,6 +566,58 @@ func _ready() -> void:
 		main.ui.close_all()
 		get_tree().quit()
 		return
+	if only == "riverside":
+		# Nov 30: the camp in winter, the Long Night Supper, the families at Gull Point, and Riverside Row at each tier
+		main.ui.close_all()
+		main.ui.visible = false
+		var rs := Refugees.st()
+		rs.stage = 2; rs.camp_day = Refugees.ARRIVE_DAY + 1; rs.goodwill = 60; rs.outcome = "cleared"; rs.theft = 3
+		Refugees.need_state("warmth").done = true
+		Refugees.need_state("shelter").done = true
+		Game.state.day = Refugees.COLD_DAY; Game.state.weather = "snow"; Game.state.time = 1050
+		Refugees.setup(Game.maps); Townsfolk.map_id = ""
+		Game.change_map("town", 82, 75, "down", {"silent": true})
+		Game.enemies.clear(); main.world.view.snap_camera()
+		await frames(25)
+		await shot("70_camp_winter")
+		Game.state.day = Refugees.MOVE_DAY - 1; Game.state.weather = "sun"; Game.state.time = 1110
+		Festivals.setup(Game.maps); Refugees.setup(Game.maps); Townsfolk.map_id = ""
+		Game.change_map("town", Festivals.center.x - 1, Festivals.table_row + 2, "up", {"silent": true})
+		Game.enemies.clear(); main.world.view.snap_camera()
+		await frames(25)
+		await shot("71_supper")
+		rs.outcome = "left"
+		Game.state.unlocked.coast = true
+		Game.state.day = Refugees.MOVE_DAY - 20; Game.state.time = 700; Game.state.weather = "sun"
+		Festivals.setup(Game.maps); Refugees.setup(Game.maps); Townsfolk.map_id = ""
+		Game.change_map("coast", Refugees.COAST_FIRE.x, Refugees.COAST_FIRE.y + 3, "up", {"silent": true})
+		Game.enemies.clear(); main.world.view.snap_camera()
+		await frames(25)
+		await shot("72_gull_point_families")
+		rs.stage = 3; rs.outcome = "cleared"
+		Game.state.day = Refugees.MOVE_DAY + 3; Game.state.time = 720; Game.state.weather = "sun"
+		for gw in [[10, "struggling"], [60, "getting_by"], [110, "thriving"]]:
+			rs.goodwill = gw[0]; rs.share_week = -1
+			Refugees.setup(Game.maps); Townsfolk.map_id = ""
+			for spot in [[Riverside.LANE_X, 12, "a"], [Riverside.LANE_X, 21, "b"]]:
+				Game.change_map(Riverside.ID, spot[0], spot[1], "down", {"silent": true})
+				Game.enemies.clear(); main.world.view.snap_camera()
+				await frames(25)
+				await shot("73_row_%s_%s" % [gw[1], spot[2]])
+		Game.change_map("town", Riverside.TOWN_X, Refugees.CAMP.position.y + 1, "down", {"silent": true})
+		main.world.view.snap_camera()
+		await frames(20)
+		await shot("74_path_down")
+		main.ui.visible = true
+		main.ui.open("camp", {"where": "row"})
+		await frames(6)
+		await shot("75_row_board")
+		main.ui.open("shop", {"shop": "camp_swap"})
+		await frames(6)
+		await shot("76_trading_post")
+		main.ui.close_all()
+		get_tree().quit()
+		return
 	if only == "homes":
 		# inside two neighbours' homes by day, with whoever lives there
 		main.ui.close_all()

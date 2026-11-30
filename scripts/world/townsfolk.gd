@@ -70,14 +70,17 @@ static func refresh(m: GameMap) -> void:
 	var plan: Dictionary = PLACES.get(m.id, {}).duplicate()
 	var fest := Festivals.today()
 	if m.id == "town" and not fest.is_empty():
-		plan["crowd"] = 10
+		plan["crowd"] = 5 if str(fest.get("id", "")) == "supper" else 10
 		plan["merchant"] = 1
 	var camp: bool = m.id == "town" and Game.state.has("day") and (Refugees.stage() == 1 or Refugees.camp_up())
+	# the refugees elsewhere: wintering at Gull Point, or living in Riverside Row; and at the Long Night Supper
+	var row: bool = Game.state.has("day") and ((m.id == "coast" and Refugees.at_coast()) or (m.id in [Riverside.ID, "rv_voss"] and Refugees.moved_in()))
+	var supper: bool = m.id == "town" and Game.state.has("day") and str(fest.get("id", "")) == "supper" and Refugees.stage() >= 2
 	if m.id == "archive" and Relics.open():
 		plan = {"curio_keeper": 1, "browse": 1}
 	if m.id.begins_with("thome_"):
 		plan = {"resident": 1}
-	if plan.is_empty() and not camp:
+	if plan.is_empty() and not camp and not row and not supper:
 		return
 	var r := RandomNumberGenerator.new()
 	r.seed = hash("%s|%d|%d" % [m.id, int(Game.state.seed), _day])
@@ -105,6 +108,10 @@ static func refresh(m: GameMap) -> void:
 			folk.append(g)
 	if camp:
 		_camp_folk(m, r, used)
+	if row:
+		_row_folk(m, r, used)
+	if supper:
+		_supper_folk(m, r, used, fest)
 	for role in plan:
 		for i in int(plan[role]):
 			match role:
@@ -253,10 +260,12 @@ static func _camp_folk(m: GameMap, r: RandomNumberGenerator, used: Dictionary) -
 		f.look.grimy = true
 		if i == 0: f.name = "Mara"; f.mara = true
 		if curfew: f.hours = [360, 1260]
+		if _supper_today(): f.hours = [0, Festivals.FEST["Long Night Supper"].open]
 		folk.append(f)
 	var ck := _make(r, "camp_cook", Refugees.COOKPOT + Vector2i(-1, 0), "right")
 	ck.name = Refugees.COOK
 	ck.look.grimy = true
+	if _supper_today(): ck.hours = [0, Festivals.FEST["Long Night Supper"].open]
 	folk.append(ck)
 	for i in 2:
 		var g := _make(r, "patrol", Vector2i(Refugees.CAMP.position.x + 1 + i * 20, Refugees.CAMP.position.y), "right")
@@ -267,6 +276,92 @@ static func _camp_folk(m: GameMap, r: RandomNumberGenerator, used: Dictionary) -
 		g.beat = [g.pos, g.pos + Vector2(16 * 18, 0)]
 		g.hours = [0, 1440]
 		folk.append(g)
+
+static func _supper_today() -> bool:
+	return str(Festivals.today().get("id", "")) == "supper"
+
+## The refugees away from the south bank: the families wintering on the beach at Gull Point (Mara keeps a list),
+## or Riverside Row (Mara at her trading post, Nell at her kitchen, neighbours about the lane and the gardens,
+## and while the Row is struggling a peace officer still walks past in the evening), or Tomas at home.
+static func _row_folk(m: GameMap, r: RandomNumberGenerator, used: Dictionary) -> void:
+	if m.id == "coast":
+		var c := Refugees.COAST_FIRE
+		var ring := [Vector2i(-2, 0), Vector2i(2, 0), Vector2i(0, 2), Vector2i(-1, -2)]
+		for i in ring.size():
+			var spot := _free_near(m, c.x + ring[i].x, c.y + ring[i].y, r, used)
+			if spot.x < 0: continue
+			var f := _make(r, "coast_mara" if i == 0 else "coast_camp", spot, "right" if spot.x < c.x else "left")
+			f.look.grimy = true
+			f.hours = [0, 1440]
+			if i == 0: f.name = "Mara"
+			folk.append(f)
+		return
+	if m.id == "rv_voss":
+		var spot := _free_near(m, 6, 6, r, used)
+		if spot.x < 0: return
+		var t := _make(r, "resident", spot, "down")
+		t.name = "Tomas Voss"
+		t.lines = Riverside.LINES.tomas
+		t.hours = [Riverside.OPEN, Riverside.CLOSE]
+		folk.append(t)
+		return
+	var tr := Riverside.tier()
+	var cy := Riverside.CROSS_Y
+	var lines: Array = Riverside.LINES["row_%d" % tr]
+	var mara := _make(r, "rv_mara", Vector2i(7, cy + 3), "down")
+	mara.name = "Mara"
+	mara.hours = [480, 1140]
+	used[Vector2i(7, cy + 3)] = true
+	folk.append(mara)
+	var nell := _make(r, "rv_nell", Vector2i(30, cy + 3), "down")
+	nell.name = Refugees.COOK
+	nell.hours = [600, 1260]
+	used[Vector2i(30, cy + 3)] = true
+	folk.append(nell)
+	for i in 2 + tr * 2:
+		var at := Vector2i([4, 12, 18, 25, 35, 40][i % 6], cy + (0 if i % 2 == 0 else 1))
+		var spot := _free_near(m, at.x, at.y, r, used)
+		if spot.x < 0: continue
+		var f := _make(r, "row", spot, ["up", "down", "left", "right"][r.randi() % 4])
+		f.lines = lines
+		if tr == 0: f.look.grimy = true
+		folk.append(f)
+	for kk in m.objects:
+		var o: Dictionary = m.objects[kk]
+		if o.type == "garden_bed" and r.randf() < 0.5:
+			var spot := _free_near(m, int(o.x), int(o.y) + 1, r, used)
+			if spot.x < 0: continue
+			var g := _make(r, "tend", spot, "up")
+			g.lines = lines
+			folk.append(g)
+	if tr == 0:
+		var o := _make(r, "officer", Vector2i(3, cy), "right")
+		o.name = Refugees.OFFICERS[1]
+		o.look.mi_acc = "06_Policeman_Hat_02"
+		o.gun = "pistol_9mm"
+		o.beat = [o.pos, o.pos + Vector2(16 * 36, 0)]
+		o.hours = [1080, 1440]
+		folk.append(o)
+
+## The Long Night Supper: the camp (or, if the town sent it away, Mara and a few who came down from the coast for
+## the night; or the Row in later years) along the near side of the long table, from 5 pm.
+static func _supper_folk(m: GameMap, r: RandomNumberGenerator, used: Dictionary, fest: Dictionary) -> void:
+	var n := 6
+	if Refugees.camp_up(): n = 2 + Refugees.shelters()
+	elif Refugees.at_coast(): n = 3
+	var k := mini(n, Festivals.seats.size())
+	for i in k:
+		var sp: Array = Festivals.seats[i * Festivals.seats.size() / maxi(1, k)]     # spread along the bench
+		var tile: Vector2i = sp[0]
+		if used.has(tile) or m.is_solid(tile.x, tile.y): continue
+		used[tile] = true
+		var f := _make(r, "refugee" if Refugees.stage() == 2 else "row", tile, "up")
+		if Refugees.stage() == 2: f.look.grimy = true
+		else: f.lines = Riverside.LINES["row_%d" % Riverside.tier()]
+		if i == 0: f.name = "Mara"
+		f.hours = [int(fest.open), int(fest.close)]
+		f.seated = true
+		folk.append(f)
 
 static func _make(r: RandomNumberGenerator, role: String, tile: Vector2i, dir: String) -> Dictionary:
 	var look := {"skin": SKIN[r.randi() % SKIN.size()]}
@@ -409,6 +504,21 @@ static func talk(f: Dictionary) -> void:
 	if f.role == "camp_cook":
 		if not Talk.play("camp_nell"): Game.ui.open("camp")
 		return
+	if f.role == "rv_mara":
+		Game.ui.open("shop", {"shop": "camp_swap"})
+		return
+	if f.role == "rv_nell":
+		if Riverside.tier() >= 1: Game.ui.open("shop", {"shop": "rv_kitchen"})
+		else: Game.ui.say_as(f.name, f.look, "I can barely feed the Row, love, let alone sell to anyone. If the board's list gets done, maybe.")
+		return
+	if f.role == "coast_mara":
+		Game.ui.open("camp", {"where": "coast"})
+		return
+	if f.role == "coast_camp":
+		f.dir = {"up": "down", "down": "up", "left": "right", "right": "left"}[Game.player.dir]
+		f.t = 4.0
+		Game.ui.say_as(f.name, f.look, Refugees.line("coast_camp", int(f.line) + int(Game.state.day)))
+		return
 	if f.role in ["refugee", "arrival", "officer", "camp_cook"]:
 		f.dir = {"up": "down", "down": "up", "left": "right", "right": "left"}[Game.player.dir]
 		f.t = 4.0
@@ -430,6 +540,8 @@ static func talk(f: Dictionary) -> void:
 	var lines: Array = f.lines if f.has("lines") else LINES.get(f.role, LINES.walk)
 	if Refugees.camp_up() and f.role in ["chat", "walk", "queue"] and (int(f.seed) + int(Game.state.day)) % 2 == 0:
 		lines = Refugees.LINES.town_grumble
+	elif Refugees.moved_in() and Game.map.id == "town" and f.role in ["chat", "walk", "queue", "tend", "crowd"] and (int(f.seed) + int(Game.state.day)) % 2 == 0:
+		lines = Riverside.LINES["town_%d" % Riverside.tier()]
 	f.dir = {"up": "down", "down": "up", "left": "right", "right": "left"}[Game.player.dir]
 	f.t = 4.0
 	Game.ui.say_as(f.name, f.look, lines[(int(f.line) + int(Game.state.day)) % lines.size()])

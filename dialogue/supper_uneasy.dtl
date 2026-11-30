@@ -1,0 +1,9 @@
+Ruth: Sit anywhere. Anywhere at all.
+Ruth: ...Town on one end, camp on the other. Well. It's a start.
+Mara: You sat down on our side. People noticed.
+- I sat where there was room.
+	Mara: There's always room on our side. That's rather the problem.
+- I wanted to.
+	Mara: Then thank you. Maybe next year the middle of the table won't be so empty.
+Nell: Bowls up, both ends. The stew doesn't care where you're from.
+[signal arg="supper:sat"]

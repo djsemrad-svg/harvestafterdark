@@ -1343,6 +1343,7 @@ func run_all() -> void:
 	run_shopmenu()
 	run_dropping()
 	run_coast()
+	run_refugees2()
 	run_infected_ai()
 	run_crawler()
 	run_picture_map()
@@ -5453,3 +5454,141 @@ func run_bridges() -> void:
 		if p2[0] == null: built = false
 	check("Bridges: the town bridge is found (north to south, land at both ends) and drawn as one detailed picture; Riverlands bridges too",
 		sized and not rv.is_empty() and built and Bridges.lanterns(G.maps.town).size() == 4, "town=%s rv=%d" % [str(town), rv.size()])
+
+
+func run_refugees2() -> void:
+	# Nov 30: the camp's winter, the families at Gull Point, the Long Night Supper and Riverside Row
+	var G = Game
+	start("adventure", 2)
+	var s := Refugees.st()
+	var town: GameMap = G.maps.town
+	var count := func(m: GameMap, t: String) -> int:
+		var n := 0
+		for kk in m.objects:
+			if m.objects[kk].type == t: n += 1
+		return n
+	# the camp is up in autumn; Winter Warmth goes on Nell's list from autumn 21
+	s.stage = 2; s.camp_day = Refugees.ARRIVE_DAY + 1; s.goodwill = 40; s.outcome = "cleared"; s.theft = 3
+	G.state.day = Refugees.WARM_FROM - 2
+	var before: bool = not Refugees.needs_for("camp").any(func(n): return n.id == "warmth")
+	sleep(); sleep()
+	check("Winter Warmth goes on Nell's list from autumn 21", before and Refugees.needs_for("camp").any(func(n): return n.id == "warmth") and not Refugees.needs_for("camp").any(func(n): return n.has("where")))
+	# not done by winter 14: two families leave in the cold
+	var sh0 := Refugees.shelters()
+	G.state.day = Refugees.COLD_DAY - 1
+	var rep := sleep()
+	check("Without it by winter 14, two families leave in the cold (goodwill and shelters down)", s.get("cold_failed", false) and Refugees.goodwill() == 30 and Refugees.shelters() < sh0 + 2 and " ".join(rep.get("lines", [])).contains("hard frost"),
+		"gw=%d sh=%d->%d" % [Refugees.goodwill(), sh0, Refugees.shelters()])
+	# done: braziers burn between the shelters
+	Refugees.need_state("warmth").done = true
+	Refugees.setup(G.maps)
+	check("With Winter Warmth done, braziers burn between the shelters", count.call(town, "campfire") >= 2)
+	# the Long Night Supper on winter 28: long tables, neighbours across the table, the camp along the near bench
+	G.state.day = Refugees.MOVE_DAY - 1
+	G.state.time = 1100
+	Festivals.setup(G.maps)
+	var f := Festivals.today()
+	at("town", 30, 30, "down")
+	G.state.time = 1100
+	Townsfolk.map_id = ""
+	Townsfolk.refresh(G.map)
+	var seated: Array = Townsfolk.folk.filter(func(x): return x.get("seated", false) and Townsfolk.present(x))
+	var npc_ok := Festivals.spots.size() >= 4 and Festivals.spot_dir.values().all(func(d): return d == "down")
+	check("Winter 30 (the last night of the year) is the Long Night Supper: long tables, neighbours across from the camp", str(f.get("id", "")) == "supper" and count.call(town, "supper_table") == Festivals.SUPPER_TABLES and npc_ok and seated.size() >= 3,
+		"tables=%d spots=%d seated=%d" % [count.call(town, "supper_table"), Festivals.spots.size(), seated.size()])
+	var gw0 := Refugees.goodwill()
+	var fr0 := int(G.state.npcs.values()[0].points)
+	Refugees.on_signal("supper:sat")
+	Refugees.on_signal("supper:sat")
+	check("Sitting down at the supper: goodwill and friendship, once a year", Refugees.goodwill() == gw0 + 10 and int(G.state.npcs.values()[0].points) == fr0 + 20 and G.state.flags.get(Refugees.supper_key(), false))
+	# spring 1, Year 2: the camp moves into Riverside Row
+	G.state.time = 600
+	rep = sleep()
+	var lines := " ".join(rep.get("lines", []))
+	var rv: GameMap = G.maps.riverside
+	var down := town.warps.filter(func(w): return w.get("to", "") == Riverside.ID)
+	var up := rv.warps.filter(func(w): return w.get("to", "") == "town")
+	var ok_paths: bool = down.size() == 1 and up.size() == 1 and not rv.is_solid(int(down[0].tx), int(down[0].ty)) and not town.is_solid(int(up[0].tx), int(up[0].ty))
+	check("Spring 1, Year 2: the camp comes down and a path leads off the south bank to Riverside Row", Refugees.moved_in() and count.call(town, "camp_tarp") == 0 and ok_paths and lines.contains("Riverside Row"),
+		"stage=%d down=%d up=%d" % [Refugees.stage(), down.size(), up.size()])
+	# walk it: the path down, every door, the board, Mara's stall, the share crate and Nell's pot
+	var seen_t := reach(town, Vector2i(Riverside.TOWN_X, Refugees.CAMP.position.y))
+	var tw_ok: bool = seen_t.has(Vector2i(int(down[0].x), int(down[0].y))) and seen_t.has(Vector2i(int(up[0].tx), int(up[0].ty)))
+	var seen := reach(rv, Vector2i(int(down[0].tx), int(down[0].ty)))
+	var bad := []
+	for st in rv.structures:
+		if not seen.has(Vector2i(int(st.door_x), int(st.door_y) + 1)): bad.append(st.id)
+	for kk in rv.objects:
+		var o: Dictionary = rv.objects[kk]
+		if o.type in ["camp_board", "fest_stall_0", "share_crate", "camp_cookpot", "supper_table", "garden_bed"] and not reachable(seen, o): bad.append(o.type)
+	check("Riverside Row: from the bank you can reach every door, the board, the stall, the kitchen and the gardens", tw_ok and bad.is_empty(), str(bad))
+	var vr: GameMap = G.maps.rv_voss
+	var exit_ok := vr.warps.any(func(w): return w.get("to", "") == Riverside.ID and seen.has(Vector2i(int(w.tx), int(w.ty))))
+	var owned := vr.objects.values().all(func(o): return not o.has("loot"))
+	check("The Voss home: you can visit, leave by its door, and their things aren't yours to search", exit_ok and owned)
+	# the tiers: how the Row looks, what Mara charges, Nell's kitchen, the weekly share
+	var res := []
+	for gwv in [10, 60, 100]:
+		s.goodwill = gwv
+		s.share_week = -1
+		Refugees.setup(G.maps)
+		var cond: int = int(rv.structures[0].condition)
+		var wood := 0
+		for e in Data.shops.camp_swap.stock:
+			if e.id == "wood": wood = int(e.price)
+		res.append([Riverside.tier(), cond, wood, Data.shops.rv_kitchen.stock.size(), s.share.size(), count.call(rv, "lamp_post"), count.call(rv, "garden_bed"), count.call(rv, "camp_tarp")])
+	var t_ok: bool = res[0][0] == 0 and res[1][0] == 1 and res[2][0] == 2 and res[0][1] < res[1][1] and res[1][1] < res[2][1] \
+		and res[0][2] > res[1][2] and res[1][2] > res[2][2] and res[0][3] == 0 and res[1][3] > 0 and res[0][4] == 0 and res[1][4] == 2 and res[2][4] == 4 \
+		and res[0][5] == 0 and res[1][5] > 0 and res[2][6] > res[1][6] and res[0][7] == 1 and res[2][7] == 0
+	check("How you treated the camp shows in the Row: homes, prices, Nell's kitchen, the weekly share, lamps and gardens", t_ok, str(res))
+	# the share crate gives its goods once a week
+	G.state.inventory = G.state.inventory.map(func(x): return null)
+	var n_share: int = (s.share as Array).size()
+	Riverside.open_share()
+	var got: int = G.state.inventory.filter(func(x): return x != null).size()
+	Riverside.open_share()
+	check("The share crate: the Row's goods, once a week", n_share == 4 and got >= 3 and s.share.is_empty())
+	# a thriving Row stands a watch: raids on your farm are smaller
+	G.state.raid = {"day": int(G.state.day), "size": 5}
+	Riverside.after_raid_rolls({"lines": []})
+	check("A thriving Row sends volunteers to the walls: raids on your farm are smaller", int(G.state.raid.size) == 4)
+	G.state.raid = {}
+	# people: Mara at her stall, Nell at her kitchen; the town talks about the Row by how it's doing
+	G.state.time = 720
+	G.change_map(Riverside.ID, Riverside.LANE_X, 3, "down", {"silent": true})
+	Townsfolk.map_id = ""
+	Townsfolk.refresh(G.map)
+	var roles := Townsfolk.folk.map(func(x): return x.role)
+	check("Riverside Row has Mara at her trading post, Nell at her kitchen, and neighbours about", roles.has("rv_mara") and roles.has("rv_nell") and roles.count("row") >= 4, str(roles))
+	check("The town's talk about the Row depends on how it's doing", Riverside.LINES.town_0[0] != Riverside.LINES.town_2[0] and Riverside.line("town", 0) == Riverside.LINES.town_2[0])
+	# the Row's board lets you lift it later
+	s.goodwill = 40
+	G.add_item("wood", 60, {"silent": true}); G.add_item("nails", 40, {"silent": true}); G.add_item("iron_bar", 3, {"silent": true})
+	for i in 3: Refugees.give("roofs", i)
+	sleep()
+	check("The Row's board: mending the roofs lifts a struggling Row", Refugees.need_state("roofs").done and Riverside.tier() == 1, "gw=%d" % Refugees.goodwill())
+	# saved and loaded
+	G.write_save()
+	G.load_game("adventure", 2)
+	var rv2: GameMap = G.maps.riverside
+	check("Riverside Row stays after saving and loading", Refugees.moved_in() and count.call(rv2, "fest_stall_0") == 1 and G.maps.town.warps.any(func(w): return w.get("to", "") == Riverside.ID))
+	# sent away instead: the families winter at Gull Point, with Mara's list, and still come back in spring
+	start("adventure", 2)
+	s = Refugees.st()
+	s.stage = 2; s.camp_day = Refugees.ARRIVE_DAY + 1; s.goodwill = 40; s.theft = 2
+	G.state.day = Refugees.MEETING_DAY + 1
+	Refugees.decide("left")
+	rep = sleep()
+	var cm: GameMap = G.maps.coast
+	var coast_ok: bool = Refugees.at_coast() and count.call(cm, "camp_tarp") == 3 and count.call(cm, "camp_board") == 1 and count.call(G.maps.town, "camp_tarp") == 0
+	G.change_map("coast", Refugees.COAST_FIRE.x, Refugees.COAST_FIRE.y + 3, "up", {"silent": true})
+	Townsfolk.map_id = ""
+	Townsfolk.refresh(G.map)
+	var c_roles := Townsfolk.folk.map(func(x): return x.role)
+	check("Sent away: the families winter in tents on the beach at Gull Point, with Mara", Refugees.goodwill() == 10 and coast_ok and c_roles.has("coast_mara") and " ".join(rep.get("lines", [])).contains("east"),
+		"gw=%d roles=%s" % [Refugees.goodwill(), str(c_roles)])
+	check("Mara's list at the coast is its own", Refugees.needs_for("coast").size() == 1 and Refugees.needs_for("coast")[0].id == "coast_stores")
+	G.state.day = Refugees.MOVE_DAY - 1
+	rep = sleep()
+	check("In spring Ruth asks them back: the Row is built even after the town sent them away", Refugees.moved_in() and count.call(cm, "camp_tarp") == 0 and " ".join(rep.get("lines", [])).contains("asked the families back") and Riverside.tier() == 0)
+

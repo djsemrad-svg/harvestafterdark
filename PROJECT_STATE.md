@@ -784,8 +784,7 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
   the store and boot prints by the east gate (quest items). Autumn 13 on: Ruth's ledger holds the town meeting
   (`refugee_meeting` or, with both clues, `refugee_meeting_evidence`): cleared (+30 goodwill, 500 gold, Hal
   apologises), curfew (camp smaller, out 6 am to 9 pm, sour lines) or left (the bank is emptied).
-- Tests `run_refugees`; screenshot mode `camp`. Not built: what happens to the camp after autumn (winter raid,
-  Long Night festival, refugees moving into town).
+- Tests `run_refugees`; screenshot mode `camp`. Winter and the move to Riverside Row: Nov 30, below.
 
 ### Nov 22: detailed bridges (`scripts/world/bridges.gd`, Daniel: "it looks so basic")
 - Every block of bridge tiles is drawn as one picture over the tiles (`Bridges.spans`, `Bridges.picture`, drawn
@@ -1024,6 +1023,42 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
 - Wren's shack was not moved. She has a new service, "Wren's fish checklist": 300 gold and 10 premium bait for every
   5 new kinds you've caught, and 2000 gold plus a prize for finishing all the fish of a water (river, pond, lake, sea).
 - Tests `run_coast` (16 checks); screenshot mode `coast`. MapScale VERSION 8.
+
+### Nov 30: the refugees' winter and Riverside Row (Daniel: "finish up the refugee camp")
+- Daniel's direction: the refugees always move in, but how you treated them decides how well their neighbourhood
+  does and how the town treats you (dialogue, a resource, prices). He picked three winter pieces: the cold need,
+  the Long Night Supper and the families at Gull Point. Note: seasons are 30 days, so autumn 21 is day 81.
+- Winter Warmth (`Refugees.NEEDS` "warmth", on Nell's list from autumn 21, `WARM_FROM` 81): 80 wood, 20 coal,
+  15 cloth, +15 goodwill, braziers between the shelters. Not done by winter 14 (`COLD_DAY` 104): two families walk
+  out into the snow (goodwill -10, two fewer shelters).
+- The meeting now costs goodwill: curfew -15, sent away -30.
+- Sent away (`Refugees.at_coast`): the families winter in three tents on the beach at Gull Point with Mara and her
+  own list, Winter Stores (10 canned beans, 10 cloth, 40 wood, +20). The morning report says where they went even if
+  the coast isn't open yet.
+- The Long Night Supper (winter 30, 5 pm to 11 pm, a new festival in `Data.festivals` and `Festivals.FEST`): four long
+  tables south of the fountain (`supper_table`, art in `tools/riverside_art.py`, row picked by `Festivals._supper_row`),
+  neighbours on the far side, the camp on the near bench (`Townsfolk._supper_folk`), Nell's stall. E on the table
+  plays a Dialogic scene (`supper_together`, `supper_uneasy`, `supper_empty`, `supper_row`; Nell: `supper_nell`).
+  Sitting down: +10 goodwill, +20 friendship with every neighbour, a full belly; once a year.
+- Spring 1, Year 2 (`MOVE_DAY` 121): everyone moves into Riverside Row (`scripts/world/riverside.gd`, map `riverside`,
+  44 x 32, reached by a dirt path off the south bank where the camp was). Two grass terraces with gardens above the Row
+  (height: `Terrain.FIXED` riverside), four homes (the Voss home can be visited 9 am to 7 pm, Tomas is in), a lane, Mara's
+  Riverside Trading Post, Nell's kitchen, the Row's board, the share crate.
+- The Row's tier comes from goodwill (`Riverside.tier`: under 50 struggling, 50 to 89 getting by, 90 up thriving):
+  - struggling: homes look abandoned (condition 1), a family still under a tarp, a peace officer walks past in the
+    evening, Mara's prices +25%, Nell sells nothing, no share crate, sour talk in town;
+  - getting by: plain homes (condition 2), lamps, mailboxes, a long table, Nell's kitchen, 2 things in the share crate
+    every week, first gardens, Mara buys fish too;
+  - thriving: kept-up homes (3), flower beds, full gardens, bunting, a bench, more stock at Mara's for 15% less, Nell's
+    kitchen 20% off with a daily special, 4 things in the share crate, and Row volunteers make every raid on your farm
+    1 smaller (`Riverside.after_raid_rolls`). Moving in thriving also gives +30 friendship with every neighbour.
+  - What the town says about the Row (`Riverside.LINES` town_0/1/2) and what the Row says to you (row_0/1/2) follow the tier.
+- The Row's board has three more jobs (Mend the Roofs, A Proper Well, Seed for the Gardens; +55 goodwill in all), so a
+  struggling Row can be lifted later.
+- Fix: shop headers no longer say "Closed" with nothing after it. Nell's list window keeps Close on screen when the
+  shop button shows.
+- Tests `run_refugees2` (18 checks); screenshot mode `riverside`. Not playtested: whether the goodwill amounts feel
+  right is for Daniel to judge.
 
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).

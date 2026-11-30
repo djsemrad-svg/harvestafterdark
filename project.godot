@@ -55,6 +55,11 @@ directories/dtl_directory={
 "refugee_meeting_evidence": "res://dialogue/refugee_meeting_evidence.dtl",
 "seed_fair_marguerite": "res://dialogue/seed_fair_marguerite.dtl",
 "showcase_ottoline": "res://dialogue/showcase_ottoline.dtl",
+"supper_empty": "res://dialogue/supper_empty.dtl",
+"supper_nell": "res://dialogue/supper_nell.dtl",
+"supper_row": "res://dialogue/supper_row.dtl",
+"supper_together": "res://dialogue/supper_together.dtl",
+"supper_uneasy": "res://dialogue/supper_uneasy.dtl",
 "trials_ada": "res://dialogue/trials_ada.dtl"
 }
 layout/style_directory={}

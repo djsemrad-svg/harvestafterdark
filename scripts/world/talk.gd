@@ -79,7 +79,7 @@ static func _on_signal(arg) -> void:
 			_after.append(func(): Game.ui.open(p[1]))
 		"costume":
 			_after.append(func(): Festivals.costume())
-		"camp":
+		"camp", "supper":
 			Refugees.on_signal(str(arg))
 		"campshop":
 			if Refugees.need_state("work").get("done", false): _after.append(func(): Game.ui.open("shop", {"shop": "camp_swap"}))

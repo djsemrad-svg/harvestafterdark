@@ -814,6 +814,7 @@ func build_persistent_maps() -> void:
 	maps.merge(Halvorsen.all_maps(int(state.seed)))
 	maps.merge(Raiders.all_maps(int(state.seed)))
 	maps.merge(Coast.all_maps(int(state.seed)))
+	maps.merge(Riverside.all_maps(int(state.seed)))
 	Angling.add_to_town(maps)
 	Restoration.setup(maps)
 	# outdoor maps are laid out on a design grid and built at twice the size (see MapScale)
@@ -3717,6 +3718,7 @@ func end_day(reason: String) -> void:
 	roll_raid(int(state.day))
 	Raiders.roll_farm_raid(int(state.day))
 	Restoration.after_raid_rolls(rep)
+	Riverside.after_raid_rolls(rep)
 	var new_season := season()
 	if new_season != prev_season:
 		rep.lines.append("A new season begins: %s!%s" % [new_season.capitalize(), " Happy new year!" if season_index() == 0 else ""])

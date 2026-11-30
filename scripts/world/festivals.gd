@@ -12,6 +12,7 @@ extends RefCounted
 ##   Hollow Night (autumn 25, evening): whack-a-zombie, a costume prize, pumpkins and a ghost or two.
 ##   Frostlight Gathering (winter 8, evening): a bonfire on the square and ice fishing on the river.
 ##   Warm Hearth Exchange (winter 22): a secret gift for the neighbour whose name you drew.
+##   Long Night Supper (winter 30, evening, Nov 30): one long table for town and camp; sit down (Refugees.supper_sit).
 ## The set-up is made of objects marked "fest" on the town map; setup() clears and rebuilds them each day.
 
 const FEST := {
@@ -48,7 +49,12 @@ const FEST := {
 		"blurb": "The Warm Hearth Exchange. Everyone drew a name from the hat. Wrap a gift for yours at the table under the tree.",
 		"stock": [["hot_cocoa", 60], ["string_lights", 300], ["pumpkin_pie", 260], ["wildflower_honey", 120], ["candy_apple", 40]],
 		"challenge": "exchange"},
+	"Long Night Supper": {"id": "supper", "talk": "supper_nell", "open": 1020, "close": 1380, "keeper": "Nell", "stall": "fest_stall_1",
+		"blurb": "The Long Night Supper. The last night of the year: one long table on the square for everyone, old and new. Take a seat.",
+		"stock": [["veggie_stew", 200], ["trout_chowder", 240], ["hot_cocoa", 60], ["pumpkin_pie", 260], ["hard_cider", 140]],
+		"challenge": "supper"},
 }
+const SUPPER_TABLES := 4       # long tables in a row south of the fountain, 3 tiles each
 const DERBY_FIRST := 40.0          # inches of fish landed in town on the day
 const DERBY_SECOND := 20.0
 const ICE_FISH := 3
@@ -68,6 +74,7 @@ const DECOR := {
 	"hollow": [["fest_pumpkin_0", [-9, 1]], ["fest_pumpkin_1", [8, 1], {"w": 2}], ["fest_pumpkin_2", [-6, -6]], ["fest_pumpkin_3", [5, -6], {"w": 2}],
 		["fest_ghost", [-11, 3]], ["fest_ghost", [11, 4]], ["fest_cauldron", [3, 4], {"w": 2}], ["fest_candy", [-4, 3], {"w": 2}]],
 	"frostlight": [["campfire", [0, 7]], ["fest_tree", [-10, 0], {"w": 2}]],
+	"supper": [["campfire", [-10, 7]], ["campfire", [9, 7]]],
 	"hearth": [["fest_tree", [-3, 5], {"w": 2}], ["fest_gifts_0", [0, 6], {"w": 3}], ["fest_gift_sack", [4, 5], {"w": 2}]],
 }
 const PRESENTS := [["quality_fertilizer", 5], ["wildflower_honey", 2], ["goat_cheese", 2], ["hot_cocoa", 3], ["pumpkin_pie", 1], ["gold_bar", 1], ["string_lights", 1]]
@@ -79,6 +86,9 @@ const RACE_SECS := 45.0
 const LANTERN_FROM := 1200      # wish lanterns from 8 pm
 
 static var spots := {}          # neighbour id -> Vector2i on the real town map, for today
+static var spot_dir := {}       # neighbour id -> facing, where it isn't simply toward the fountain (the supper table)
+static var seats: Array = []    # the Long Night Supper: [tile, facing] for camp folk along the front of the table
+static var table_row := -1      # the Long Night Supper: the row the long table stands on
 static var center := Vector2i(-1, -1)
 static var race := {}           # the planting race while it runs: {"t": seconds left, "done": pots planted}
 static var lanterns: Array = [] # wish lanterns drifting up: {"pos", "vel", "t", "seed"}
@@ -125,6 +135,8 @@ static func register(d) -> void:
 static func setup(maps: Dictionary) -> void:
 	var t: GameMap = maps.get("town")
 	spots = {}
+	spot_dir = {}
+	seats = []
 	race = {}
 	game = {}
 	lanterns = []
@@ -143,8 +155,10 @@ static func setup(maps: Dictionary) -> void:
 			center = Vector2i(int(t.objects[kk].x) + 1, int(t.objects[kk].y) + 1)
 	var c := center
 	_put(t, c + Vector2i(-7, 2), f.stall, {"w": 3, "merchant": true})
-	_put(t, c + Vector2i(5, 2), "fest_stall_0", {"w": 3})
-	var sg := _put(t, c + Vector2i(-2, 4), "fest_sign", {})
+	var supper: bool = f.challenge == "supper"
+	if supper: table_row = _supper_row(t, c)      # the long table goes first, on the first open row south of the fountain
+	if not supper: _put(t, c + Vector2i(5, 2), "fest_stall_0", {"w": 3})
+	var sg := _put(t, c + (Vector2i(-11, 4) if supper else Vector2i(-2, 4)), "fest_sign", {})
 	if not sg.is_empty(): sg.text = "%s. %s" % [f.name, f.blurb]
 	for i in 5:
 		_put(t, c + Vector2i(-8 + i * 4, -4), "fest_bunting", {"w": 2, "v": i % 4}, false)
@@ -176,6 +190,10 @@ static func setup(maps: Dictionary) -> void:
 		"exchange":
 			var xt := _put(t, c + Vector2i(-1, 7), "fest_table", {})
 			if not xt.is_empty(): xt.exchange = true
+		"supper":
+			var x0 := c.x - SUPPER_TABLES * 3 / 2
+			for i in SUPPER_TABLES:
+				_put(t, Vector2i(x0 + i * 3, table_row), "supper_table", {"w": 3, "v": i % 2}, false)
 	for dd in DECOR.get(str(f.id), []):
 		_put(t, c + Vector2i(int(dd[1][0]), int(dd[1][1])), str(dd[0]), dd[2] if dd.size() > 2 else {})
 	# shop for the visiting merchant
@@ -185,14 +203,44 @@ static func setup(maps: Dictionary) -> void:
 	Data.shops["festival"] = {"name": "%s's stall" % f.keeper if not str(f.keeper).begins_with("a ") else "Festival stall",
 		"owner": "ruth", "keeper": str(f.keeper).capitalize() if str(f.keeper).begins_with("a ") else str(f.keeper), "look": {},
 		"map": "town", "open": f.open, "close": f.close, "closed_days": [], "buys": [], "daily_sale": false, "stock": stock}
-	# where each neighbour stands: a ring round the fountain
+	# where each neighbour stands: a ring round the fountain (at the supper, along the far side of the table)
 	var ids: Array = Data.npcs.keys()
 	ids.sort()
+	if f.challenge == "supper":
+		var x0 := c.x - SUPPER_TABLES * 3 / 2
+		var behind := []
+		for x in range(x0, x0 + SUPPER_TABLES * 3): behind.append(Vector2i(x, table_row - 1))
+		for x in range(x0, x0 + SUPPER_TABLES * 3):
+			var st := Vector2i(x, table_row + 1)
+			if x != c.x - 1 and x != c.x and not t.is_solid(st.x, st.y) and not t.objects.has(GameMap.k(st.x, st.y)):
+				seats.append([st, "up"])     # the middle of the near bench is yours
+		for i in ids.size():
+			if i < behind.size() and not t.is_solid(behind[i].x, behind[i].y):
+				spots[ids[i]] = behind[i]
+				spot_dir[ids[i]] = "down"
+		return
 	for i in ids.size():
 		var a := TAU * float(i) / maxf(1.0, float(ids.size()))
 		var want := c + Vector2i(roundi(cos(a) * 5.0), roundi(sin(a) * 3.0))
 		var at := _free_tile(t, want)
 		if at.x >= 0: spots[ids[i]] = at
+
+## The Long Night Supper: the first row south of the fountain with room for the whole table and both benches.
+static func _supper_row(t: GameMap, c: Vector2i) -> int:
+	var x0 := c.x - SUPPER_TABLES * 3 / 2
+	var best := c.y + 4
+	var best_bad := 999
+	for dy in range(3, 8):
+		var bad := 0
+		for x in range(x0, x0 + SUPPER_TABLES * 3):
+			for yy in [c.y + dy - 1, c.y + dy, c.y + dy + 1]:
+				if not t.in_bounds(x, yy) or t.is_solid(x, yy) or t.objects.has(GameMap.k(x, yy)) or not str(t.tile_at(x, yy)) in ["pave", "grass"]:
+					bad += 3 if yy == c.y + dy else 1
+		if bad < best_bad:
+			best_bad = bad
+			best = c.y + dy
+		if bad == 0: break
+	return best
 
 ## A neighbour's schedule entry while the festival is on (real town tiles), or [] if not.
 static func npc_entry(id: String) -> Array:
@@ -201,6 +249,7 @@ static func npc_entry(id: String) -> Array:
 	var p: Vector2i = spots[id]
 	var dv := Vector2(center - p)
 	var dir := ("right" if dv.x > 0 else "left") if absf(dv.x) > absf(dv.y) else ("down" if dv.y > 0 else "up")
+	dir = str(spot_dir.get(id, dir))
 	return [int(today().open), "town", p.x, p.y, dir]
 
 static func _put(t: GameMap, at: Vector2i, type: String, extra: Dictionary, solid_check := true) -> Dictionary:
