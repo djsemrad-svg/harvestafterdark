@@ -76,6 +76,7 @@ func handle_event(e: InputEvent) -> void:
 					if Game.mag_of(rs) < float(Data.weapons[rs.id].mag): Game.toast("No ammo for that.", "", "warn")
 				return
 			"shove": cb.shove(); return
+			"dodge": roll(); return
 			"sprint":
 				# double-tap sprint to dash (with the right shoes)
 				var now := Time.get_ticks_msec() / 1000.0
@@ -262,7 +263,7 @@ func use_tool(tool: String, level: int, t: Vector2i) -> void:
 		Game.toast("You're too exhausted. Eat something or get some sleep.", "", "bad")
 		Sfx.play("error")
 		return
-	Game.state.energy = max(0.0, Game.state.energy - cost)
+	# energy is only spent if the swing does something (Nov 30: Daniel, swinging at thin air shouldn't tire you)
 	var tier := Game.tool_tier(tool)
 	var tiles: Array
 	if tool == "hoe" or tool == "watering_can": tiles = area_tiles(t, level)
@@ -272,7 +273,7 @@ func use_tool(tool: String, level: int, t: Vector2i) -> void:
 	# longer, with the work done at the moment the tool lands
 	var farm: bool = MiChars.FARM_TOOLS.has(tool) and MiChars.farm_frames(MiChars.FARM_TOOLS[tool]) > 0 and MiChars.available()
 	Game.player.swing = {"t": 0.0, "dur": Balance.player.farm_swing_sec if farm else Balance.player.swing_sec, "at": MiChars.FARM_HIT.get(tool, 0.45) if farm else 0.45,
-		"tool": tool, "tier": tier, "applied": false, "apply": func(): apply_tool(tool, tier, tiles)}
+		"tool": tool, "tier": tier, "applied": false, "apply": func(): _apply_and_pay(tool, tier, tiles, cost)}
 	Sfx.play("swing")
 
 ## The scythe's swing grows with its tier (item sheet: Copper wider, Iron 2 rows, Silver/Gold 3x3, Aurium 5x5).
@@ -288,6 +289,15 @@ func scythe_tiles(t: Vector2i) -> Array:
 			out.append(Vector2i(t.x + d.x * f - d.y * sx, t.y + d.y * f + d.x * sx))
 	return out
 
+var tool_did := false     # set by apply_tool when a swing changes something
+
+## Do the swing's work, then take its energy only if it hit something it can act on.
+func _apply_and_pay(tool: String, tier: int, tiles: Array, cost: float) -> void:
+	tool_did = false
+	apply_tool(tool, tier, tiles)
+	if tool_did:
+		Game.state.energy = maxf(0.0, float(Game.state.energy) - cost)
+
 func apply_tool(tool: String, tier: int, tiles: Array) -> void:
 	var m: GameMap = Game.map
 	var st: Dictionary = Game.state
@@ -300,11 +310,13 @@ func apply_tool(tool: String, tier: int, tiles: Array) -> void:
 				if o != null:
 					if o.type == "dig_spot" or Data.obj_defs[o.type].get("tool", "") == "any":
 						break_object(o)
+						tool_did = true
 					continue
 				var kk := GameMap.k(t.x, t.y)
 				if m.soil.has(kk):
 					if m.soil[kk].get("crop") != null and m.soil[kk].crop.get("dead", false):
 						m.soil[kk].crop = null
+						tool_did = true
 					continue
 				if not m.in_bounds(t.x, t.y) or not Art.TILE_PROPS[m.tile_at(t.x, t.y)].get("till", false) or m.solid_mask[t.y * m.w + t.x] or m.is_ramp(t.x, t.y):
 					continue
@@ -315,6 +327,7 @@ func apply_tool(tool: String, tier: int, tiles: Array) -> void:
 					continue
 				m.soil[kk] = {"w": 1 if (Data.weather_info[st.weather].waters and m.outdoor) else 0, "crop": null}
 				tilled += 1
+				tool_did = true
 				var turned := Relics.roll("till", Game.rng)      # the hoe turns up something old now and then
 				if turned != "": spawn_drop(turned, 1, Vector2(t.x * 16 + 8, t.y * 16 + 8))
 				burst(Vector2(t.x * 16 + 8, t.y * 16 + 10), Color("#7a5a3a"), 4)
@@ -335,6 +348,7 @@ func apply_tool(tool: String, tier: int, tiles: Array) -> void:
 				var s = m.soil.get(GameMap.k(t.x, t.y))
 				if s != null and not int(s.w) and int(st.can_water) > 0:
 					s.w = 1
+					tool_did = true
 					st.can_water = int(st.can_water) - 1
 					splash(t)
 			Sfx.play("water")
@@ -346,6 +360,7 @@ func apply_tool(tool: String, tier: int, tiles: Array) -> void:
 				hit_object(o, tool, 1 + tier, tier)
 			elif tool == "pickaxe" and m.soil.has(kk) and (m.soil[kk].get("crop") == null or m.soil[kk].crop.get("dead", false)):
 				m.soil.erase(kk)
+				tool_did = true
 				Sfx.play("pick")
 			else:
 				Sfx.play("swing")
@@ -354,14 +369,17 @@ func apply_tool(tool: String, tier: int, tiles: Array) -> void:
 				var o = m.get_obj(t.x, t.y)
 				if o != null and Data.obj_defs[o.type].get("tool", "") == "any":
 					break_object(o)
+					tool_did = true
 				var s = m.soil.get(GameMap.k(t.x, t.y))
 				if s != null and s.get("crop") != null:
 					if s.crop.get("dead", false):
 						s.crop = null
+						tool_did = true
 						burst(Vector2(t.x * 16 + 8, t.y * 16 + 10), Color("#8a7a5a"), 4)
 					elif crop_ready(s.crop):
 						harvest_at(t)
-			hit_enemies_in_front(1, 0.5)
+						tool_did = true
+			if hit_enemies_in_front(1, 0.5) > 0: tool_did = true
 
 func hit_object(o: Dictionary, tool: String, power: int, tier: int) -> void:
 	var def: Dictionary = Data.obj_defs.get(o.type, {})
@@ -380,6 +398,7 @@ func hit_object(o: Dictionary, tool: String, power: int, tier: int) -> void:
 			return
 		var at := Vector2(int(o.x) * 16 + 8, int(o.y) * 16 + 8)
 		Game.map.remove_obj(int(o.x), int(o.y))
+		tool_did = true
 		spawn_drop(def.returns, 1, at)
 		if int(o.get("ammo_n", 0)) > 0: spawn_drop(def.ammo, int(o.ammo_n), at)
 		if int(o.get("fuel", 0)) > 0: spawn_drop("coal", int(o.fuel), at)
@@ -395,6 +414,7 @@ func hit_object(o: Dictionary, tool: String, power: int, tier: int) -> void:
 		o.shake = 0.2
 		return
 	o.hp = int(o.get("hp", def.get("hp", 1))) - power
+	tool_did = true
 	o.shake = 0.2
 	Sfx.play("chop" if tool == "axe" else "pick")
 	var woody: bool = o.type in ["tree", "pine", "stump", "big_stump"]
@@ -865,6 +885,21 @@ func update_player(dt: float) -> void:
 	var broken: bool = Game.conditions().has("fracture") and Game.buff("painkillers") <= 0
 	p.sprinting = sprint_key and dir != Vector2.ZERO and Game.state.energy > 0 and float(p.get("grab", 0.0)) <= 0 and not broken
 	update_bleeding(dt)
+	if float(p.get("roll_t", 0.0)) > 0:
+		# fast at the start, easing off: distance covered is roll_dist * f(progress), f(u) = u * (1.6 - 0.6u)
+		var rs: float = Balance.movement.roll_sec
+		var u0: float = clampf(1.0 - float(p.roll_t) / rs, 0.0, 1.0)
+		p.roll_t = float(p.roll_t) - dt
+		var u1: float = clampf(1.0 - float(p.roll_t) / rs, 0.0, 1.0)
+		var trail: Array = p.get("roll_trail", [])
+		trail.push_front(p.pos)
+		if trail.size() > 6: trail.pop_back()
+		p.roll_trail = trail
+		move_entity(p, p.roll_v * rs * (u1 * (1.6 - 0.6 * u1) - u0 * (1.6 - 0.6 * u0)), 5, 6)
+		if float(p.roll_t) <= 0.0:
+			p.roll_trail = []
+			if fx_on(): burst(p.pos + Vector2(0, -1), Color(0.75, 0.68, 0.55), 4)
+		return
 	if float(p.get("dash_t", 0.0)) > 0:
 		p.dash_t = float(p.dash_t) - dt
 		move_entity(p, p.dash_v * dt, 5, 6)
@@ -1169,6 +1204,37 @@ func update_traps(dt: float) -> void:
 			Game.toast("Something rattles the %s!" % def.name.to_lower(), o.type, "warn")
 			Sfx.play("pick")
 
+## Dodge roll (Nov 30): a quick low dive the way you're moving (or facing, standing still). Costs a little energy;
+## bites, blows, shots and blasts miss you while you're in it, and a Crawler can't grab you.
+func roll() -> void:
+	var p: Dictionary = Game.player
+	if float(p.get("roll_t", 0.0)) > 0 or float(p.get("roll_cd", 0.0)) > 0 or not can_act():
+		return
+	if float(p.get("grab", 0.0)) > 0 or Game.fishing != null or Game.charge != null or p.get("swing") != null or float(p.get("dash_t", 0.0)) > 0:
+		return
+	if Game.conditions().has("fracture") and Game.buff("painkillers") <= 0:
+		Game.toast("Not with a broken limb.", "", "warn")
+		return
+	var cost: float = Balance.movement.roll_energy
+	if float(Game.state.energy) < cost:
+		Game.toast("Too tired to roll.", "", "warn")
+		Sfx.play("error")
+		return
+	Game.state.energy = float(Game.state.energy) - cost
+	var d: Vector2 = (Keys.move_dir() + test_input).clamp(Vector2(-1, -1), Vector2(1, 1))
+	if d == Vector2.ZERO: d = Vector2(DIRS[p.dir])
+	d = d.normalized()
+	if absf(d.x) >= absf(d.y): p.dir = "right" if d.x > 0 else "left"
+	else: p.dir = "down" if d.y > 0 else "up"
+	p.roll_t = Balance.movement.roll_sec
+	p.roll_v = d * Balance.movement.roll_dist / Balance.movement.roll_sec
+	p.roll_cd = Balance.movement.roll_sec + Balance.movement.roll_cooldown
+	p.roll_dodged = false
+	p.roll_trail = []
+	p.iframes = maxf(float(p.iframes), Balance.movement.roll_sec)
+	Sfx.play("swing")
+	if fx_on(): burst(p.pos + Vector2(0, -1), Color(0.75, 0.68, 0.55), 5)
+
 ## Double-tap Shift: a quick burst, if your shoes allow it.
 func dash() -> void:
 	var p: Dictionary = Game.player
@@ -1182,9 +1248,12 @@ func dash() -> void:
 
 # ================================================================ combat
 ## Old-style hit used by a few tests: the nearest infected in front takes damage.
-func hit_enemies_in_front(damage: int, knock: float) -> void:
+func hit_enemies_in_front(damage: int, knock: float) -> int:
+	var n := 0
 	for e in cb.melee_targets(20.0, Balance.weapons.cone, 1, Vector2(DIRS[Game.player.dir])):
 		cb.damage(e, damage, Vector2(DIRS[Game.player.dir]) * Balance.combat.knockback * knock * 2.2, {"stun": 0.38})
+		n += 1
+	return n
 
 func kill_enemy(e: Dictionary) -> void:
 	var d: Dictionary = Data.enemies[e.type]

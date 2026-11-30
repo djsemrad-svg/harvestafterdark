@@ -484,21 +484,22 @@ func run_all() -> void:
 	G.state.time = 600; G.sync_npcs()
 	G.state.money = 5000
 	var saved_inv: Array = G.state.inventory.duplicate(true)
-	G.state.inv_size = 12; G.state.inventory = []; G.state.inventory.resize(12)
+	G.state.inv_size = 24; G.state.inventory = []; G.state.inventory.resize(24)
 	var n0: int = G.state.inv_size
 	var bp: Dictionary = {}
 	for x in G.shop_stock("general"):
 		if x.get("service", "") == "pack_upgrade": bp = x
 	var no_mats: String = G.shop_buy("general", bp, 1)
-	G.add_item("fiber", 20, {"silent": true})
+	G.add_item("cloth", 10, {"silent": true}); G.add_item("thread", 5, {"silent": true})
 	err = G.shop_buy("general", bp, 1)
 	var bp2: Dictionary = {}
 	for x in G.shop_stock("general"):
 		if x.get("service", "") == "pack_upgrade": bp2 = x
-	check("New games start with a 12-slot pack; Hal's first pack upgrade needs fiber and makes it 18", START_SLOTS == 12 and  no_mats != "" and err == "" and G.state.inv_size == 18 and G.state.inventory.size() == 18 and G.count_item("fiber") == 0 and bp2.get("name", "").contains("24"), "%d > %d %s / %s" % [n0, G.state.inv_size, err, no_mats])
+	check("New games start with two rows (24 slots); Hal's first pack upgrade adds a row (36)", START_SLOTS == 24 and  no_mats != "" and err == "" and G.state.inv_size == 36 and G.state.inventory.size() == 36 and G.count_item("cloth") == 0 and bp2.get("name", "").contains("48"), "%d > %d %s / %s" % [n0, G.state.inv_size, err, no_mats])
+	G.state.inv_size = 24; G.state.inventory = []; G.state.inventory.resize(24)
 	G.add_item("satchel", 1, {"silent": true})
 	G.use_pack_upgrade("satchel")
-	var bag_ok: bool = G.state.inv_size == 24 and G.state.inventory.size() == 24
+	var bag_ok: bool = G.state.inv_size == 36 and G.state.inventory.size() == 36
 	G.state.inv_size = 40   # an older save between tiers carries on from the next tier up
 	check("A found bag skips one pack tier for free; older pack sizes continue from the next tier", bag_ok and int(G.next_pack_tier().size) == 48, "%s %s" % [bag_ok, G.next_pack_tier()])
 	G.state.inv_size = saved_inv.size(); G.state.inventory = saved_inv
@@ -1344,6 +1345,7 @@ func run_all() -> void:
 	run_dropping()
 	run_coast()
 	run_refugees2()
+	run_corefeel()
 	run_infected_ai()
 	run_crawler()
 	run_picture_map()
@@ -5591,4 +5593,96 @@ func run_refugees2() -> void:
 	G.state.day = Refugees.MOVE_DAY - 1
 	rep = sleep()
 	check("In spring Ruth asks them back: the Row is built even after the town sent them away", Refugees.moved_in() and count.call(cm, "camp_tarp") == 0 and " ".join(rep.get("lines", [])).contains("asked the families back") and Riverside.tier() == 0)
+
+
+func run_corefeel() -> void:
+	# Nov 30: Daniel's playtest fixes (two-row pack, energy), crafting from chests, quick stack, dodge roll
+	var G = Game
+	var test_slots: int = Balance.inventory.adventure_slots
+	Balance.inventory.survivor_slots = START_SLOTS; Balance.inventory.adventure_slots = START_SLOTS
+	start("adventure", 2)
+	check("New games start with the toolbar row plus one more (24 slots)", int(G.state.inv_size) == 24 and G.state.inventory.size() == 24 and START_SLOTS == 24)
+	# an older save with a 12-slot pack is brought up to 24
+	G.state.inv_size = 12; G.state.inventory.resize(12)
+	G.write_save()
+	G.load_game("adventure", 2)
+	check("Older saves with a smaller pack get the second row", int(G.state.inv_size) == 24 and G.state.inventory.size() == 24)
+	Balance.inventory.survivor_slots = test_slots; Balance.inventory.adventure_slots = test_slots
+	start("adventure", 2)
+	var hm: GameMap = G.maps.homestead
+	# swinging at nothing is free; hitting a tree costs energy (and costs a little less than before)
+	at("homestead", 20, 26, "right")
+	var t: Vector2i = Vector2i(G.player.pos / 16.0) + Vector2i(1, 0)
+	for dx in 2:
+		for dy in range(-1, 2): clear_tile(hm, t.x + dx, t.y + dy)
+	G.state.energy = 100.0
+	use("axe"); tick(600)
+	var e_air: float = G.state.energy
+	hm.add_obj(t.x, t.y, "tree")
+	use("axe"); tick(600)
+	var e_tree: float = G.state.energy
+	check("Swinging a tool at nothing costs no energy; a real hit does (a little less than before)", e_air == 100.0 and e_tree < 100.0 and 100.0 - e_tree <= 1.7,
+		"air %.1f tree %.1f" % [e_air, e_tree])
+	# crafting and cooking use the chests near you
+	at("homestead", 20, 30, "down")
+	var p: Vector2i = Vector2i(G.player.pos / 16.0)
+	clear_tile(hm, p.x + 2, p.y)
+	hm.add_obj(p.x + 2, p.y, "chest", {"items": []})
+	var box: Dictionary = hm.get_obj(p.x + 2, p.y)
+	box.items.resize(24)
+	box.items[0] = {"id": "wood", "qty": 50}
+	box.items[1] = {"id": "stone", "qty": 50}
+	while G.count_item("wood") > 0: G.remove_item("wood", G.count_item("wood"))
+	while G.count_item("stone") > 0: G.remove_item("stone", G.count_item("stone"))
+	G.add_item("wood", 5, {"silent": true})
+	var rec: Dictionary = {}
+	for r in Data.recipes:
+		if r.out == "campfire": rec = r
+	var have_near: int = G.count_near("wood")
+	var c0: int = G.count_item("campfire")
+	U.open("craft", {"station": rec.station})
+	U._craft(rec, 1)
+	var one_ok: bool = G.count_item("campfire") == c0 + 1 and G.count_item("wood") == 0 and int(box.items[0].qty) == 45
+	U._craft(rec, 5)
+	close_all()
+	check("Crafting uses your pack first, then chests nearby; Make x5 makes several", have_near == 55 and one_ok and G.count_item("campfire") == c0 + 5 and int(box.items[0].qty) == 5 and box.items[1] == null,
+		"near=%d one=%s fires=%d box=%s" % [have_near, one_ok, G.count_item("campfire"), str(box.items.slice(0, 2))])
+	# a chest far away doesn't count
+	box.items[0] = {"id": "wood", "qty": 50}
+	at("homestead", 20 + 20, 30, "down")
+	check("A chest across the farm doesn't count", G.count_near("wood") == G.count_item("wood"))
+	# quick stack: what the chest already holds goes in, everything else stays
+	at("homestead", 20, 30, "down")
+	G.add_item("wood", 30, {"silent": true}); G.add_item("fiber", 10, {"silent": true})
+	var moved: int = G.quick_stack(box.items)
+	var in_box := 0
+	for b in box.items:
+		if b != null and b.id == "wood": in_box += int(b.qty)
+	check("Quick stack puts away what the chest already holds, and nothing else", moved == 30 and G.count_item("wood") == 0 and G.count_item("fiber") == 10 and in_box == 80 and G.count_item("axe") == 1)
+	# the dodge roll
+	G.enemies.clear()
+	at("homestead", 20, 34, "right")
+	var pp: Dictionary = G.player
+	for dx in range(0, 6): clear_tile(hm, int(pp.pos.x / 16) + dx, int(pp.pos.y / 16))
+	pp.roll_cd = 0.0; pp.iframes = 0.0
+	G.state.energy = 50.0
+	var x0: float = pp.pos.x
+	W.roll()
+	var cost_ok: bool = G.state.energy == 50.0 - Balance.movement.roll_energy
+	var h0: float = G.state.health
+	W.cb.player_hurt(pp.pos + Vector2(10, 0), 20.0, "bite", null)
+	var safe: bool = G.state.health == h0
+	W.roll()
+	var no_double: bool = G.state.energy == 50.0 - Balance.movement.roll_energy
+	tick(500)
+	var dist: float = pp.pos.x - x0
+	check("Dodge roll: a quick dive (about 3 tiles), a little energy, bites miss you mid-roll", cost_ok and safe and no_double and dist > 30.0 and dist < 56.0, "dist %.1f cost %s safe %s" % [dist, cost_ok, safe])
+	W.cb.player_hurt(pp.pos + Vector2(10, 0), 20.0, "hit", null)
+	check("After the roll you can be hit again", G.state.health < h0 or pp.iframes > 0)
+	G.state.energy = 1.0
+	tick(800)
+	var e1: float = G.state.energy
+	W.roll()
+	check("Too tired to roll with almost no energy", G.state.energy == e1 and float(pp.get("roll_t", 0.0)) <= 0.0)
+	check("The dodge roll has its own key (rebindable) and a controller button", Keys.code("dodge") == KEY_Z and Keys.JOY.values().has("dodge"))
 

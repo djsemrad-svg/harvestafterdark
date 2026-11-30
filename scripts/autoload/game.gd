@@ -187,6 +187,81 @@ func count_match(spec: String) -> int:
 			n += int(s.qty)
 	return n
 
+# ---------------------------------------------------------------- crafting from chests (Nov 30)
+const CRAFT_REACH := 12.0     # tiles: chests, fridges and lockboxes this close on the same map feed crafting and cooking
+
+## The contents of every chest, fridge and lockbox crafting can draw from: on this map within CRAFT_REACH tiles of
+## you; in the farmhouse, every one in the house and the cellar.
+func craft_stores() -> Array:
+	var out := []
+	if map == null: return out
+	var here: Vector2 = Vector2(player.get("pos", Vector2.ZERO)) / 16.0
+	var ids := [map.id]
+	if map.id in ["house", "cellar"]: ids = ["house", "cellar"]
+	for mid in ids:
+		var m: GameMap = maps.get(mid)
+		if m == null: continue
+		for kk in m.objects:
+			var o: Dictionary = m.objects[kk]
+			if not Data.obj_defs.get(o.type, {}).has("storage") or not (o.get("items") is Array): continue
+			if mid == map.id and ids.size() == 1 and Vector2(int(o.x) + 0.5, int(o.y) + 0.5).distance_to(here) > CRAFT_REACH: continue
+			out.append(o.items)
+	return out
+
+## How many you have for a recipe: your pack plus nearby chests.
+func count_near(spec: String) -> int:
+	var n := count_match(spec)
+	for lst in craft_stores():
+		for s in lst:
+			if s != null and matches(spec, s.id): n += int(s.qty)
+	return n
+
+## Use up a recipe's materials: from your pack first, then nearby chests (Normal quality first in each).
+func consume_near(spec: String, qty: int) -> bool:
+	var have := mini(qty, count_match(spec))
+	if have > 0: consume_match(spec, have)
+	qty -= have
+	for lst in craft_stores():
+		for ql in 3:
+			for i in lst.size():
+				if qty <= 0: return true
+				var s = lst[i]
+				if s != null and matches(spec, s.id) and quality_of(s) == ql:
+					var take: int = mini(qty, int(s.qty))
+					s.qty = int(s.qty) - take
+					qty -= take
+					if s.qty <= 0: lst[i] = null
+	return qty <= 0
+
+## Quick stack: put every stack from your pack into this box where the box already holds the same item (never tools),
+## topping up stacks first, then empty slots. Returns how many items moved.
+func quick_stack(box: Array) -> int:
+	var moved := 0
+	var have := {}
+	for s in box:
+		if s != null: have[s.id] = true
+	var list := inv()
+	for i in list.size():
+		var s = list[i]
+		if s == null or not have.has(s.id) or Data.items[s.id].has("tool"): continue
+		var mx: int = Data.items[s.id].stack
+		var key := stack_key(stack_extras(s))
+		for b in box:
+			if int(s.qty) <= 0: break
+			if b != null and b.id == s.id and stack_key(stack_extras(b)) == key and int(b.qty) < mx:
+				var t: int = mini(mx - int(b.qty), int(s.qty))
+				b.qty = int(b.qty) + t
+				s.qty = int(s.qty) - t
+				moved += t
+		for j in box.size():
+			if int(s.qty) <= 0: break
+			if box[j] == null:
+				box[j] = s.duplicate(true)
+				moved += int(s.qty)
+				s.qty = 0
+		if int(s.qty) <= 0: list[i] = null
+	return moved
+
 ## Uses up items, Normal quality first, then Silver, then Gold.
 func consume_match(spec: String, qty: int) -> bool:
 	var list := inv()
@@ -676,6 +751,9 @@ func migrate_save(d: Dictionary) -> Dictionary:
 		if not d.skills.has(s): d.skills[s] = {"xp": 0}
 	for n in Data.npcs:
 		if not d.npcs.has(n): d.npcs[n] = {"points": 0, "talked_day": 0, "gifted_day": 0, "met": false, "known": {}}
+	# Nov 30: packs start at two rows (24); older saves with less are brought up to it
+	if int(d.get("inv_size", 0)) < int(Balance.inventory.survivor_slots) and not d.get("sandbox", false):
+		d.inv_size = int(Balance.inventory.survivor_slots)
 	while d.inventory.size() < int(d.inv_size):
 		d.inventory.append(null)
 	# items renamed to match the item spreadsheet

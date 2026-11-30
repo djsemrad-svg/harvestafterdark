@@ -32,18 +32,15 @@ var player := {
 }
 
 var inventory := {
-	"survivor_slots": 12,   # every new game starts with a small pack (both modes)
-	"adventure_slots": 12,
+	"survivor_slots": 24,   # every new game starts with the toolbar row plus one more row (both modes; Nov 30, was 12)
+	"adventure_slots": 24,
 	"backpack_bonus": 12,   # old "Large Backpack" service; kept for saves that bought it
 	"max_slots": 48,
-	# Hal's pack upgrades: each tier is the pack size it brings you to, with gold and materials.
+	# Hal's pack upgrades: each tier is the pack size it brings you to (a row of 12 each), with gold and materials.
 	# A bag found while scavenging (Satchel, Hiking Pack, Military Rucksack) skips one tier for free.
 	"pack_tiers": [
-		{"size": 18, "price": 500, "mats": [["fiber", 20]]},   # fiber comes from scything weeds, so this is reachable in week one
-		{"size": 24, "price": 1500, "mats": [["cloth", 10], ["thread", 5]]},
-		{"size": 30, "price": 3000, "mats": [["leather", 5], ["thread", 10]]},
-		{"size": 36, "price": 6000, "mats": [["leather", 10], ["rope", 5]]},
-		{"size": 48, "price": 12000, "mats": [["leather", 15], ["rope", 10]]},
+		{"size": 36, "price": 1500, "mats": [["cloth", 10], ["thread", 5]]},
+		{"size": 48, "price": 6000, "mats": [["leather", 10], ["rope", 5]]},
 	],
 	"toolbar_size": 12,
 	"chest_slots": 24,
@@ -51,7 +48,7 @@ var inventory := {
 }
 
 var energy := {
-	"tool_base_cost": 2.0,
+	"tool_base_cost": 1.6,        # Nov 30: was 2.0 (Daniel: energy drained a little fast)
 	"skill_cost_reduction_per_level": 0.04,
 	"late_sleep_restore": 0.75,
 	"pass_out_restore": 0.5,
@@ -135,7 +132,7 @@ var combat := {
 ## Weapons. Stats per weapon live in design/weapons.csv (see tools/build_gear.py).
 var weapons := {
 	"crit_mult": 2.0,             # critical hits do this much damage
-	"stamina_to_energy": 0.15,    # the sheet's Stamina Cost x this = energy per attack
+	"stamina_to_energy": 0.13,    # the sheet's Stamina Cost x this = energy per attack (Nov 30: was 0.15)
 	"sneak_mult": 1.5,            # any hit on an infected that hasn't noticed you
 	"noise_tiles": 2.8,           # gunshot heard this many tiles away per point of Noise
 	"melee_noise_tiles": 1.0,
@@ -200,11 +197,13 @@ var loot := {"respawn_days": 7}
 ## Moving around.
 var movement := {
 	"sprint_mult": 1.45,
-	"sprint_energy_per_sec": 1.2,
+	"sprint_energy_per_sec": 1.0,   # Nov 30: was 1.2
 	"sprint_detect_mult": 1.35,   # infected notice you from farther while you run
 	"crouch_mult": 0.6,
 	"crouch_detect_mult": 0.6,
 	"dash_speed": 260.0, "dash_sec": 0.18,
+	# dodge roll (Nov 30, everyone): a quick low dive; nothing touches you while you're in it
+	"roll_sec": 0.32, "roll_dist": 44.0, "roll_energy": 4.0, "roll_cooldown": 0.35,
 }
 
 ## Durability repairs (Varga Forge and Mercer Workshop).

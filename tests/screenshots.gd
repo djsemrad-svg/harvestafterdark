@@ -1343,6 +1343,46 @@ func _ready() -> void:
 		Game.paused = false
 		get_tree().quit()
 		return
+	if only == "corefeel":
+		# Nov 30: the two-row pack, a chest with Quick stack, crafting with x5 / All, and the dodge roll mid-dive
+		main.ui.close_all()
+		Game.state.time = 700
+		Game.add_item("wood", 30, {"silent": true}); Game.add_item("stone", 12, {"silent": true}); Game.add_item("fiber", 8, {"silent": true})
+		main.ui.open("journal", {"tab": "inventory"})
+		await frames(6)
+		await shot("cf_pack")
+		var hm: GameMap = Game.maps.homestead
+		var pt: Vector2i = Vector2i(Game.player.pos / 16.0)
+		hm.remove_obj(pt.x + 1, pt.y)
+		hm.add_obj(pt.x + 1, pt.y, "chest", {"items": [{"id": "wood", "qty": 20}, {"id": "stone", "qty": 40}]})
+		var bx: Dictionary = hm.get_obj(pt.x + 1, pt.y)
+		main.ui.open("chest", {"obj": bx, "title": "Chest"})
+		await frames(6)
+		await shot("cf_chest")
+		main.ui.open("craft", {"station": "hand"})
+		await frames(6)
+		await shot("cf_craft")
+		main.ui.close_all()
+		main.ui.visible = true
+		Game.change_map("homestead", 20, 30, "right", {"silent": true})
+		for dx in range(-1, 6):
+			for dy in range(-1, 5): hm.remove_obj(20 + dx, 30 + dy)
+		Game.enemies.clear(); main.world.view.snap_camera()
+		await frames(10)
+		for d in [["right", Vector2(1, 0)], ["down", Vector2(0, 1)]]:
+			Game.player.dir = d[0]; Game.player.roll_cd = 0.0; Game.state.energy = 100.0
+			main.world.test_input = d[1]
+			main.world.roll()
+			await frames(1)
+			main.world.test_input = Vector2.ZERO
+			Game.paused = true            # hold it mid-roll for the picture
+			Game.player.roll_t = Balance.movement.roll_sec * 0.5
+			await shot("cf_roll_%s" % d[0])
+			Game.paused = false
+			await frames(30)
+			Game.player.dir = "right"
+		get_tree().quit()
+		return
 	if only == "invdrop":
 		main.ui.close_all()
 		Game.add_item("baseball_cap", 1, {"silent": true})

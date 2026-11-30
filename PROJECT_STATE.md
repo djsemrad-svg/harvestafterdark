@@ -5,7 +5,7 @@ Godot 4.7 (GDScript), renderer GL Compatibility, 480x270 pixel viewport scaled 3
 ## Status (Nov 21, 2026)
 
 Phase 1 foundation ported from the earlier HTML prototype ("Quiet Fields") to Godot.
-Automated tests: 435 / 435 pass (`godot --headless --path . res://tests/test_runner.tscn`). Run one section with `-- --only=hordes` (any `run_` name); `REPEAT=8` repeats it to catch chance-based failures.
+Automated tests: 445 / 445 pass (`godot --headless --path . res://tests/test_runner.tscn`). Run one section with `-- --only=hordes` (any `run_` name); `REPEAT=8` repeats it to catch chance-based failures.
 
 Working: title screens, two modes (Survivor, Adventure), 3 save slots per mode, character creator,
 homestead naming, clock and seasons, bed saves, hunger and thirst, bite rollback, tools and upgrades,
@@ -1059,6 +1059,26 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
   shop button shows.
 - Tests `run_refugees2` (18 checks); screenshot mode `riverside`. Not playtested: whether the goodwill amounts feel
   right is for Daniel to judge.
+
+### Nov 30: playtest fixes, crafting from chests, quick stack, dodge roll
+- Pack: new games start with two rows, 24 slots (the toolbar row plus one), both modes (`Balance.inventory`). Hal's
+  upgrades are now one row each: 36 (1,500 gold, 10 cloth, 5 thread) and 48 (6,000, 10 leather, 5 rope). Found bags
+  still skip a tier. Older saves with fewer than 24 slots are brought up to 24 on load.
+- Energy: tools cost 20% less (`tool_base_cost` 1.6, was 2.0), weapon swings about 13% less (`stamina_to_energy` 0.13),
+  sprinting 1.0 a second (was 1.2). A tool swing that changes nothing costs no energy (`World._apply_and_pay`,
+  `tool_did`): tilling, watering a dry tile, hitting something it can damage, picking up a placed thing, clearing or
+  harvesting with the scythe, hitting an infected. Swinging at thin air, the wrong tool on a rock, refilling the can: free.
+- Crafting and cooking use your pack first, then chests, fridges and lockboxes within 12 tiles on the same map (in the
+  farmhouse: every one in the house and the cellar). `Game.craft_stores`, `count_near`, `consume_near`. Each recipe
+  has Make, x5 and All (`UI.craft_max`).
+- Quick stack (`Game.quick_stack`): a button in every chest window that puts away everything in your pack the chest
+  already holds (tools never move), topping up stacks first.
+- Dodge roll (`World.roll`, key Z, rebindable; controller: right stick click): a 0.32 s low dive about 3 tiles the way
+  you're moving (or facing), 4 energy, 0.35 s before the next. Bites, blows, shots, blasts and acid miss you while you're
+  in it ("Dodged"), and a Crawler can't grab you. Not with a broken limb, not while grabbed, fishing or swinging. Drawn
+  ducked low and leaning, with two fading copies behind (`WorldView._draw_roll`). The shoes' double-tap dash still works.
+  Numbers in `Balance.movement` (roll_sec, roll_dist, roll_energy, roll_cooldown).
+- Tests `run_corefeel` (10 checks); screenshot mode `corefeel`.
 
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).

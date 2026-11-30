@@ -221,7 +221,7 @@ func _title_mode() -> void:
 		var cv := K.vbox(3)
 		cv.add_child(K.label(c.label, 11, K.WOOD_DARK))
 		cv.add_child(K.label("Difficulty: " + c.difficulty, 7, K.INK_SOFT))
-		var lines: Array = ["Health, hunger and thirst to manage", "An infected bite is fatal: you wake at your last night's sleep and everything since is lost", "Smaller pack (%d slots), costlier work, scarcer forage" % Balance.inventory.survivor_slots, "Bigger rewards for tough tasks"] if m == "survivor" else ["Health only. Food and water are optional boosts", "The infected deal ordinary damage", "Collapsing costs a little money and time, nothing else", "Full %d-slot pack" % Balance.inventory.adventure_slots]
+		var lines: Array = ["Health, hunger and thirst to manage", "An infected bite is fatal: you wake at your last night's sleep and everything since is lost", "Costlier work, scarcer forage", "Bigger rewards for tough tasks"] if m == "survivor" else ["Health only. Food and water are optional boosts", "The infected deal ordinary damage", "Collapsing costs a little money and time, nothing else", "Easier work, more forage"]
 		for l in lines:
 			var ll := K.label("• " + l, 7, null, true)
 			ll.custom_minimum_size.x = 180
@@ -2023,7 +2023,19 @@ func _ov_chest() -> Control:
 	b.add_child(_grid(o.items, 6, func(i, _b): _move_stack(o.items, Game.state.inventory, i, true), null, true))
 	h.add_child(b)
 	v.add_child(h)
-	v.add_child(_close_btn("Done"))
+	var row := K.hbox(6)
+	var qs := K.button("Quick stack", func():
+		var n := Game.quick_stack(o.items)
+		if n > 0: Sfx.play("pickup")
+		else: Sfx.play("error")
+		Game.toast("Put away %d item%s." % [n, "" if n == 1 else "s"] if n > 0 else "Nothing in your pack matches what's in here.", "", "" if n > 0 else "warn")
+		render_overlay(), "small")
+	qs.tooltip_text = "Put everything from your pack that this %s already holds into it" % ("fridge" if o.type == "fridge" else "chest")
+	row.add_child(qs)
+	var done := _close_btn("Done")
+	done.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(done)
+	v.add_child(row)
 	return pw[0]
 
 func _move_stack(from: Array, to: Array, i: int, discover: bool) -> void:
@@ -2636,7 +2648,7 @@ func _recipes(station: String, show_all: bool) -> VBoxContainer:
 		rh.add_child(ic)
 		var ins := []
 		for pair in r.inputs:
-			var have := Game.count_match(pair[0])
+			var have := Game.count_near(pair[0])
 			var nm: String = Game.spec_name(pair[0])
 			ins.append("[color=%s]%d %s (%d)[/color]" % ["#3f7a2c" if have >= pair[1] else "#b3392e", pair[1], nm, have])
 		var text := "[b]%s%s[/b]\n%s\n[font_size=5]%s · %s%s[/font_size]" % [Data.items[r.out].name, " x%d" % r.qty if r.qty > 1 else "",
@@ -2646,28 +2658,50 @@ func _recipes(station: String, show_all: bool) -> VBoxContainer:
 		rl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		rh.add_child(rl)
 		if here:
-			var can: bool = un and r.inputs.all(func(p): return Game.count_match(p[0]) >= p[1]) and Game.can_fit(r.out, r.qty)
+			var most := craft_max(r) if un else 0
 			var rec: Dictionary = r
-			var b := K.button("Cook" if station == "stove" else "Make", func(): _craft(rec), "small")
-			b.disabled = not can
-			rh.add_child(b)
+			var bx := K.vbox(1)
+			var b := K.button("Cook" if station == "stove" else "Make", func(): _craft(rec, 1), "small")
+			b.disabled = most < 1
+			bx.add_child(b)
+			var bh := K.hbox(1)
+			var b5 := K.button("x5", func(): _craft(rec, 5), "small")
+			b5.disabled = most < 2
+			b5.tooltip_text = "Make up to 5"
+			var ba := K.button("All", func(): _craft(rec, 999), "small")
+			ba.disabled = most < 2
+			ba.tooltip_text = "Make as many as you can (%d)" % most
+			bh.add_child(b5); bh.add_child(ba)
+			bx.add_child(bh)
+			rh.add_child(bx)
 		else:
 			rh.add_child(K.label("At the " + ("stove" if r.station == "stove" else "ammo bench"), 6, K.INK_SOFT))
 		row.add_child(rh)
 		v.add_child(row)
 	return v
 
-func _craft(r: Dictionary) -> void:
-	if not r.inputs.all(func(p): return Game.count_match(p[0]) >= p[1]) or not Game.can_fit(r.out, r.qty):
+## How many times a recipe can be made right now: materials in your pack and nearby chests, and room for the result.
+func craft_max(r: Dictionary) -> int:
+	var n := 999
+	for p in r.inputs:
+		n = mini(n, Game.count_near(p[0]) / maxi(1, int(p[1])))
+	while n > 0 and not Game.can_fit(r.out, int(r.qty) * n): n -= 1
+	return n
+
+## Make a recipe up to `times` times (Nov 30: materials come from your pack, then chests nearby).
+func _craft(r: Dictionary, times := 1) -> void:
+	var n := mini(times, craft_max(r))
+	if n < 1:
 		overlay.err = "Missing ingredients or no room."
 		render_overlay()
 		return
 	for p in r.inputs:
-		Game.consume_match(p[0], p[1])
-	Game.add_item(r.out, r.qty)
+		Game.consume_near(p[0], int(p[1]) * n)
+	Game.add_item(r.out, int(r.qty) * n)
 	if r.station == "stove":
-		Game.add_xp("cooking", 12)
-		Game.state.stats.meals = int(Game.state.stats.get("meals", 0)) + int(r.qty)
+		Game.add_xp("cooking", 12 * n)
+		Game.state.stats.meals = int(Game.state.stats.get("meals", 0)) + int(r.qty) * n
+	if n > 1: Game.toast("Made %d %s." % [int(r.qty) * n, Data.items[r.out].name], r.out)
 	Sfx.play("boiling" if r.station in ["stove", "cookstove", "campfire"] else "pick")
 	overlay.err = ""
 	render_overlay()
@@ -2793,7 +2827,7 @@ func _tab_inventory() -> Control:
 	var gt := Game.gear_total()
 	var red: float = gt.armor / (gt.armor + Balance.armor.armor_k) * 100.0
 	gv.add_child(K.label("Armor %d (-%d%% damage) · Max health %d · Bite resist %d%%\nSpeed %+d%% · Noise %+d%% · Extra pockets %d" % [int(gt.armor), int(red), int(Game.max_health()), int(gt.bite * 100), int(gt.move * 100), int(gt.noise * 100), int(gt.carry)], 6, null, true))
-	gv.add_child(K.label("Shift: sprint · Ctrl: crouch · V: shove or stomp · R: reload", 5, K.INK_SOFT))
+	gv.add_child(K.label("%s: sprint · %s: crouch · %s: dodge roll · %s: shove · %s: reload" % [Keys.label("sprint"), Keys.label("crouch"), Keys.label("dodge"), Keys.label("shove"), Keys.label("reload")], 5, K.INK_SOFT))
 	eh.add_child(gv)
 	eq.add_child(eh)
 	left.add_child(eq)

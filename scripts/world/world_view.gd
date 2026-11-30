@@ -983,6 +983,26 @@ func _draw_drop(d: Dictionary) -> void:
 	draw_texture_rect(Art.get_icon(d.id), Rect2(round(d.pos.x - 5), round(d.pos.y - 11 - bob), 10, 10), false)
 
 ## Which generator animation the player shows now, and its frame.
+## Mid-roll (Nov 30): the body ducked low (the pick-up pose) and squashed, leaning into the roll, with two fading
+## copies behind where you were a moment ago.
+func _draw_roll(p: Dictionary) -> void:
+	var look: Dictionary = Game.state.character.look
+	var pr: float = 1.0 - clampf(float(p.roll_t) / Balance.movement.roll_sec, 0.0, 1.0)
+	var fr := mini(int(pr * 6.0), 5)
+	var tex: Texture2D = Art.get_char(look, p.dir, 2 + fr % 2, "pickup")
+	var trail: Array = p.get("roll_trail", [])
+	var lean: float = 0.0
+	if p.dir == "right": lean = 0.35
+	elif p.dir == "left": lean = -0.35
+	_shadow(p.pos, 9)
+	for i in [4, 2]:
+		if i < trail.size():
+			draw_set_transform((trail[i] as Vector2).round(), lean * 0.6, Vector2(1, 0.72))
+			draw_texture(tex, Vector2(-tex.get_width() / 2, -tex.get_height() + 1), Color(0.85, 0.9, 1.0, 0.16 if i == 4 else 0.3))
+	draw_set_transform(p.pos.round(), lean, Vector2(1, 0.72))
+	draw_texture(tex, Vector2(-tex.get_width() / 2, -tex.get_height() + 1))
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+
 func player_anim(p: Dictionary) -> Array:
 	if p.get("hurt_t", 9.0) < 0.36:
 		return ["hurt", int(p.hurt_t / 0.12)]
@@ -1099,6 +1119,9 @@ func _draw_held_gun(p: Dictionary, hs: Dictionary) -> void:
 
 func _draw_player() -> void:
 	var p: Dictionary = Game.player
+	if float(p.get("roll_t", 0.0)) > 0.0:
+		_draw_roll(p)
+		return
 	var blink: bool = p.iframes > 0 and p.get("hurt_t", 9.0) >= 0.36 and int(anim_t / 0.08) % 2 == 0
 	var pa := player_anim(p)
 	var gun = _aimed_gun(p)

@@ -826,6 +826,12 @@ func player_hurt(src: Vector2, dmg: float, kind: String, attacker, no_iframes :=
 			Game.floaters.append({"text": "0", "pos": p.pos + Vector2(0, -26), "t": 0.6, "color": Color("#c8e0ff")})
 			p.iframes = 0.4
 		return
+	if float(p.get("roll_t", 0.0)) > 0.0 and kind in ["bite", "hit", "shot", "blast", "acid"]:
+		# mid-roll: it misses
+		if not p.get("roll_dodged", false):
+			p.roll_dodged = true
+			Game.floaters.append({"text": "Dodged", "pos": p.pos + Vector2(0, -28), "t": 0.7, "color": Color("#c8e0ff")})
+		return
 	var g: Dictionary = Game.gear_total()
 	var gfx: Dictionary = g.fx
 	var sprinting: bool = p.get("sprinting", false)
@@ -914,7 +920,7 @@ func update(dt: float) -> void:
 	p.shoot_t = maxf(0.0, float(p.get("shoot_t", 0.0)) - dt)
 	p.saw_t = maxf(0.0, float(p.get("saw_t", 0.0)) - dt)
 	p.attacked_t = float(p.get("attacked_t", 99.0)) + dt
-	for k in ["dread_cd", "wind_cd", "purge_cd", "wind_t", "dash_cd", "shove_cd", "burn", "grab"]:
+	for k in ["dread_cd", "wind_cd", "purge_cd", "wind_t", "dash_cd", "roll_cd", "shove_cd", "burn", "grab"]:
 		if p.has(k): p[k] = maxf(0.0, float(p[k]) - dt)
 	if p.has("kill_speed"):
 		p.kill_speed[1] = float(p.kill_speed[1]) - dt

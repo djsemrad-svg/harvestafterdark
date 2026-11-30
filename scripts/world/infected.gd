@@ -342,6 +342,8 @@ func _attack_player(e: Dictionary, d: Dictionary, ai: String) -> void:
 	var p: Dictionary = Game.player
 	if Game.overlay_open():
 		return
+	if float(p.get("roll_t", 0.0)) > 0.0:
+		return       # rolled clear (Nov 30)
 	if ai == "crawler" and not Game.sandbox_on() and not Game.gear_total().fx.get("grab_immune", false):
 		if Game.gear_total().fx.get("grab_break", false):
 			w.cb.stun(e, 1.0)

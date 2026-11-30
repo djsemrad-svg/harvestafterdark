@@ -3,18 +3,19 @@ extends RefCounted
 ## Rebindable keys and a game controller (Nov 21). Game.settings.keys holds the player's choices
 ## (action -> physical keycode); anything not set uses DEFAULT. The arrow keys always move and Enter always
 ## interacts, whatever is bound. A controller works alongside: left stick or d-pad to move, A interact,
-## X use (hold to charge), Y eat, B shove, LB / RB change the toolbar slot, Start pause, Back journal,
+## X use (hold to charge), Y eat, B shove, right stick click dodge roll, LB / RB change the toolbar slot, Start pause, Back journal,
 ## left trigger crouch, right trigger sprint.
 
 const ACTIONS := [
 	["up", "Move up", KEY_W], ["down", "Move down", KEY_S], ["left", "Move left", KEY_A], ["right", "Move right", KEY_D],
 	["use", "Use tool or item", KEY_SPACE], ["interact", "Interact, talk, harvest", KEY_E], ["eat", "Eat selected item", KEY_F],
-	["reload", "Reload", KEY_R], ["shove", "Shove", KEY_V], ["sprint", "Sprint (double-tap to dash)", KEY_SHIFT], ["crouch", "Crouch", KEY_CTRL],
+	["reload", "Reload", KEY_R], ["shove", "Shove", KEY_V], ["sprint", "Sprint (double-tap to dash)", KEY_SHIFT], ["crouch", "Crouch", KEY_CTRL], ["dodge", "Dodge roll", KEY_Z],
 	["next_slot", "Next toolbar slot", KEY_Q], ["journal", "Journal", KEY_TAB], ["map", "Map", KEY_M], ["tasks", "Tasks", KEY_J], ["goals", "Today's goals (show all)", KEY_H],
 	["crafting", "Crafting", KEY_C], ["pause", "Pause", KEY_ESCAPE],
 ]
 const JOY := {JOY_BUTTON_A: "interact", JOY_BUTTON_X: "use", JOY_BUTTON_Y: "eat", JOY_BUTTON_B: "shove", JOY_BUTTON_START: "pause",
-	JOY_BUTTON_BACK: "journal", JOY_BUTTON_LEFT_SHOULDER: "prev_slot", JOY_BUTTON_RIGHT_SHOULDER: "next_slot"}
+	JOY_BUTTON_BACK: "journal", JOY_BUTTON_LEFT_SHOULDER: "prev_slot", JOY_BUTTON_RIGHT_SHOULDER: "next_slot",
+	JOY_BUTTON_RIGHT_STICK: "dodge"}
 const DEAD := 0.3
 
 static var waiting := ""      # the action waiting for a new key (Settings), or ""
