@@ -5,7 +5,7 @@ Godot 4.7 (GDScript), renderer GL Compatibility, 480x270 pixel viewport scaled 3
 ## Status (Nov 21, 2026)
 
 Phase 1 foundation ported from the earlier HTML prototype ("Quiet Fields") to Godot.
-Automated tests: 445 / 445 pass (`godot --headless --path . res://tests/test_runner.tscn`). Run one section with `-- --only=hordes` (any `run_` name); `REPEAT=8` repeats it to catch chance-based failures.
+Automated tests: 456 / 456 pass (`godot --headless --path . res://tests/test_runner.tscn`). Run one section with `-- --only=hordes` (any `run_` name); `REPEAT=8` repeats it to catch chance-based failures.
 
 Working: title screens, two modes (Survivor, Adventure), 3 save slots per mode, character creator,
 homestead naming, clock and seasons, bed saves, hunger and thirst, bite rollback, tools and upgrades,
@@ -1078,7 +1078,29 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
   in it ("Dodged"), and a Crawler can't grab you. Not with a broken limb, not while grabbed, fishing or swinging. Drawn
   ducked low and leaning, with two fading copies behind (`WorldView._draw_roll`). The shoes' double-tap dash still works.
   Numbers in `Balance.movement` (roll_sec, roll_dist, roll_energy, roll_cooldown).
-- Tests `run_corefeel` (10 checks); screenshot mode `corefeel`.
+- Tests `run_corefeel` (12 checks with the two below); screenshot mode `corefeel`.
+
+### Nov 30: Daniel's second list (part 1)
+- Clicking a dialogue box closed no longer swings your tool: closing any window or a Dialogic conversation sets
+  `Game.click_guard_ms` (0.3 s) and `World.handle_event` ignores a left click until then.
+- Everything you can press E at now says something (`scripts/world/describe.gd`, `Describe.line`: the object's text,
+  its definition's text, about 150 written lines, the item description, then its name). Used for district props, the
+  catalog fallback, counters without a shop, signs, coop furniture. The test presses E at every object type (loot
+  containers, gates, ladders, forage and festival games are skipped: they need data to do their thing).
+- Metal Detector (`scripts/world/detector.gd`, Daniel's design; flag art `tools/detector_art.py`): each morning a few
+  things are buried on the farm, the Ridge, the districts, the Riverlands, Halvorsen, Dry Creek and the coast
+  (`state.buried`, 3 to 9 a map by size, on open grass, dirt or sand). With the detector in hand five bars over your head
+  show the signal and it beeps faster as you get closer; within 1.5 tiles it pings and leaves a red flag
+  (`detector_mark`). Using it says which way and how far. Hoe the flag: junk, common ore and parts, coins, ammo,
+  relics, uncommon ore and bars, gems, rare bars and Unusual Stones, a buried Crawler (about 1 in 30) that claws out,
+  now and then a Normal or Rare weapon, very rarely a diamond, Aurium ore or an Epic or Legendary Unusual Stone
+  (`Detector.TABLE`, `POOLS`). No longer marked "not in the game yet". Tests `run_detector`; screenshot mode `detector`.
+- Watchtower: screenshot mode `watchtower` shows it on the farm. It still does nothing and takes one tile even though
+  the picture is 4 wide; ideas sent to Daniel.
+- Interface audit: almost all of it is LimeZu Modern UI Style 1 (warm) already (`tools/mui_ui.py`). Not from it: the
+  emotes (Modern Interiors), the title sign, the fonts. The pack also has Style 2 (cool grey-lavender, no wood frames),
+  a gamepad button sheet, an animated trash can, coins, check and cross marks and mood faces, all unused. A theme
+  setting (warm / slate) is possible; waiting on Daniel.
 
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).

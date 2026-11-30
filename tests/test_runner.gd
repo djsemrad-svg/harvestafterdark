@@ -1346,6 +1346,7 @@ func run_all() -> void:
 	run_coast()
 	run_refugees2()
 	run_corefeel()
+	run_detector()
 	run_infected_ai()
 	run_crawler()
 	run_picture_map()
@@ -5685,4 +5686,121 @@ func run_corefeel() -> void:
 	W.roll()
 	check("Too tired to roll with almost no energy", G.state.energy == e1 and float(pp.get("roll_t", 0.0)) <= 0.0)
 	check("The dodge roll has its own key (rebindable) and a controller button", Keys.code("dodge") == KEY_Z and Keys.JOY.values().has("dodge"))
+	# the click that closes a dialogue doesn't also swing your tool
+	at("homestead", 20, 30, "right")
+	select("axe")
+	G.state.energy = 100.0
+	U.say("", "Test line.")
+	U.dialogue_next()
+	var guarded: bool = G.click_guard_ms > Time.get_ticks_msec()
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT; click.pressed = true
+	W.handle_event(click)
+	var no_swing: bool = G.player.swing == null
+	click.pressed = false
+	W.handle_event(click)
+	G.click_guard_ms = 0
+	var key := InputEventKey.new()
+	key.physical_keycode = Keys.code("use"); key.pressed = true
+	W.handle_event(key)
+	var swings_later: bool = G.player.swing != null and guarded
+	key.pressed = false
+	W.handle_event(key)
+	tick(600)
+	check("Clicking a dialogue box closed doesn't swing your tool (a later click does)", no_swing and swings_later, "%s %s" % [no_swing, swings_later])
+	# everything you can press E at says something
+	var em: GameMap = G.map
+	var et: Vector2i = Vector2i(G.player.pos / 16.0) + Vector2i(1, 0)
+	var quiet := []
+	var skip := ["animal_product", "cellar_ladder", "district_gate", "fest_dummy", "fish_crate", "forage", "hay_hopper", "ladder_down", "metal_gate", "wood_gate", "race_pot", "whack_hole"]
+	var types: Array = Data.obj_defs.keys()
+	for ty in types:
+		if ty in skip or ty == "part" or Data.obj_defs[ty].get("container", false): continue      # containers need their loot set up
+		for dx in 4: em.remove_obj(et.x + dx, et.y)
+		em.add_obj(et.x, et.y, ty, {})
+		var o = em.get_obj(et.x, et.y)
+		if o == null: continue
+		U.close_all()
+		var n0: int = G.toast_count
+		W.interact_object(o)
+		var said: bool = G.toast_count > n0 or (U.overlay_open() and (U.overlay_type() != "dialogue" or str(U.overlay.lines[0]).strip_edges().length() >= 4))
+		if not said: quiet.append(ty)
+		U.close_all(); G.paused = false
+		if G.map != em: at("homestead", 20, 30, "right")
+	for dx in 4: em.remove_obj(et.x + dx, et.y)
+	check("Everything you can press E at says something", quiet.is_empty(), " ".join(quiet))
 
+
+
+
+
+func run_detector() -> void:
+	# Nov 30: the metal detector finds buried things; the hoe digs them up
+	var G = Game
+	start("adventure", 2)
+	var hm: GameMap = G.maps.homestead
+	var b: Dictionary = Detector.spots("homestead")
+	var ok_ground := b.values().all(func(s): return str(hm.tile_at(int(s.x), int(s.y))) in Detector.GROUND and hm.get_obj(int(s.x), int(s.y)) == null)
+	check("Things lie buried around the farm each morning, on open ground", b.size() >= Detector.MIN and b.size() <= Detector.MAX and ok_ground, str(b.size()))
+	check("The Metal Detector is no longer marked as not in the game yet", not Data.items.metal_detector.has("todo"))
+	# stand a few tiles from one with the detector in hand: it beeps, faster nearer
+	at("homestead", 20, 30, "down")
+	G.add_item("metal_detector", 1, {"silent": true})
+	select("metal_detector")
+	var sp: Dictionary = b.values()[0]
+	var tgt := Vector2i(int(sp.x), int(sp.y))
+	G.player.pos = Vector2(tgt.x * 16 + 8 + 16 * 4, tgt.y * 16 + 8)
+	for kk in b.keys():
+		if kk != GameMap.k(tgt.x, tgt.y): b.erase(kk)
+	var far_s: float = Detector.tick(0.1)
+	G.player.pos = Vector2(tgt.x * 16 + 8 + 16 * 2, tgt.y * 16 + 8)
+	var near_s: float = Detector.tick(0.1)
+	var unmarked: bool = hm.get_obj(tgt.x, tgt.y) == null
+	var n0: int = G.toast_count
+	W.use_gadget("metal_detector", tgt)
+	var hinted: bool = G.toast_count > n0
+	check("With the detector in hand it picks up a signal, stronger as you get closer (and Use says which way)", far_s > 0.0 and near_s > far_s and unmarked and hinted, "%.2f < %.2f" % [far_s, near_s])
+	G.player.pos = Vector2(tgt.x * 16 + 8 + 16, tgt.y * 16 + 8)
+	Detector.tick(0.1)
+	var mk = hm.get_obj(tgt.x, tgt.y)
+	check("Right next to it, it pings and marks the ground with a flag", mk != null and mk.type == "detector_mark")
+	# dig it up with the hoe
+	var money0: int = int(G.state.money)
+	var drops0: int = G.map.drops.size()
+	var foes0: int = G.enemies.size()
+	W.apply_tool("hoe", 0, [tgt])
+	var came: bool = G.map.drops.size() > drops0 or int(G.state.money) > money0 or G.enemies.size() > foes0
+	check("The hoe digs up whatever was buried, and the spot is gone", came and hm.get_obj(tgt.x, tgt.y) == null and not b.has(GameMap.k(tgt.x, tgt.y)))
+	# what comes up: mostly junk and common things, sometimes something good, now and then a buried infected
+	var counts := {}
+	var r := RandomNumberGenerator.new(); r.seed = 5
+	for i in 4000:
+		var k := Detector.roll_kind(r)
+		counts[k] = int(counts.get(k, 0)) + 1
+	var spread_ok: bool = counts.get("junk", 0) > counts.get("rare", 0) * 3 and counts.get("zombie", 0) > 60 and counts.get("zombie", 0) < 260 and counts.get("ultra", 0) > 0 and counts.get("ultra", 0) < 60 and counts.size() == Detector.TABLE.size()
+	check("Finds run from junk to ultra rare, with the odd weapon, relic or buried infected", spread_ok and Detector.weapon_pick(r) != "", str(counts))
+	var ids_ok := true
+	for kind in Detector.POOLS:
+		for e in Detector.POOLS[kind]:
+			if not Data.items.has(e[0]): ids_ok = false
+	check("Every buried find is a real item", ids_ok)
+	# a buried infected claws its way out
+	var foes1: int = G.enemies.size()
+	var crawl := false
+	for i in 400:
+		var t2 := Vector2i(tgt.x, tgt.y)
+		hm.add_obj(t2.x, t2.y, "detector_mark", {})
+		Detector.spots("homestead")[GameMap.k(t2.x, t2.y)] = {"x": t2.x, "y": t2.y}
+		W.apply_tool("hoe", 0, [t2])
+		if G.enemies.size() > foes1:
+			crawl = G.enemies.back().type == "crawler"
+			break
+		hm.remove_obj(t2.x, t2.y)
+		G.map.drops.clear()
+	check("Sometimes what's buried is an infected, and it crawls out", crawl)
+	G.enemies.clear()
+	# saved and loaded
+	var before: int = Detector.spots("homestead").size()
+	G.write_save()
+	G.load_game("adventure", 2)
+	check("Buried things stay where they are after saving and loading", Detector.spots("homestead").size() == before)

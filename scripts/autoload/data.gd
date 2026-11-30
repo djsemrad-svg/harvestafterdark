@@ -319,6 +319,8 @@ var obj_defs := {
 	"weeds": {"solid": false, "hp": 1, "tool": "any", "drops": [["fiber", 0, 1]], "xp": ["foraging", 1]},
 	"twig": {"solid": false, "hp": 1, "tool": "axe", "drops": [["wood", 1, 2]], "xp": ["foraging", 1]},
 	"dig_spot": {"solid": false, "hp": 1, "tool": "hoe", "drops": [], "xp": ["foraging", 5], "dig": true},
+	"detector_mark": {"solid": false, "hp": 1, "tool": "hoe", "drops": [], "xp": ["foraging", 8], "name": "Marked spot",
+		"text": "A little flag your metal detector left. Something's buried here: dig with your hoe."},
 	"forage": {"solid": false, "pickup": true},
 	"rubble": {"solid": true, "unbreakable": true, "text": "Collapsed rock. It will take heavy equipment to clear this."},
 	"chest": {"solid": true, "storage": "chest", "tool": "pickaxe", "returns": "chest"},

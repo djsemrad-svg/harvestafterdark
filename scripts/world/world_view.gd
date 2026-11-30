@@ -1145,6 +1145,15 @@ func _draw_player() -> void:
 			_draw_held_gun(p, gun)      # aiming up and away: the gun is on the far side of you
 		_draw_char(Game.state.character.look, p.pos + lean, p.dir, int(pa[1]), 0.35 if blink else 1.0, str(pa[0]))
 		_blend_pose(p, pa, lean, 0.35 if blink else 1.0)
+	# the metal detector's signal over your head: five little bars (Detector.tick)
+	var ds: float = float(p.get("detect", {}).get("s", 0.0))
+	if p.has("detect"):
+		var top: Vector2 = (p.pos + Vector2(-7, -38)).round()
+		draw_rect(Rect2(top - Vector2(1, 1), Vector2(16, 7)), Color(0, 0, 0, 0.55))
+		for i in 5:
+			var on: bool = ds > i * 0.2
+			var h := 1 + i
+			draw_rect(Rect2(top + Vector2(i * 3, 5 - h), Vector2(2, h)), (Color("#7ee07a") if ds < 0.8 else Color("#ffd25a")) if on else Color(1, 1, 1, 0.18))
 	if p.get("sprinting", false) and int(anim_t * 10) % 3 == 0 and Game.settings.get("effects", true):
 		Game.particles.append({"pos": p.pos + Vector2(randf_range(-3, 3), 0), "vel": Vector2(0, -8), "t": 0.3, "color": Color(0.8, 0.75, 0.6, 0.6), "g": 0.0})
 	# a held chainsaw points the way you face (guns and bows are drawn by _draw_held_gun, turned to your aim)

@@ -99,6 +99,7 @@ static func _on_signal(arg) -> void:
 
 static func _on_end() -> void:
 	_started_at = -10.0
+	Game.click_guard_ms = Time.get_ticks_msec() + 300     # the click that ended it doesn't swing your tool
 	var todo := _after
 	_after = []
 	for f in todo:

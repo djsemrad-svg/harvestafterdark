@@ -97,6 +97,9 @@ func handle_event(e: InputEvent) -> void:
 		use_released()
 	elif e is InputEventMouseButton:
 		if e.pressed:
+			# a click right after a dialogue or menu closed (often the very click that closed it) does nothing
+			if e.button_index == MOUSE_BUTTON_LEFT and Time.get_ticks_msec() < Game.click_guard_ms:
+				return
 			match e.button_index:
 				MOUSE_BUTTON_LEFT: held_use = true; use_pressed(true)
 				MOUSE_BUTTON_RIGHT: interact(true)
@@ -308,7 +311,7 @@ func apply_tool(tool: String, tier: int, tiles: Array) -> void:
 			for t in tiles:
 				var o = m.get_obj(t.x, t.y)
 				if o != null:
-					if o.type == "dig_spot" or Data.obj_defs[o.type].get("tool", "") == "any":
+					if o.type in ["dig_spot", "detector_mark"] or Data.obj_defs[o.type].get("tool", "") == "any":
 						break_object(o)
 						tool_did = true
 					continue
@@ -431,6 +434,8 @@ func break_object(o: Dictionary) -> void:
 	var c := Vector2(ox * 16 + 8, oy * 16 + 8)
 	var rng: RandomNumberGenerator = Game.rng
 	m.remove_obj(ox, oy)
+	if o.type == "detector_mark":
+		Detector.dig(m, ox, oy, self)
 	if o.type == "weeds" and not Game.state.get("buildings", []).is_empty():
 		var silo = Game.maps.homestead.objects.values().any(func(q): return q.type == "hay_silo")
 		if rng.randf() < (Balance.animals.silo_hay_chance if silo else Balance.animals.hay_from_weeds_chance):
@@ -885,6 +890,7 @@ func update_player(dt: float) -> void:
 	var broken: bool = Game.conditions().has("fracture") and Game.buff("painkillers") <= 0
 	p.sprinting = sprint_key and dir != Vector2.ZERO and Game.state.energy > 0 and float(p.get("grab", 0.0)) <= 0 and not broken
 	update_bleeding(dt)
+	Detector.tick(dt)
 	if float(p.get("roll_t", 0.0)) > 0:
 		# fast at the start, easing off: distance covered is roll_dist * f(progress), f(u) = u * (1.6 - 0.6u)
 		var rs: float = Balance.movement.roll_sec
@@ -1094,8 +1100,11 @@ func interact_catalog(o: Dictionary, def: Dictionary) -> void:
 		Game.toast("The radio crackles to life. Anything nearby will come to it.", o.type)
 		Sfx.play("zap")
 		return
-	var it: Dictionary = Data.items.get(o.type, {})
-	Game.ui.say("", "%s. %s%s" % [def.get("name", ""), it.get("desc", ""), (" (" + str(def.todo) + ")") if def.has("todo") else ""])
+	Game.ui.say("", Describe.line(o, def) + ((" (" + str(def.todo) + ")") if def.has("todo") else ""))
+
+static func _compass(v: Vector2) -> String:
+	var a := fposmod(rad_to_deg(v.angle()) + 90.0, 360.0)      # 0 = north (up)
+	return ["to the north", "to the northeast", "to the east", "to the southeast", "to the south", "to the southwest", "to the west", "to the northwest"][int(round(a / 45.0)) % 8]
 
 ## Tools from the item sheet.
 func use_gadget(id: String, t: Vector2i) -> void:
@@ -1112,6 +1121,11 @@ func use_gadget(id: String, t: Vector2i) -> void:
 			Sfx.play("pickup")
 		return
 	match id:
+		"metal_detector":
+			var n := Detector.nearest(m, Game.player.pos / 16.0) if Detector.MAPS.has(m.id) else {}
+			if not Detector.MAPS.has(m.id): Game.toast("Nothing but interference here. Try the farm, the Ridge, the districts or the coast.", id, "warn")
+			elif n.is_empty() or float(n.d) > Detector.RANGE: Game.toast("Static. Nothing buried close by. Walk around with it in your hand and listen for beeps.", id)
+			else: Game.toast("Beep... beep. Something's buried %s, about %d steps away." % [_compass(Vector2(int(n.x), int(n.y)) - Game.player.pos / 16.0), maxi(1, int(round(float(n.d))))], id)
 		"toolbox":
 			var tobj = m.get_obj(t.x, t.y)
 			if tobj != null and tobj.type == "part": tobj = m.get_obj(GameMap.unk(tobj.of).x, GameMap.unk(tobj.of).y)
@@ -2219,6 +2233,7 @@ func interact_object(o: Dictionary) -> void:
 			Game.toast(msg, "water_bottle")
 		"counter", "hidden_counter":
 			if not o.has("shop"):
+				Game.ui.say("", Describe.line(o, def))
 				return
 			if Game.is_shop_open(o.shop):
 				if o.shop == Relics.SHOP_ID and Talk.play("curio_mabel"):      # Mabel talks first (Dialogic)
@@ -2248,7 +2263,7 @@ func interact_object(o: Dictionary) -> void:
 			elif o.get("exchange", false): Game.ui.open("hearth")
 			else: Game.ui.say("", "A festival table, sticky with cider.")
 		"fest_sign":
-			Game.ui.say("", str(o.get("text", "")))
+			Game.ui.say("", Describe.line(o, def))
 		"town_ledger":
 			if not Refugees.meeting(): Game.ui.open("restoration")
 		"museum_desk":
@@ -2258,7 +2273,7 @@ func interact_object(o: Dictionary) -> void:
 		"curio_cabinet", "curio_wide":
 			Game.ui.say("", "Behind the glass: relics from before. Pocket watches, keys, a music box, an old map." if Relics.cabinet_full(o) else "An empty glass cabinet. Mabel fills one each time the collection grows.")
 		"sign":
-			Game.ui.say("", str(o.get("text", "")).replace("$PROPERTY", Game.state.property_name + ". Est. Spring, Year 1."))
+			Game.ui.say("", Describe.line(o, def).replace("$PROPERTY", Game.state.property_name + ". Est. Spring, Year 1."))
 		"forage":
 			if not Game.can_fit(o.item, 1):
 				Game.toast("Your inventory is full.", "", "warn")
@@ -2293,7 +2308,7 @@ func interact_object(o: Dictionary) -> void:
 			if not o.get("open", false):
 				Game.ui.say("", Districts.UNLOCKS[o.region].locked)
 		"rubble", "sandbags", "barricade", "toppled_sign":
-			Game.ui.say("", def.get("text", ""))
+			Game.ui.say("", Describe.line(o, def))
 		"armory_bench":
 			Game.ui.open("craft", {"station": "armory_bench"})
 		"ammo_bench":
@@ -2326,7 +2341,7 @@ func interact_object(o: Dictionary) -> void:
 			Game.add_xp("farming", 3)
 			Sfx.play("pickup")
 		"nest_box", "water_trough", "hay_bale":
-			pass
+			Game.ui.say("", {"nest_box": "A nest box lined with straw. Eggs turn up here in the morning.", "water_trough": "A water trough. The animals keep it topped up themselves, somehow.", "hay_bale": "A bale of hay."}[o.type])
 		"generator":
 			var have := Game.count_item("coal")
 			var cap: int = Balance.power.generator_fuel_cap
@@ -2359,6 +2374,7 @@ func interact_object(o: Dictionary) -> void:
 				search(o, o.get("loot", c.tags), c.what, float(o.get("quality", 0.0)), c.rolls)
 				return
 			if def.get("district_art", false):
+				Game.ui.say("", Describe.line(o, def))
 				return
 			if def.get("barrier", false):
 				interact_barrier(o)

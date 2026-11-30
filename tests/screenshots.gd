@@ -1343,6 +1343,42 @@ func _ready() -> void:
 		Game.paused = false
 		get_tree().quit()
 		return
+	if only == "detector":
+		# Nov 30: the metal detector's signal over your head, then the flag it leaves on the spot
+		main.ui.close_all()
+		var dm: GameMap = Game.maps.homestead
+		Game.change_map("homestead", 20, 30, "down", {"silent": true})
+		for dx in range(-3, 6):
+			for dy in range(-3, 4): dm.remove_obj(20 + dx, 30 + dy)
+		Game.state.buried = {"homestead": {GameMap.k(23, 30): {"x": 23, "y": 30}}}
+		Game.add_item("metal_detector", 1, {"silent": true})
+		for i in Game.state.inventory.size():
+			if Game.state.inventory[i] != null and Game.state.inventory[i].id == "metal_detector": Game.state.selected = i
+		Game.enemies.clear(); main.world.view.snap_camera()
+		await frames(10)
+		await shot("det_signal")
+		Game.player.pos = Vector2(22 * 16 + 8, 30 * 16 + 8)
+		await frames(10)
+		await shot("det_mark")
+		get_tree().quit()
+		return
+	if only == "watchtower":
+		# Nov 30: what the Watchtower placeable looks like on the farm (day and night), next to a person and a fence
+		main.ui.close_all()
+		main.ui.visible = false
+		var wm: GameMap = Game.maps.homestead
+		Game.change_map("homestead", 24, 30, "up", {"silent": true})
+		for dx in range(-4, 8):
+			for dy in range(-6, 4): wm.remove_obj(24 + dx, 30 + dy)
+		wm.add_obj(26, 28, "watchtower", {})
+		for x in range(20, 24): wm.add_obj(x, 27, "fence", {})
+		for tm in [[720, "day"], [1290, "night"]]:
+			Game.state.time = tm[0]
+			Game.enemies.clear(); main.world.view.snap_camera()
+			await frames(10)
+			await shot("wt_%s" % tm[1])
+		get_tree().quit()
+		return
 	if only == "corefeel":
 		# Nov 30: the two-row pack, a chest with Quick stack, crafting with x5 / All, and the dodge roll mid-dive
 		main.ui.close_all()

@@ -1060,6 +1060,7 @@ func open(type: String, data := {}) -> void:
 
 func close() -> void:
 	var was := overlay_type()
+	if was != "": Game.click_guard_ms = Time.get_ticks_msec() + 300
 	overlay = {}
 	if was == "pause":
 		Game.paused = false

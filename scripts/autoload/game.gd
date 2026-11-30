@@ -14,6 +14,7 @@ var screen := "title"          # "title" or "game"
 var state := {}                # everything that is saved
 var maps := {}                 # persistent maps by id
 var map: GameMap               # current map
+var click_guard_ms := 0        # Nov 30: a click that closes a dialogue or menu mustn't also swing your tool (until this time, or until the button is let go)
 var world                      # World node (scripts/world/world.gd)
 var ui                         # UI node (scripts/ui/ui.gd)
 
@@ -708,7 +709,9 @@ func add_xp(id: String, amt: int) -> void:
 		if id == "mining" and not DeepMine.pending().is_empty():
 			toast("A new Mining perk is ready to choose in the Skills tab.", "", "gold")
 
+var toast_count := 0      # how many toasts so far (tests use it to tell whether something said anything)
 func toast(text: String, icon := "", style := "") -> void:
+	toast_count += 1
 	if ui:
 		ui.toast(text, icon, style)
 
@@ -2464,6 +2467,7 @@ func spawn_daily_content(first: bool) -> void:
 					m.add_obj(x, y, "dig_spot")
 					break
 	Coast.daily_beach(maps, r)
+	Detector.morning(maps, r)
 	if first:
 		return
 	var hm: GameMap = maps.homestead
