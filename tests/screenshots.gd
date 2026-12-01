@@ -1343,6 +1343,48 @@ func _ready() -> void:
 		Game.paused = false
 		get_tree().quit()
 		return
+	if only == "fonts":
+		# Nov 30/Dec 1: the same screens in every text style (and slate theme, when THEMES is set)
+		var themes: Array = OS.get_environment("THEMES").split(",") if OS.get_environment("THEMES") != "" else ["warm"]
+		var styles: Array = OS.get_environment("STYLES").split(",") if OS.get_environment("STYLES") != "" else ["pixel", "pixelify", "clear"]
+		Game.add_item("wood", 30, {"silent": true}); Game.add_item("stone", 12, {"silent": true})
+		for th in themes:
+			for stl in styles:
+				Game.settings.text_style = stl
+				Game.settings.ui_theme = th
+				Game.settings.large_text = false
+				Game.apply_settings()
+				main.ui.close_all()
+				main.ui.build_hud()
+				Game.state.time = 700
+				main.ui.open("journal", {"tab": "inventory"})
+				await frames(6)
+				await shot("font_%s_%s_inventory" % [th, stl])
+				main.ui.open("shop", {"shop": "general"})
+				await frames(6)
+				await shot("font_%s_%s_shop" % [th, stl])
+				main.ui.close_all()
+				main.ui.say_as("Hal Brennan", Data.npcs.hal.look, "Morning. Seeds are in, and there's a fresh batch of nails if you're still fixing that fence of yours.")
+				await frames(6)
+				await shot("font_%s_%s_talk" % [th, stl])
+				main.ui.close_all()
+				main.ui.open("journal", {"tab": "settings"})
+				await frames(6)
+				await shot("font_%s_%s_settings" % [th, stl])
+				var sc = main.ui._scroll_node(main.ui.root)
+				if sc != null:
+					sc.scroll_vertical = 100000
+					await frames(4)
+					await shot("font_%s_%s_settings_end" % [th, stl])
+				for tb in ["social", "calendar", "quests"]:
+					main.ui.open("journal", {"tab": tb})
+					await frames(6)
+					await shot("font_%s_%s_%s" % [th, stl, tb])
+				main.ui.close_all()
+				await frames(4)
+				await shot("font_%s_%s_hud" % [th, stl])
+		get_tree().quit()
+		return
 	if only == "detector":
 		# Nov 30: the metal detector's signal over your head, then the flag it leaves on the spot
 		main.ui.close_all()

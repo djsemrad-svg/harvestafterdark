@@ -1204,8 +1204,10 @@ func _draw_player() -> void:
 
 # ---------------------------------------------------------------- overlay (not darkened by night)
 func _text(ci: CanvasItem, txt: String, pos: Vector2, c: Color, size := 8) -> void:
-	ci.draw_string_outline(font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 2, Color(0, 0, 0, 0.85))
-	ci.draw_string(font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, c)
+	var f := UIKit.ui_font()      # follows the Text style setting
+	var fz := UIKit.fs(size)
+	ci.draw_string_outline(f, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, 2, Color(0, 0, 0, 0.85))
+	ci.draw_string(f, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, c)
 
 ## A small crosshair at the mouse while a gun, bow, crossbow or thrown weapon is in hand (the system
 ## pointer hides while it shows). Red while the weapon is reloading or between shots.

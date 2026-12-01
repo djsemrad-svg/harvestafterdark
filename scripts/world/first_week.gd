@@ -90,7 +90,7 @@ static func check_reward() -> void:
 	var tip: String = DAYS.get(day, {}).get("tip", "")
 	if tip != "" and int(Game.state.flags.get("guide_tip", 0)) != day and Game.ui != null and not Game.ui.overlay_open():
 		Game.state.flags.guide_tip = day
-		Game.toast(tip, "", "")
+		Game.toast(tip, "ui:sym_bulb", "")
 	var paid: Array = Game.state.flags.get("guide_paid", [])
 	if paid.has(day): return
 	var t := today()

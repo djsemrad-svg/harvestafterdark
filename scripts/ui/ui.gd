@@ -29,6 +29,7 @@ var _last := {}
 var banner_t := 0.0
 # compact HUD (Nov 23, Settings "Screen layout": compact, full or minimal)
 var meters: UIKit.Meters = null
+var journal_pip: Control = null   # the "!" on the Journal button (Dec 1)
 var top_box: Control = null       # the clock strip and goal line, top right
 var corner_box: Control = null    # the meters and the two small buttons, bottom right
 var guide_open := false
@@ -637,11 +638,17 @@ func _build_common() -> void:
 		cr.add_child(meters)
 		var bv := K.vbox(2)
 		bv.size_flags_vertical = Control.SIZE_SHRINK_END
-		for bt in [["list", "Journal (Tab)", func(): if not overlay_open(): open("journal", {"tab": "inventory"})], ["pause", "Pause (Esc)", func(): if not overlay_open(): open_pause()]]:
+		for bt in [["list", "Journal (Tab)", func(): if not overlay_open(): open("journal", {"tab": "quests" if journal_news() else "inventory"})], ["pause", "Pause (Esc)", func(): if not overlay_open(): open_pause()]]:
 			var b := K.button("", bt[2], "small")
 			b = K.with_glyph(b, bt[0])
 			b.tooltip_text = bt[1]
 			b.custom_minimum_size = Vector2(14, 14)
+			if bt[0] == "list" and K.ui_tex("pip") != null:
+				# the pack's red "!" when there's a task you haven't read yet
+				journal_pip = K.pic("pip", 9)
+				journal_pip.position = Vector2(10, -4)
+				journal_pip.visible = false
+				b.add_child(journal_pip)
 			bv.add_child(b)
 		cr.add_child(bv)
 		hud.add_child(cr)
@@ -708,13 +715,13 @@ func _update_compact(dt: float) -> void:
 	var tcol := "#ff8a70" if late else "#fff4dc"
 	var clock := ""
 	if minimal:
-		clock = "%s %d · [color=%s]%s[/color]" % [Game.weekday(), Game.day_of_season(), tcol, Game.fmt_time(int(st.time))]
+		clock = "%s %d · %s [color=%s]%s[/color]" % [Game.weekday(), Game.day_of_season(), K.img("sym_clock_small", 6), tcol, Game.fmt_time(int(st.time))]
 	else:
-		clock = "%s %d %s · [color=%s]%s[/color] · %s · [color=#ffd76a]%s g[/color]" % [Game.weekday(), Game.day_of_season(), Game.season().capitalize(),
-			tcol, Game.fmt_time(int(st.time)), Data.weather_info[st.weather].name, _num(int(st.money))]
+		clock = "%s %d %s · %s [color=%s]%s[/color] · %s · %s [color=#ffd76a]%s[/color]" % [Game.weekday(), Game.day_of_season(), Game.season().capitalize(),
+			K.img("sym_clock_small", 6), tcol, Game.fmt_time(int(st.time)), Data.weather_info[st.weather].name, K.img("coin", 6), _num(int(st.money))]
 	if Game.paused: clock += "  [color=#ff8a70]PAUSED[/color]"
 	if _last.get("clock") != clock:
-		clock_lbl.text = clock
+		clock_lbl.text = K.fs_bbcode(clock)
 		_last.clock = clock
 	# the place name shows for a moment when you arrive, instead of staying on screen
 	var loc := Game.location_name()
@@ -737,7 +744,7 @@ func _update_compact(dt: float) -> void:
 		if show_all:
 			var lines := [head + " [color=#b8a888](day %d of 7)[/color]" % int(st.day)]
 			for g in goals:
-				lines.append(("[color=#8ac86a]✓ %s[/color]" if g[1] else "• %s") % g[0])
+				lines.append(("%s [color=#8ac86a]%s[/color]" % [K.img("check_small", 6), g[0]]) if g[1] else ("• %s" % g[0]))
 			guide_lbl.text = "\n".join(lines)
 		else:
 			var next := ""
@@ -778,7 +785,7 @@ func _update_full_top(late: bool) -> void:
 		Game.weekday(), Game.season().capitalize(), Game.day_of_season(), Game.year(), "#b3392e" if late else "#5a2c0e", Game.fmt_time(int(st.time)),
 		Data.weather_info[st.weather].name, Game.location_name(), _num(int(st.money)), "\n[color=#b3392e][b]PAUSED[/b][/color]" if Game.paused else ""]
 	if _last.get("clock") != clock:
-		clock_lbl.text = clock
+		clock_lbl.text = K.fs_bbcode(clock)
 		_last.clock = clock
 	var goals := FirstWeek.today()
 	var gkey := str(goals)
@@ -829,6 +836,8 @@ func _update_full_top(late: bool) -> void:
 
 func _update_common(dt: float) -> void:
 	var st: Dictionary = Game.state
+	if journal_pip != null and is_instance_valid(journal_pip):
+		journal_pip.visible = journal_news()
 	if meters == null: _fade_behind(dt)
 	var effs := Game.status_effects()
 	var ekey := str(effs.map(func(e): return e.id))
@@ -933,6 +942,8 @@ func toast(text: String, icon := "", style := "") -> void:
 	var h := K.hbox(3)
 	if icon != "" and Data.items.has(icon):
 		h.add_child(K.icon(Art.get_icon(icon), 10))
+	elif icon.begins_with("ui:") and K.ui_tex(icon.substr(3)) != null:
+		h.add_child(K.pic(icon.substr(3), 10))      # a symbol from the interface pack (Dec 1)
 	var tcol = null
 	if compact: tcol = {"": Color("#f4e8cc"), "gold": Color("#ffd76a"), "warn": Color("#ffb070"), "bad": Color("#ff8a70")}.get(style, Color("#f4e8cc"))
 	var l := K.label(text, 6, tcol, true)
@@ -1314,7 +1325,10 @@ func _ov_dialogue() -> Control:
 	var line := K.label(overlay.lines[overlay.idx], 8, null, true)
 	line.custom_minimum_size = Vector2(290 if npc != "" else 360, 40)
 	tv.add_child(line)
-	tv.add_child(K.label("Click or press Enter ▼" if overlay.idx < overlay.lines.size() - 1 else "Click or press Enter to close", 6, K.INK_SOFT))
+	if Keys.pad and K.ui_tex("pad_a") != null:
+		tv.add_child(K.rich("[color=#5c3a1c]%s %s[/color]" % [K.img("pad_a", 8), "next" if overlay.idx < overlay.lines.size() - 1 else "close"], 6))
+	else:
+		tv.add_child(K.label("Click or press Enter ▼" if overlay.idx < overlay.lines.size() - 1 else "Click or press Enter to close", 6, K.INK_SOFT))
 	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(tv)
 	var spk: Dictionary = overlay.get("speaker", {})
@@ -1471,7 +1485,7 @@ func _ov_restoration() -> Control:
 	for p in Restoration.PROJECTS:
 		var box := K.row_box(Color("#e8f0d8") if Restoration.done(p.id) else Color("#fff6e4"))
 		var col := K.vbox(1)
-		var state_txt: String = "[color=#3f7a2c]Done[/color]" if Restoration.done(p.id) else ("[color=#c87a1a]Crews finish it tonight[/color]" if Restoration.ready(p.id) else "")
+		var state_txt: String = (K.img("check", 7) + " [color=#3f7a2c]Done[/color]") if Restoration.done(p.id) else (K.img("sym_hourglass", 7) + " [color=#c87a1a]Crews finish it tonight[/color]" if Restoration.ready(p.id) else "")
 		col.add_child(K.rich("[b]%s[/b]  [color=#5c3a1c](%s)[/color]  %s" % [p.name, p.who, state_txt], 7))
 		col.add_child(K.label(p.desc + " Unlocks: " + p.unlock, 6, K.INK_SOFT, true))
 		if not Restoration.done(p.id) and not Restoration.ready(p.id):
@@ -1510,6 +1524,9 @@ func _ov_camp() -> Control:
 	var v: VBoxContainer = pw[1]
 	var gw := Refugees.goodwill()
 	var mood := "wary of the town" if gw < 10 else ("settling in" if gw < 40 else ("part of the town" if gw < 70 else "glad they came"))
+	var face := K.mood("sad" if gw < 10 else ("ok" if gw < 40 else "good"), 8)
+	if where == "row": face = K.mood(["bad", "ok", "good"][Riverside.tier()], 8)
+	if face != "": v.add_child(K.rich(face + " " + ("[color=#5c3a1c]The Row is %s.[/color]" % Riverside.tier_name() if where == "row" else "[color=#5c3a1c]The camp is %s.[/color]" % mood), 7))
 	var intro := "Nell's list, pinned to the camp board. Bring what you can; you'll see the difference the next morning. The camp is %s." % mood
 	if where == "coast":
 		intro = "Mara's list, nailed to a driftwood post. The families are wintering here until the town wants them back."
@@ -1522,7 +1539,7 @@ func _ov_camp() -> Control:
 		var ns := Refugees.need_state(n.id)
 		var box := K.row_box(Color("#e8f0d8") if ns.done else Color("#fff6e4"))
 		var col := K.vbox(1)
-		var state_txt: String = "[color=#3f7a2c]Done[/color]" if ns.done else ("[color=#c87a1a]Tomorrow[/color]" if ns.ready else "")
+		var state_txt: String = (K.img("check", 7) + " [color=#3f7a2c]Done[/color]") if ns.done else (K.img("sym_hourglass", 7) + " [color=#c87a1a]Tomorrow[/color]" if ns.ready else "")
 		col.add_child(K.rich("[b]%s[/b]  [color=#5c3a1c](%s)[/color]  %s" % [n.name, n.who, state_txt], 7))
 		col.add_child(K.label(n.desc + " When it's done: " + n.unlock, 6, K.INK_SOFT, true))
 		if not ns.done and not ns.ready:
@@ -1910,8 +1927,16 @@ func _trash_slot() -> Control:
 			_ask_discard(i, int(Game.state.inventory[i].qty))
 		else:
 			toast("Drag an item onto the bin to throw it away.", "", "warn"), "Throw away: drag an item here") if K.modern() else K.button("Bin", func(): toast("Drag an item onto the bin to throw it away.", "", "warn"), "small")
+	# the pack's animated can: the lid flaps while the pointer (or a dragged item) is over it
+	var tt := K.trash_textures()
+	if not tt.is_empty() and K.modern():
+		b.icon = tt[0]
+		b.mouse_entered.connect(func(): b.icon = tt[1])
+		b.mouse_exited.connect(func(): b.icon = tt[0])
 	b.set_drag_forwarding(Callable(),
-		func(_at, d): return d is Dictionary and d.has("dnd_list") and is_same(d.dnd_list, Game.state.inventory),
+		func(_at, d):
+			if not tt.is_empty() and b.icon != tt[1]: b.icon = tt[1]
+			return d is Dictionary and d.has("dnd_list") and is_same(d.dnd_list, Game.state.inventory),
 		func(_at, d): _ask_discard(int(d.i), int(Game.state.inventory[int(d.i)].qty) if Game.state.inventory[int(d.i)] != null else 0))
 	return b
 
@@ -2112,7 +2137,10 @@ func _shop_cat(e: Dictionary) -> String:
 
 func _shop_icon(e: Dictionary) -> Texture2D:
 	match e.get("service", ""):
-		"pack_upgrade": return Art.get_icon("hiking_pack")
+		"pack_upgrade":
+			var nt := Game.next_pack_tier()
+			var tex := K.ui_tex("pack_%d" % clampi((int(nt.get("size", 36)) - 24) / 12, 0, 5)) if K.modern() else null
+			return tex if tex != null else Art.get_icon("hiking_pack")
 		"animal": return Art.get_animal(e.animal, 0, "down", 0, true)
 		"coop": return Art.get_icon("coop_kit")
 		"house_repair", "house_upgrade": return Art.get_icon("builders_hammer")
@@ -2457,7 +2485,10 @@ func _shop_head(owner: Variant, title: String, sub: String) -> HBoxContainer:
 	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(tv)
 	var purse := K.row_box(Color("#fff0c8"))
-	purse.add_child(K.label("%s gold" % _num(int(Game.state.money)), 8, Color("#6a4a10")))
+	var ph := K.hbox(3)
+	ph.add_child(K.pic("coin_big", 14))
+	ph.add_child(K.label("%s gold" % _num(int(Game.state.money)), 8, Color("#6a4a10")))
+	purse.add_child(ph)
 	h.add_child(purse)
 	return h
 
@@ -2796,6 +2827,8 @@ func _tab_inventory() -> Control:
 		render_overlay(), "small"), "sort"))
 	row.add_child(_trash_slot())
 	var nt := Game.next_pack_tier()
+	if K.modern() and K.ui_tex("pack_0") != null:
+		row.add_child(K.pic("pack_%d" % clampi((st.inventory.size() - 24) / 12, 0, 5), 12))
 	row.add_child(K.label("%d / %d slots used%s" % [st.inventory.filter(func(x): return x != null).size(), st.inventory.size(), "" if nt.is_empty() else " · Hal can enlarge it to %d" % int(nt.size)], 6, K.INK_SOFT))
 	left.add_child(row)
 	var eq := K.row_box()
@@ -2828,7 +2861,10 @@ func _tab_inventory() -> Control:
 	var gt := Game.gear_total()
 	var red: float = gt.armor / (gt.armor + Balance.armor.armor_k) * 100.0
 	gv.add_child(K.label("Armor %d (-%d%% damage) · Max health %d · Bite resist %d%%\nSpeed %+d%% · Noise %+d%% · Extra pockets %d" % [int(gt.armor), int(red), int(Game.max_health()), int(gt.bite * 100), int(gt.move * 100), int(gt.noise * 100), int(gt.carry)], 6, null, true))
-	gv.add_child(K.label("%s: sprint · %s: crouch · %s: dodge roll · %s: shove · %s: reload" % [Keys.label("sprint"), Keys.label("crouch"), Keys.label("dodge"), Keys.label("shove"), Keys.label("reload")], 5, K.INK_SOFT))
+	if Keys.pad and K.ui_tex("pad_a") != null:
+		gv.add_child(K.rich("[color=#5c3a1c]RT sprint · LT crouch · R3 dodge roll · %s shove · %s use · %s interact[/color]" % [K.img("pad_b", 6), K.img("pad_x", 6), K.img("pad_a", 6)], 5))
+	else:
+		gv.add_child(K.label("%s: sprint · %s: crouch · %s: dodge roll · %s: shove · %s: reload" % [Keys.label("sprint"), Keys.label("crouch"), Keys.label("dodge"), Keys.label("shove"), Keys.label("reload")], 5, K.INK_SOFT))
 	eh.add_child(gv)
 	eq.add_child(eh)
 	left.add_child(eq)
@@ -3154,8 +3190,17 @@ func _picture_map(cell: int, here: String) -> Control:
 		box.add_child(you)
 	return frame
 
+## Tasks you haven't looked at yet: the Journal button shows the pack's red "!" pip until you open the Journal tab.
+func journal_news() -> bool:
+	var q: Dictionary = Game.state.get("quests", {})
+	var seen: Array = Game.state.get("flags", {}).get("journal_seen", [])
+	for id in q.get("active", []):
+		if not seen.has(id): return true
+	return false
+
 func _tab_quests() -> Control:
 	var q: Dictionary = Game.state.quests
+	Game.state.flags.journal_seen = (q.active as Array).duplicate()
 	var v := K.vbox(2)
 	v.add_child(K.label("Active tasks", 8, K.WOOD_DARK))
 	if q.active.is_empty(): v.add_child(K.label("No active tasks.", 6, K.INK_SOFT))
@@ -3191,7 +3236,7 @@ func _tab_quests() -> Control:
 			var val := Game.achievement_value(a.stat)
 			prog = "%s / %s" % [str(snappedf(val, 0.1)) if a.stat == "sprint_km" else str(int(val)), str(int(a.goal))]
 		var rw: String = Data.items[a.reward].name
-		b1.add_child(K.rich("%s[b]%s[/b]  %s\n%s [color=#5c3a1c]Reward: [color=%s]%s[/color][/color]" % ["✔ " if got else "", a.title, prog, a.desc, Arsenal.rarity_color(Data.items[a.reward].get("rarity", "Normal")), rw], 6))
+		b1.add_child(K.rich("%s[b]%s[/b]  %s\n%s [color=#5c3a1c]Reward: [color=%s]%s[/color][/color]" % [(K.img("sym_star", 7) + " ") if got else "", a.title, prog, a.desc, Arsenal.rarity_color(Data.items[a.reward].get("rarity", "Normal")), rw], 6))
 		v.add_child(b1)
 	for ny in Contracts.NOT_YET:
 		var b3 := K.row_box()
@@ -3235,7 +3280,7 @@ func _tab_social() -> Control:
 		var nm: String = Game.npcs[id].map
 		if nm != "": where = st.property_name if nm == "homestead" else Data.location_names.get(nm, nm)
 		var t := K.rich("[b]%s[/b] [font_size=5][color=#5c3a1c]%s[/color][/font_size]\n%s\n[font_size=5]Talked today: %s · Gift today: %s · Birthday: %s %d%s\nGift tastes: %s\nRecruitment: available in a later update.[/font_size]" % [
-			d.name if rel.met else "???", d.role if rel.met else "Not met yet", K.hearts(Game.hearts(id)), "✔" if int(rel.talked_day) == int(st.day) else "–", "✔" if int(rel.gifted_day) == int(st.day) else "–",
+			d.name if rel.met else "???", d.role if rel.met else "Not met yet", K.hearts(Game.hearts(id)), K.yes_no(int(rel.talked_day) == int(st.day)), K.yes_no(int(rel.gifted_day) == int(st.day)),
 			d.birthday.season.capitalize(), d.birthday.day, (" · Now: " + where) if rel.met else "", ", ".join(known) if not known.is_empty() else "give gifts to learn what they like"], 6)
 		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(t)
@@ -3262,7 +3307,7 @@ func _animals_box() -> Control:
 		var ic := K.icon(Art.get_animal(a.type, int(a.color), "down", 0, Game.animal_mature(a)), 16)
 		h.add_child(ic)
 		var hearts := int(a.friendship) / 200
-		var t := K.rich("[b]%s[/b] [font_size=5][color=#5c3a1c]%s%s[/color][/font_size]\n%s\n[font_size=5]Mood: %s · Petted today: %s[/font_size]" % [a.name, Data.animals[a.type].name, "" if Game.animal_mature(a) else " (baby)", K.hearts(hearts), Game.animal_mood(a), "✔" if int(a.petted_day) == int(Game.state.day) else "–"], 6)
+		var t := K.rich("[b]%s[/b] [font_size=5][color=#5c3a1c]%s%s[/color][/font_size]\n%s\n[font_size=5]Mood: %s · Petted today: %s[/font_size]" % [a.name, Data.animals[a.type].name, "" if Game.animal_mature(a) else " (baby)", K.hearts(hearts), "%s %s" % [K.mood({"happy": "good", "content": "ok", "shy": "sad", "hungry": "bad"}.get(Game.animal_mood(a), "ok"), 6), Game.animal_mood(a)], K.yes_no(int(a.petted_day) == int(Game.state.day))], 6)
 		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(t)
 		b.add_child(h)
@@ -3372,10 +3417,10 @@ func _tab_calendar() -> Control:
 		if ad < int(st.day): c.modulate = Color(1, 1, 1, 0.55)
 		var txt := "[b]%d[/b] [font_size=4]%s[/font_size]" % [d, Balance.calendar.weekdays[(ad - 1) % 7]]
 		for f in Data.festivals:
-			if f.season == season and f.day == d: txt += "\n[color=#8a5200][font_size=4]★ %s[/font_size][/color]" % f.name
+			if f.season == season and f.day == d: txt += "\n[color=#8a5200][font_size=4]%s %s[/font_size][/color]" % [K.img("sym_star", 5), f.name]
 		for id in Data.npcs:
 			var b: Dictionary = Data.npcs[id].birthday
-			if b.season == season and b.day == d: txt += "\n[color=#b0304a][font_size=4]♥ %s's birthday[/font_size][/color]" % Data.npcs[id].name.split(" ")[0]
+			if b.season == season and b.day == d: txt += "\n[color=#b0304a][font_size=4]%s %s's birthday[/font_size][/color]" % [K.img("sym_gift", 5), Data.npcs[id].name.split(" ")[0]]
 		c.add_child(K.rich(txt, 6))
 		g.add_child(c)
 	v.add_child(g)
@@ -3424,7 +3469,38 @@ func _settings_box(in_game: bool) -> Control:
 		lay.add_child(b2)
 	v.add_child(lay)
 	v.add_child(K.label("Compact: small clock and goals, meters by the toolbar. Full: the big panels. Minimal: meters and time only.", 6, K.INK_SOFT, true))
-	for pair in [["large_text", "Larger interface text"], ["high_contrast", "High-contrast interface"], ["show_target", "Show tool target outline"], ["pause_on_blur", "Pause when the window loses focus"], ["detail_art", "Detailed art (preview)"]]:
+	# interface theme (Dec 1): the Modern UI pack's two looks
+	var thr := K.hbox(3)
+	thr.add_child(K.label("Interface theme:", 7))
+	for opt in K.THEMES:
+		var key4: String = opt[0]
+		var b4 := K.button(("> " if str(s.get("ui_theme", "warm")) == key4 else "") + str(opt[1]), func():
+			Game.settings.ui_theme = key4
+			Game.save_settings()
+			Game.apply_settings()
+			if Game.screen == "title": render_title()
+			else:
+				build_hud()
+				render_overlay(), "small")
+		thr.add_child(b4)
+	v.add_child(thr)
+	# text style (Dec 1): the pixel font, Pixelify, or a smooth font made for easy reading
+	var tsr := K.hbox(3)
+	tsr.add_child(K.label("Text style:", 7))
+	for opt in K.TEXT_STYLES:
+		var key3: String = opt[0]
+		var b3 := K.button(("> " if str(s.get("text_style", "pixel")) == key3 else "") + str(opt[1]), func():
+			Game.settings.text_style = key3
+			Game.save_settings()
+			Game.apply_settings()
+			if Game.screen == "title": render_title()
+			else:
+				build_hud()
+				render_overlay(), "small")
+		tsr.add_child(b3)
+	v.add_child(tsr)
+	v.add_child(K.label("Pixel: the original look. Pixelify: pixel-style with bigger, clearer letters. Clear: a smooth font made for easy reading.", 6, K.INK_SOFT, true))
+	for pair in [["large_text", "Larger text (Pixelify and Clear)"], ["high_contrast", "High-contrast interface"], ["show_target", "Show tool target outline"], ["pause_on_blur", "Pause when the window loses focus"], ["detail_art", "Detailed art (preview)"]]:
 		var key: String = pair[0]
 		var cb := CheckBox.new()
 		cb.text = pair[1]
@@ -3434,6 +3510,7 @@ func _settings_box(in_game: bool) -> Control:
 			Game.settings[key] = on
 			Game.save_settings()
 			if key in ["large_text", "high_contrast"]:
+				Game.apply_settings()
 				if Game.screen == "title": render_title()
 				else:
 					build_hud()
@@ -3496,7 +3573,23 @@ func _keys_box() -> Control:
 	v.add_child(row)
 	v.add_child(K.label("Arrow keys always move and Enter always interacts. Mouse: left click uses, right click interacts, the wheel changes slot.", 6, K.INK_SOFT, true))
 	v.add_child(K.label("Controller", 8, K.WOOD_DARK))
-	v.add_child(K.label("Left stick or d-pad: move. A: interact. X: use (hold to charge). Y: eat. B: shove (and closes menus). LB / RB: toolbar slot. Right trigger: sprint. Left trigger: crouch. Start: pause. Back: journal. Menus still need the mouse.", 6, null, true))
+	if K.ui_tex("pad_controller") != null:
+		# the pack's controller, with each button and what it does (Dec 1)
+		var ch := K.hbox(8)
+		ch.add_child(K.pic("pad_controller", 72))
+		var leg := K.vbox(1)
+		for row2 in [["pad_a", "Interact (and talk)"], ["pad_x", "Use your tool or weapon (hold to charge)"], ["pad_y", "Eat"], ["pad_b", "Shove (and close menus)"],
+				["pad_stick", "Left stick: move. Right stick click: dodge roll"], ["pad_bumper", "LB / RB: toolbar slot"], ["pad_trigger", "Right trigger: sprint. Left trigger: crouch"],
+				["pad_start", "Start: pause"], ["pad_back", "Back: journal"]]:
+			var lr := K.hbox(3)
+			lr.add_child(K.pic(row2[0], 9))
+			lr.add_child(K.label(row2[1], 6))
+			leg.add_child(lr)
+		ch.add_child(leg)
+		v.add_child(ch)
+		v.add_child(K.label("Menus still need the mouse. Button hints change to these pictures while you play with a controller.", 6, K.INK_SOFT, true))
+	else:
+		v.add_child(K.label("Left stick or d-pad: move. A: interact. X: use (hold to charge). Y: eat. B: shove (and closes menus). LB / RB: toolbar slot. Right trigger: sprint. Left trigger: crouch. Start: pause. Back: journal. Menus still need the mouse.", 6, null, true))
 	return v
 
 ## Redraw whichever screen is showing the settings (after a key change).

@@ -21,7 +21,7 @@ count = 0
 
 def put(im, rel):
     global count
-    p = os.path.join(OUT, "ui", rel)
+    p = os.path.join(OUT, SUB, rel)
     os.makedirs(os.path.dirname(p), exist_ok=True)
     im.save(p)
     count += 1
@@ -106,41 +106,73 @@ def rim(im):
             if px[x, y][3] and sat(px[x, y]) >= 0.42 and lum(px[x, y]) > 90}
 
 
-if os.path.isfile(SHEET):
-    mu = Image.open(SHEET).convert("RGBA")
+# Where each piece sits on the two style sheets (x, y, w, h). Style 2 lays its frames out a little differently.
+POS = {
+    "warm": {"window": (8, 8, 32, 31), "panel": (58, 129, 28, 29), "hud_panel": (10, 169, 28, 26), "portrait": (58, 169, 28, 29),
+             "tooltip": (51, 80, 42, 16), "card": (60, 251, 24, 25), "slot": (12, 251, 24, 25), "btn": (13, 368, 22, 16),
+             "pressed": (61, 369, 22, 15), "tag": (80, 353, 16, 15)},
+    "slate": {"window": (8, 0, 32, 32), "panel": (11, 42, 26, 27), "hud_panel": (9, 183, 30, 25), "portrait": (57, 183, 30, 25),
+              "tooltip": (59, 80, 26, 16), "card": (60, 235, 24, 25), "slot": (12, 235, 24, 25), "btn": (13, 352, 22, 16),
+              "pressed": (61, 353, 22, 15), "tag": (80, 337, 16, 15)},
+}
+# Colours each theme recolours pieces to: list rows, the portrait sky, the selected-slot rim, the dark glyph ink.
+LOOK = {"warm": {"row": "#efc584", "sky": "#8fbf70", "sel": "#f0c040", "ink": "#5a3418", "danger_in": "#f6e6cc"},
+        "slate": {"row": "#d9d5e8", "sky": "#9ab8d8", "sel": "#f0c040", "ink": "#2e3550", "danger_in": "#f0eaf4"}}
+SHEETS = {"warm": ("Modern_UI_Style_1.png", "ui"), "slate": ("Modern_UI_Style_2.png", "ui_slate")}
+SUB = "ui"
+
+
+def rim_any(im):
+    """The frame's rim for pale themes: lit pixels that aren't the flat inside."""
+    inside = fill_mask(im)
+    px = im.load()
+    return {(x, y) for y in range(im.height) for x in range(im.width) if px[x, y][3] and lum(px[x, y]) > 90 and (x, y) not in inside}
+
+
+def build(theme):
+    global SUB
+    sheet = os.path.join(SRC, "modernuserinterface-win", "16x16", SHEETS[theme][0])
+    if not os.path.isfile(sheet):
+        return False
+    SUB = SHEETS[theme][1]
+    P = POS[theme]
+    L = LOOK[theme]
+    rimf = rim if theme == "warm" else rim_any
+    mu = Image.open(sheet).convert("RGBA")
+    mu = Image.open(sheet).convert("RGBA")
     cut = lambda x, y, w, h: mu.crop((x, y, x + w, y + h))
 
-    PARCH_2 = "#efc584"      # UIKit.PARCH_2: list rows are tinted relative to this
-    SKY = "#8fbf70"          # portrait background
+    PARCH_2 = L["row"]       # UIKit.PARCH_2: list rows are tinted relative to this
+    SKY = L["sky"]           # portrait background
 
     # Windows: wood beams with corner posts. Inner panels: a rounded rim with a dark inner line.
-    put(cut(8, 8, 32, 31), "window.png")
-    panel = cut(58, 129, 28, 29)
+    put(cut(*P["window"]), "window.png")
+    panel = cut(*P["panel"])
     put(panel, "panel_plain.png")
     put(panel, "panel.png")
-    put(cut(10, 169, 28, 26), "hud_panel.png")
-    port = cut(58, 169, 28, 29)
+    put(cut(*P["hud_panel"]), "hud_panel.png")
+    port = cut(*P["portrait"])
     put(recolour(port, fill_mask(port), SKY), "portrait.png")
     # The bite screen: red rim, pale inside so the dark red lettering still reads.
-    danger = recolour(panel, rim(panel), "#b83a2a")
-    put(recolour(danger, fill_mask(danger), "#f6e6cc"), "panel_danger.png")
-    put(cut(51, 80, 42, 16), "tooltip.png")
+    danger = recolour(panel, rimf(panel), "#b83a2a")
+    put(recolour(danger, fill_mask(danger), L["danger_in"]), "panel_danger.png")
+    put(cut(*P["tooltip"]), "tooltip.png")
 
     # List rows and item slots: rounded cards.
-    card = cut(60, 251, 24, 25)
+    card = cut(*P["card"])
     put(recolour(card, fill_mask(card), PARCH_2), "row.png")
-    slot = cut(12, 251, 24, 25)
+    slot = cut(*P["slot"])
     put(slot, "slot.png")
     put(card, "slot_hover.png")
-    sel = recolour(card, rim(card), "#f0c040")
+    sel = recolour(card, rimf(card), L["sel"])
     put(shade(sel, 1.06, fill_mask(sel)), "slot_selected.png")
 
     # Buttons: raised (normal, hover), pressed sits one pixel lower, disabled greyed.
-    btn = cut(13, 368, 22, 16)
+    btn = cut(*P["btn"])
     put(btn, "button.png")
     put(shade(btn, 1.08), "button_hover.png")
     pressed = Image.new("RGBA", (22, 16))
-    pressed.alpha_composite(cut(61, 369, 22, 15), (0, 1))
+    pressed.alpha_composite(cut(*P["pressed"]), (0, 1))
     put(pressed, "button_pressed.png")
     put(grey(btn), "button_disabled.png")
     inside = fill_mask(btn)
@@ -152,7 +184,7 @@ if os.path.isfile(SHEET):
     put(shade(red, 1.1, inside), "button_red_hover.png")
 
     # Status badges (Bleeding, Broken limb...): the small rounded tag in three colours.
-    tag = cut(80, 353, 16, 15)
+    tag = cut(*P["tag"])
     tin = fill_mask(tag)
     put(recolour(tag, tin, "#e08a3c"), "badge.png")
     put(recolour(tag, tin, "#d0503c"), "badge_bad.png")
@@ -182,14 +214,21 @@ if os.path.isfile(SHEET):
              "filter": (672, 48), "help": (560, 64), "trophy": (576, 64), "info": (592, 64), "pause": (608, 64),
              "sound": (640, 64), "mute": (656, 64), "sliders": (672, 64), "edit": (608, 80), "cart": (624, 80)}
     for nm, (x, y) in ICONS.items():
+        x += 0 if theme == "warm" else -160      # Style 2 has its one boxed icon set further left
         box = cut(x, y, 16, 16)
         put(box, "ib_%s.png" % nm)
         glyph = cut(x, y + 80, 16, 16)
         bb = glyph.getbbox()
         if bb:
             g = glyph.crop(bb)
-            dark = recolour(g, {(i, j) for j in range(g.height) for i in range(g.width)}, "#5a3418")
+            dark = recolour(g, {(i, j) for j in range(g.height) for i in range(g.width)}, L["ink"])
             put(dark, "glyph_%s.png" % nm)
+    return True
+
+
+for th in ("warm", "slate"):
+    build(th)
+if count:
     print("modern ui: %d pieces" % count)
 
     # Portrait Generator parts (16x16 set): the first row of each sheet (an idle loop of 10 frames,

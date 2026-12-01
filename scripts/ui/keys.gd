@@ -17,6 +17,14 @@ const JOY := {JOY_BUTTON_A: "interact", JOY_BUTTON_X: "use", JOY_BUTTON_Y: "eat"
 	JOY_BUTTON_BACK: "journal", JOY_BUTTON_LEFT_SHOULDER: "prev_slot", JOY_BUTTON_RIGHT_SHOULDER: "next_slot",
 	JOY_BUTTON_RIGHT_STICK: "dodge"}
 const DEAD := 0.3
+static var pad := false        # Dec 1: true while the last thing pressed was on a controller (hints show its buttons)
+
+## Note which kind of input came last, for button hints.
+static func note_input(e: InputEvent) -> void:
+	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.5):
+		pad = true
+	elif e is InputEventKey or e is InputEventMouseButton:
+		pad = false
 
 static var waiting := ""      # the action waiting for a new key (Settings), or ""
 

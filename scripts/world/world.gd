@@ -263,7 +263,7 @@ func use_tool(tool: String, level: int, t: Vector2i) -> void:
 		return
 	var cost := Game.tool_energy_cost(tool, level + 1)
 	if Game.state.energy < cost:
-		Game.toast("You're too exhausted. Eat something or get some sleep.", "", "bad")
+		Game.toast("You're too exhausted. Eat something or get some sleep.", "ui:sym_bolt", "bad")
 		Sfx.play("error")
 		return
 	# energy is only spent if the swing does something (Nov 30: Daniel, swinging at thin air shouldn't tire you)
@@ -1231,7 +1231,7 @@ func roll() -> void:
 		return
 	var cost: float = Balance.movement.roll_energy
 	if float(Game.state.energy) < cost:
-		Game.toast("Too tired to roll.", "", "warn")
+		Game.toast("Too tired to roll.", "ui:sym_bolt", "warn")
 		Sfx.play("error")
 		return
 	Game.state.energy = float(Game.state.energy) - cost
@@ -1898,7 +1898,7 @@ func start_fishing_charge() -> void:
 	if not can_act():
 		return
 	if Game.state.energy < 3:
-		Game.toast("You're too exhausted to fish.", "", "bad")
+		Game.toast("You're too exhausted to fish.", "ui:sym_bolt", "bad")
 		return
 	Game.fishing = {"phase": "charge", "power": 0.0, "up": true}
 

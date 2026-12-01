@@ -20,6 +20,7 @@ func _ready() -> void:
 
 ## Settings: waiting for the key to bind to an action (Esc cancels).
 func _input(e: InputEvent) -> void:
+	Keys.note_input(e)      # Dec 1: button hints follow whether you're on a controller
 	if Keys.waiting == "" or not (e is InputEventKey) or not e.pressed or e.echo:
 		return
 	get_viewport().set_input_as_handled()

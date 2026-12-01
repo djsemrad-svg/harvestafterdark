@@ -5,7 +5,7 @@ Godot 4.7 (GDScript), renderer GL Compatibility, 480x270 pixel viewport scaled 3
 ## Status (Nov 21, 2026)
 
 Phase 1 foundation ported from the earlier HTML prototype ("Quiet Fields") to Godot.
-Automated tests: 456 / 456 pass (`godot --headless --path . res://tests/test_runner.tscn`). Run one section with `-- --only=hordes` (any `run_` name); `REPEAT=8` repeats it to catch chance-based failures.
+Automated tests: 466 / 466 pass (`godot --headless --path . res://tests/test_runner.tscn`). Run one section with `-- --only=hordes` (any `run_` name); `REPEAT=8` repeats it to catch chance-based failures.
 
 Working: title screens, two modes (Survivor, Adventure), 3 save slots per mode, character creator,
 homestead naming, clock and seasons, bed saves, hunger and thirst, bite rollback, tools and upgrades,
@@ -1101,6 +1101,28 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
   emotes (Modern Interiors), the title sign, the fonts. The pack also has Style 2 (cool grey-lavender, no wood frames),
   a gamepad button sheet, an animated trash can, coins, check and cross marks and mood faces, all unused. A theme
   setting (warm / slate) is possible; waiting on Daniel.
+
+### Dec 1: the whole Modern UI pack, text styles, Slate theme
+- Text style setting (Settings, "Text style:"): Pixel (Tiny5, the old look), Pixelify (Pixelify Sans) or Clear
+  (Atkinson Hyperlegible, made for easy reading), in `art/fonts/`. `UIKit.TEXT_STYLES`, `set_text`, `fs(size)` maps
+  the old pixel sizes to sizes that suit each font (Pixelify +1), `fs_bbcode` does the same for `[font_size]` tags.
+  "Larger text" now adds one step for Pixelify and Clear. World labels use the same font. Default is still Pixel until
+  Daniel picks.
+- Interface theme setting: Warm wood (Style 1) or Slate (Style 2, cool grey-lavender). `UIKit.THEMES`, colour
+  constants are static vars set by `set_theme`; `ui_tex` looks in `art/ui_slate/` first. `tools/mui_ui.py` is now
+  `build(theme)` with positions for both sheets (Style 2's boxed icons are 160 px to the left of Style 1's).
+- New pieces (`tools/mui_extras.py`, chained from `import_packs.py`): symbols (bulb, bolt, gift, star, clock, coin,
+  hourglass and more), small and big hearts, mood faces, check and cross marks, coins, pack icons 0 to 5, the red "!"
+  pip, the animated bin lid and the gamepad buttons and controller picture.
+- Where they show: clock and coin in the HUD strip, ticks in the goals list, big coin in shops, star and gift on the
+  calendar, picture hearts and ticks in Social, mood faces for animals and the camp board, check and hourglass in the
+  ledger and camp needs, opening bin lid on the trash slot, pack pictures for pack upgrades, stars on finished
+  achievements, bulb on tips and bolt on tiredness toasts (`toast(..., "ui:<name>")`), a red "!" on the Journal button
+  for tasks you haven't looked at (`journal_news`, `flags.journal_seen`), and a controller page in Settings. Button
+  hints show controller pictures while you play with one (`Keys.pad`, `Keys.note_input`).
+- Not used: the pack's segmented bars and the tab icons (no room on the Journal tabs).
+- Tests `run_modernui` (10 checks); screenshot mode `fonts` (env THEMES and STYLES) shoots inventory, shop, talk,
+  settings, Social, calendar, tasks and the HUD.
 
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).

@@ -2470,3 +2470,6 @@ runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "riversi
 
 # ---------------------------------------------------------------- the metal detector (Nov 30): the marked spot
 runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "detector_art.py"), init_globals={"SRC": SRC, "OUT": OUT, "save": save})
+
+# ---------------------------------------------------------------- the rest of the Modern UI pack (Dec 1)
+runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "mui_extras.py"), init_globals={"SRC": SRC, "OUT": OUT, "save": save})

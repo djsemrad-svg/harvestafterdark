@@ -1347,6 +1347,7 @@ func run_all() -> void:
 	run_refugees2()
 	run_corefeel()
 	run_detector()
+	run_modernui()
 	run_infected_ai()
 	run_crawler()
 	run_picture_map()
@@ -5227,7 +5228,7 @@ func run_hud() -> void:
 	G.settings.hud = "compact"
 	U.build_hud()
 	W.step(0.02); U.update_hud(0.02)
-	var compact_ok: bool = U.meters != null and U.top_box != null and U.clock_lbl.text.contains("g[/color]") and not U.bars_box.visible
+	var compact_ok: bool = U.meters != null and U.top_box != null and (U.clock_lbl.text.contains("g[/color]") or U.clock_lbl.text.contains("coin")) and not U.bars_box.visible
 	# the same pickup twice: one line that counts up
 	for t in U.toasts: t.node.queue_free()
 	U.toasts.clear()
@@ -5804,3 +5805,70 @@ func run_detector() -> void:
 	G.write_save()
 	G.load_game("adventure", 2)
 	check("Buried things stay where they are after saving and loading", Detector.spots("homestead").size() == before)
+
+
+func run_modernui() -> void:
+	# Dec 1: text styles, the slate theme and the rest of the Modern UI pack
+	var G = Game
+	start("adventure", 2)
+	var K = UIKit
+	var ui = G.ui
+	# 1. every text style's font file is there and loads
+	var fonts_ok := true
+	for st in K.TEXT_STYLES:
+		G.settings.text_style = st[0]
+		G.apply_settings()
+		if K.text_style != st[0] or K.ui_font() == null: fonts_ok = false
+	check("All three text styles (Pixel, Pixelify, Clear) load their font", fonts_ok)
+	# 2. Pixel keeps the old sizes; the readable fonts get bigger text, and Larger text adds a step
+	G.settings.text_style = "pixel"; G.settings.large_text = false; G.apply_settings()
+	var px: int = K.fs(7)
+	G.settings.text_style = "clear"; G.apply_settings()
+	var cl: int = K.fs(7)
+	G.settings.large_text = true; G.apply_settings()
+	var cl_big: int = K.fs(7)
+	check("Clear text is sized for reading, and Larger text makes it bigger again", px == 7 and cl >= 7 and cl_big == cl + 1 and K.fs(5) < K.fs(8) and K.fs(8) < K.fs(12), "%d %d %d" % [px, cl, cl_big])
+	G.settings.large_text = false
+	# 3. [font_size] tags in text follow the chosen style
+	var t: String = K.fs_bbcode("[font_size=12]Hi[/font_size]")
+	check("Sized text inside messages follows the text style", t.contains("[font_size=%d]" % K.fs(12)), t)
+	# 4. the slate theme swaps colours and panel pictures, warm puts them back
+	G.settings.ui_theme = "warm"; G.apply_settings()
+	var warm_ink: Color = K.INK
+	var warm_tex = K.ui_tex("window")
+	G.settings.ui_theme = "slate"; G.apply_settings()
+	var slate_tex = K.ui_tex("window")
+	var swapped: bool = K.theme == "slate" and K.INK != warm_ink and slate_tex != null and slate_tex != warm_tex and str(slate_tex.resource_path).contains("ui_slate")
+	G.settings.ui_theme = "warm"; G.apply_settings()
+	check("The Slate theme changes the colours and the window pictures; Warm wood puts them back", swapped and K.INK == warm_ink and K.theme == "warm")
+	# 5. the extra Modern UI pieces are in the game
+	var miss := []
+	for n in ["sym_bulb", "sym_bolt", "sym_gift", "sym_star", "heart_small", "heart_empty", "mood_good", "mood_bad", "check_small", "cross_small", "coin", "coin_big", "pack_0", "pack_5", "pip", "pad_a", "pad_controller", "trash_anim"]:
+		if K.ui_tex(n) == null: miss.append(n)
+	check("The pack's symbols, hearts, moods, coins, packs, pip and controller buttons are all installed", miss.is_empty(), str(miss))
+	var tr: Array = K.trash_textures()
+	check("The bin lid has its opening animation", tr.size() == 2 and tr[1] is AnimatedTexture and tr[1].frames >= 8)
+	check("Friendship hearts are pictures (full and faded)", K.hearts(3).contains("heart_small") and K.hearts(3).contains("color="))
+	# 6. the Journal button shows a red ! for new tasks until you open the tasks tab
+	G.state.flags.journal_seen = []
+	var news_before: bool = ui.journal_news() if not G.state.quests.active.is_empty() else true
+	ui.open("journal", {"tab": "quests"})
+	ui.close_all()
+	check("A red ! shows on the Journal for new tasks and goes away once you've looked", news_before and not ui.journal_news())
+	# 7. button hints follow the last thing you pressed
+	var jb := InputEventJoypadButton.new(); jb.button_index = JOY_BUTTON_A; jb.pressed = true
+	Keys.note_input(jb)
+	var on_pad: bool = Keys.pad
+	var kb := InputEventKey.new(); kb.keycode = KEY_E; kb.pressed = true
+	Keys.note_input(kb)
+	check("Button hints switch to controller pictures when you use a controller, and back for the keyboard", on_pad and not Keys.pad)
+	# 8. settings screen builds in every theme and style without errors
+	var built := true
+	for th in K.THEMES:
+		for st in K.TEXT_STYLES:
+			G.settings.ui_theme = th[0]; G.settings.text_style = st[0]; G.apply_settings()
+			ui.open("journal", {"tab": "settings"})
+			if ui.overlay_root == null or ui.overlay_root.get_child_count() == 0: built = false
+			ui.close_all()
+	G.settings.ui_theme = "warm"; G.settings.text_style = "pixel"; G.apply_settings()
+	check("The Settings screen opens in every theme and text style", built)

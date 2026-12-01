@@ -3,15 +3,34 @@ extends RefCounted
 ## Builds the game's look: warm wood-and-parchment panels with light wear
 ## (nails, tape, scuffs), plus small helpers for labels, buttons and slots.
 
-const PARCH := Color("#f8d9a0")
-const PARCH_2 := Color("#efc584")
-const PARCH_3 := Color("#d9a35f")
-const WOOD := Color("#a8561b")
-const WOOD_DARK := Color("#5a2c0e")
-const OUTLINE := Color("#2e1607")
-const INK := Color("#4a2a12")
-const INK_SOFT := Color("#5c3a1c")
-const MOSS := Color("#3f7a2c")
+# Interface colours. They follow the interface theme (Settings, Dec 1): "warm" is the Modern UI pack's wood and
+# parchment (Style 1), "slate" its cool grey-lavender (Style 2). set_theme() swaps them; the art comes from
+# art/ui/ or art/ui_slate/ (tools/mui_ui.py cuts both).
+const THEMES := [["warm", "Warm wood"], ["slate", "Slate"]]
+const THEME_COLOURS := {
+	"warm": {"PARCH": "#f8d9a0", "PARCH_2": "#efc584", "PARCH_3": "#d9a35f", "WOOD": "#a8561b", "WOOD_DARK": "#5a2c0e", "OUTLINE": "#2e1607",
+		"INK": "#4a2a12", "INK_SOFT": "#5c3a1c", "MOSS": "#3f7a2c"},
+	"slate": {"PARCH": "#ece9f4", "PARCH_2": "#d9d5e8", "PARCH_3": "#b8b2d0", "WOOD": "#5c6a8e", "WOOD_DARK": "#2e3552", "OUTLINE": "#1a1e2e",
+		"INK": "#262a3c", "INK_SOFT": "#454c66", "MOSS": "#2c6a3a"},
+}
+static var theme := "warm"
+static var PARCH := Color("#f8d9a0")
+static var PARCH_2 := Color("#efc584")
+static var PARCH_3 := Color("#d9a35f")
+static var WOOD := Color("#a8561b")
+static var WOOD_DARK := Color("#5a2c0e")
+static var OUTLINE := Color("#2e1607")
+static var INK := Color("#4a2a12")
+static var INK_SOFT := Color("#5c3a1c")
+static var MOSS := Color("#3f7a2c")
+
+static func set_theme(t: String) -> void:
+	if not THEME_COLOURS.has(t): t = "warm"
+	theme = t
+	var c: Dictionary = THEME_COLOURS[t]
+	PARCH = Color(c.PARCH); PARCH_2 = Color(c.PARCH_2); PARCH_3 = Color(c.PARCH_3)
+	WOOD = Color(c.WOOD); WOOD_DARK = Color(c.WOOD_DARK); OUTLINE = Color(c.OUTLINE)
+	INK = Color(c.INK); INK_SOFT = Color(c.INK_SOFT); MOSS = Color(c.MOSS)
 const EMBER := Color("#c8642a")
 const DANGER := Color("#b3392e")
 const GOLD := Color("#e8b83a")
@@ -22,6 +41,9 @@ const PAPER_INK := Color("#f2e6d0")
 static var textured := false
 
 static func ui_tex(name: String) -> Texture2D:
+	if theme == "slate":
+		var t := Art.override("ui_slate/%s.png" % name)
+		if t != null: return t
 	return Art.override("ui/%s.png" % name)
 
 ## Frame widths (pixels) of the Modern User Interface pieces cut by tools/mui_ui.py. When that art is
@@ -73,11 +95,110 @@ static func sb(bg: Color, border: Color, bw := 2, radius := 3, shadow := OUTLINE
 	return s
 
 static var _ui_font: Font = null
-## The game's text font: art/fonts/ui.ttf (Tiny5, a free pixel font) drawn crisp at whole-pixel sizes, or
-## Godot's built-in font if it's missing. Sizes under 16 draw at the font's own 8 px size; 16+ at twice that.
+static var _bold_font: Font = null
+## Text style (Settings, Nov 30; Daniel found the pixel text hard to read):
+##   "pixel": Tiny5, the original pixel font. Every size under 16 draws at its own 8 px size.
+##   "pixelify": Pixelify Sans, a pixel-style font with bigger, clearer letters.
+##   "clear": Atkinson Hyperlegible, a smooth font made for easy reading, with a real bold.
+## The window is drawn at 3x, so the smooth fonts get sharp letters at 3x the detail of the pixel font.
+const TEXT_STYLES := [["pixel", "Pixel"], ["pixelify", "Pixelify"], ["clear", "Clear"]]
+const FONT_FILES := {"pixelify": "res://art/fonts/pixelify.ttf", "clear": "res://art/fonts/clear.ttf"}
+static var text_style := "pixel"
+static var text_big := false
+
+## Change the text style and size; the next theme build and every new label use it.
+static func set_text(style: String, big: bool) -> void:
+	if style != text_style or big != text_big:
+		text_style = style if FONT_FILES.has(style) or style == "pixel" else "pixel"
+		text_big = big
+		_ui_font = null
+		_bold_font = null
+
+## True for the fonts that are drawn at any size (not the fixed-size pixel font).
+static func scalable() -> bool:
+	return text_style != "pixel" and ui_font() != ThemeDB.fallback_font
+
+## The size to draw text asked for at `size`. The pixel font draws every small size the same, so callers picked
+## sizes 4 to 11 freely; for the scalable fonts those map onto a readable ladder (and one step bigger with
+## Large text).
+static func fs(size: int) -> int:
+	if not scalable():
+		return crisp_size(size)
+	var out := 7
+	if size <= 5: out = 6
+	elif size <= 7: out = 7
+	elif size <= 9: out = 8
+	elif size <= 11: out = 9
+	elif size <= 16: out = 12
+	elif size <= 23: out = 16
+	else: out = 21
+	if text_style == "pixelify": out += 1      # Pixelify's letters sit a little small for their size
+	return out + (1 if text_big else 0)
+
+## BBCode with [font_size=N] tags mapped through fs(), and the warm theme's ink colours written into strings
+## swapped for the current theme's.
+static func fs_bbcode(t: String) -> String:
+	if theme != "warm":
+		for pair in [["#5c3a1c", INK_SOFT], ["#5a2c0e", WOOD_DARK], ["#4a2a12", INK]]:
+			t = t.replace(pair[0], "#" + (pair[1] as Color).to_html(false))
+	if not scalable() or not t.contains("[font_size="): return t
+	var re := RegEx.create_from_string("\\[font_size=(\\d+)\\]")
+	var out := ""
+	var at := 0
+	for m in re.search_all(t):
+		out += t.substr(at, m.get_start() - at) + "[font_size=%d]" % fs(int(m.get_string(1)))
+		at = m.get_end()
+	return out + t.substr(at)
+
+## An inline picture from the interface pack for BBCode text ("[img=0xH]...[/img]"), sized to sit in a line of
+## text; "" when the picture isn't installed.
+static func img(name: String, h := 7, tint := "") -> String:
+	var path := "res://art/%s/%s.png" % ["ui_slate" if theme == "slate" and ResourceLoader.exists("res://art/ui_slate/%s.png" % name) else "ui", name]
+	if not ResourceLoader.exists(path): return ""
+	var hh: int = fs(h) if scalable() else h
+	if tint != "": return "[img height=%d color=%s]%s[/img]" % [hh, tint, path]   # a faded copy (empty hearts)
+	return "[img=0x%d]%s[/img]" % [hh, path]
+
+## A small picture from the interface pack as a control (art/ui/<name>.png), or an empty one.
+static func pic(name: String, h := 0) -> TextureRect:
+	var tr := TextureRect.new()
+	tr.texture = ui_tex(name)
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if h > 0 and tr.texture != null:
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.custom_minimum_size = Vector2(roundf(float(tr.texture.get_width()) * h / tr.texture.get_height()), h)
+	return tr
+
+static func bold_font() -> Font:
+	if _bold_font != null: return _bold_font
+	_bold_font = ui_font()
+	if text_style == "clear" and ResourceLoader.exists("res://art/fonts/clear_bold.ttf"):
+		var f = load("res://art/fonts/clear_bold.ttf")
+		if f is FontFile:
+			_smooth(f)
+			_bold_font = f
+	return _bold_font
+
+static func _smooth(f: FontFile) -> void:
+	f.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+	f.hinting = TextServer.HINTING_LIGHT
+	f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_AUTO
+	f.fixed_size = 0
+	f.oversampling = 0.0
+
+## The game's text font for the chosen style (see TEXT_STYLES), or Godot's built-in font if it's missing.
 static func ui_font() -> Font:
 	if _ui_font != null: return _ui_font
 	_ui_font = ThemeDB.fallback_font
+	if FONT_FILES.has(text_style) and ResourceLoader.exists(FONT_FILES[text_style]):
+		var sf = load(FONT_FILES[text_style])
+		if sf is FontFile:
+			var dup: FontFile = sf.duplicate()
+			_smooth(dup)
+			_ui_font = dup
+			return _ui_font
 	if ResourceLoader.exists("res://art/fonts/ui.ttf"):
 		var f = load("res://art/fonts/ui.ttf")
 		if f is FontFile:
@@ -91,8 +212,14 @@ static func ui_font() -> Font:
 
 static func make_theme(large_text: bool, high_contrast: bool) -> Theme:
 	var t := Theme.new()
+	set_text(str(Game.settings.get("text_style", "pixel")), large_text)
+	set_theme(str(Game.settings.get("ui_theme", "warm")))
 	t.default_font = ui_font()
-	t.default_font_size = 9 if large_text else 7
+	t.default_font_size = fs(7)
+	t.set_font("bold_font", "RichTextLabel", bold_font())
+	t.set_font("normal_font", "RichTextLabel", ui_font())
+	for sz in ["normal_font_size", "bold_font_size"]:
+		t.set_font_size(sz, "RichTextLabel", fs(7))
 	var parch := Color.WHITE if high_contrast else PARCH
 	var ink := Color.BLACK if high_contrast else INK
 	t.set_color("font_color", "Label", ink)
@@ -119,7 +246,7 @@ static func make_theme(large_text: bool, high_contrast: bool) -> Theme:
 	t.set_color("font_color", "CheckBox", ink)
 	t.set_stylebox("panel", "TooltipPanel", sb(Color("#fff1d0"), WOOD, 1, 2, OUTLINE, 1, 3))
 	t.set_color("font_color", "TooltipLabel", ink)
-	t.set_font_size("font_size", "TooltipLabel", 7)
+	t.set_font_size("font_size", "TooltipLabel", fs(7))
 	t.set_stylebox("scroll", "VScrollBar", sb(PARCH_3, PARCH_3, 0, 2, Color(0, 0, 0, 0), 0, 0))
 	t.set_stylebox("grabber", "VScrollBar", sb(WOOD, WOOD, 0, 2, Color(0, 0, 0, 0), 0, 0))
 	t.set_stylebox("grabber_highlight", "VScrollBar", sb(EMBER, EMBER, 0, 2, Color(0, 0, 0, 0), 0, 0))
@@ -202,7 +329,7 @@ static func label(text: String, size := 0, color = null, wrap := false) -> Label
 	var l := Label.new()
 	l.text = text
 	if size > 0:
-		l.add_theme_font_size_override("font_size", crisp_size(size))
+		l.add_theme_font_size_override("font_size", fs(size))
 	if color != null:
 		l.add_theme_color_override("font_color", color)
 	if wrap:
@@ -215,11 +342,11 @@ static func rich(bbcode: String, size := 0) -> RichTextLabel:
 	r.bbcode_enabled = true
 	r.fit_content = true
 	r.scroll_active = false
-	r.text = bbcode
+	r.text = fs_bbcode(bbcode)
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if size > 0:
-		r.add_theme_font_size_override("normal_font_size", size)
-		r.add_theme_font_size_override("bold_font_size", size)
+		r.add_theme_font_size_override("normal_font_size", fs(size))
+		r.add_theme_font_size_override("bold_font_size", fs(size))
 	return r
 
 static func title(text: String, size := 14) -> Label:
@@ -246,6 +373,24 @@ static func icon_button(name: String, cb: Callable, tip := "") -> Button:
 		cb.call())
 	return b
 
+## The pack's animated trash can (art/ui/trash_anim.png, 9 frames): [still frame, the lid flapping open and shut].
+static func trash_textures() -> Array:
+	var strip := ui_tex("trash_anim")
+	if strip == null: return []
+	var n := strip.get_width() / 16
+	var at := AtlasTexture.new()
+	at.atlas = strip
+	at.region = Rect2(0, 0, 16, 16)
+	var anim := AnimatedTexture.new()
+	anim.frames = n
+	for i in n:
+		var f := AtlasTexture.new()
+		f.atlas = strip
+		f.region = Rect2(i * 16, 0, 16, 16)
+		anim.set_frame_texture(i, f)
+		anim.set_frame_duration(i, 0.07)
+	return [at, anim]
+
 ## Puts a small dark symbol (art/ui/glyph_<name>.png) in front of a text button's label.
 static func with_glyph(b: Button, name: String) -> Button:
 	if textured and modern() and ui_tex("glyph_" + name) != null:
@@ -267,7 +412,7 @@ static func button(text: String, cb: Callable, kind := "", min_w := 0.0) -> Butt
 			ts.content_margin_left = 10 if kind == "big" else 7; ts.content_margin_right = ts.content_margin_left
 			if kind == "big": ts.content_margin_top = 4; ts.content_margin_bottom = 4
 			b.add_theme_stylebox_override(st[0], ts)
-		if kind == "big": b.add_theme_font_size_override("font_size", 9)
+		if kind == "big": b.add_theme_font_size_override("font_size", fs(9))
 		if modern():
 			b.add_theme_color_override("font_color", Color("#fff6e4"))
 			b.add_theme_color_override("font_hover_color", Color.WHITE)
@@ -280,14 +425,14 @@ static func button(text: String, cb: Callable, kind := "", min_w := 0.0) -> Butt
 		b.add_theme_stylebox_override("normal", s)
 		var h := s.duplicate(); h.bg_color = Color("#6eae52"); b.add_theme_stylebox_override("hover", h)
 		var p := s.duplicate(); p.bg_color = Color("#4a8434"); b.add_theme_stylebox_override("pressed", p)
-		b.add_theme_font_size_override("font_size", 9)
+		b.add_theme_font_size_override("font_size", fs(9))
 	elif kind == "danger":
 		var s := sb(Color("#a8443a"), Color("#5a1a14"), 1, 2, OUTLINE, 1, 3)
 		s.content_margin_left = 6; s.content_margin_right = 6
 		b.add_theme_stylebox_override("normal", s)
 		var h := s.duplicate(); h.bg_color = Color("#bc5448"); b.add_theme_stylebox_override("hover", h)
 	elif kind == "small":
-		b.add_theme_font_size_override("font_size", 6)
+		b.add_theme_font_size_override("font_size", fs(6))
 	b.pressed.connect(func():
 		Sfx.play("menu")
 		cb.call())
@@ -413,7 +558,7 @@ static func slot(stack, on_click = null, tier := 0, selected := false, locked :=
 				# rounds loaded: crisp 7 px digits on a dark tab in the top-right corner (amber, red when empty)
 				var rounds := int(Game.mag_of(stack))
 				var txt := str(rounds)
-				var tw: float = ui_font().get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x
+				var tw: float = ui_font().get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs(7)).x
 				var tab := ColorRect.new()
 				tab.color = Color(0.08, 0.06, 0.05, 0.85)
 				tab.size = Vector2(ceilf(tw) + 3, 8)
@@ -433,7 +578,7 @@ static func slot(stack, on_click = null, tier := 0, selected := false, locked :=
 			q.add_theme_constant_override("shadow_offset_x", 1)
 			q.add_theme_constant_override("shadow_offset_y", 1)
 			q.add_theme_constant_override("shadow_outline_size", 1)
-			var qw: float = ui_font().get_string_size(qtxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x
+			var qw: float = ui_font().get_string_size(qtxt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs(7)).x
 			q.position = Vector2(size - 2 - ceilf(qw), size - 11)
 			b.add_child(q)
 		b.tooltip_text = Game.item_display_name(stack.id) + ("" if it.price <= 0 else "  (%d gold each)" % it.price) + ("  [BROKEN]" if Game.is_broken(stack) else "") + "\n" + it.desc
@@ -452,9 +597,21 @@ static func slot(stack, on_click = null, tier := 0, selected := false, locked :=
 
 static func hearts(n: int) -> String:
 	var s := ""
+	var full := img("heart_small", 6)
+	var empty := img("heart_small", 6, "#00000038")
 	for i in Balance.friendship.max_hearts:
-		s += "[color=#e0405a]♥[/color]" if i < n else "[color=#c8a888]♥[/color]"
+		if full != "": s += full if i < n else empty
+		else: s += "[color=#e0405a]♥[/color]" if i < n else "[color=#c8a888]♥[/color]"
 	return s
+
+## A mood face from the interface pack: good, ok, bad or sad (Dec 1).
+static func mood(kind: String, h := 7) -> String:
+	return img("mood_" + kind, h)
+
+## A tick or a cross picture for yes / no in lists.
+static func yes_no(on: bool) -> String:
+	var t := img("check_small", 6) if on else ""
+	return t if t != "" else ("✔" if on else "[color=#00000060]–[/color]")
 
 ## A HUD bar from the PostApocalypse pack: an icon, then a framed track with a coloured fill.
 class HudBar extends Control:
