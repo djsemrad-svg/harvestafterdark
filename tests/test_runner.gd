@@ -5870,5 +5870,8 @@ func run_modernui() -> void:
 			ui.open("journal", {"tab": "settings"})
 			if ui.overlay_root == null or ui.overlay_root.get_child_count() == 0: built = false
 			ui.close_all()
-	G.settings.ui_theme = "warm"; G.settings.text_style = "pixel"; G.apply_settings()
+	G.settings.ui_theme = "warm"; G.settings.text_style = "clear"; G.apply_settings()
 	check("The Settings screen opens in every theme and text style", built)
+	var fresh = load("res://scripts/autoload/game.gd").new()
+	check("New players start with the Clear text style", fresh.settings.text_style == "clear")
+	fresh.free()

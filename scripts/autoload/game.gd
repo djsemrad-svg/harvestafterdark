@@ -41,7 +41,7 @@ var shake := 0.0
 var hitstop := 0.0      # a melee hit freezes the action for a few hundredths of a second, so it lands with weight
 var rng := RandomNumberGenerator.new()
 
-var settings := {"sfx": 70, "music": 45, "ambience": 60, "pause_on_blur": true, "large_text": false, "show_target": true, "high_contrast": false, "detail_art": false, "effects": true, "keys": {}, "hud": "compact", "text_style": "pixel", "ui_theme": "warm"}
+var settings := {"sfx": 70, "music": 45, "ambience": 60, "pause_on_blur": true, "large_text": false, "show_target": true, "high_contrast": false, "detail_art": false, "effects": true, "keys": {}, "hud": "compact", "text_style": "clear", "ui_theme": "warm", "text_default": 1}
 
 func _ready() -> void:
 	rng.randomize()
@@ -53,6 +53,9 @@ func load_settings() -> void:
 		var d = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS_PATH))
 		if d is Dictionary:
 			settings.merge(d, true)
+			if not d.has("text_default"):   # Dec 1: Daniel chose Clear, so older settings move to it once
+				settings.text_style = "clear"
+				settings.text_default = 1
 	apply_settings()
 
 func save_settings() -> void:
