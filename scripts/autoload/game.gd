@@ -1117,6 +1117,7 @@ func change_map(id: String, tx: int, ty: int, dir: String, opts := {}) -> void:
 		fail_event("You left the overpass. The bus won't come without a clear road. Light the flare again to retry.")
 	map = m
 	if not player.is_empty(): player.erase("sit")
+	if Decorate.on: Decorate.finish()
 	if m.indoor:
 		MapBuilder.orient_chairs(m)      # older saves keep their own chairs: turn them to their tables too
 		Dresser.dress(m)      # rooms get their pictures, rugs and clutter (Dec 2)

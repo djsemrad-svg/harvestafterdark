@@ -11,7 +11,7 @@ const ACTIONS := [
 	["use", "Use tool or item", KEY_SPACE], ["interact", "Interact, talk, harvest", KEY_E], ["eat", "Eat selected item", KEY_F],
 	["reload", "Reload", KEY_R], ["shove", "Shove", KEY_V], ["sprint", "Sprint (double-tap to dash)", KEY_SHIFT], ["crouch", "Crouch", KEY_CTRL], ["dodge", "Dodge roll", KEY_Z],
 	["next_slot", "Next toolbar slot", KEY_Q], ["journal", "Journal", KEY_TAB], ["map", "Map", KEY_M], ["tasks", "Tasks", KEY_J], ["goals", "Today's goals (show all)", KEY_H],
-	["crafting", "Crafting", KEY_C], ["pause", "Pause", KEY_ESCAPE],
+	["crafting", "Crafting", KEY_C], ["decorate", "Move furniture (at home)", KEY_G], ["pause", "Pause", KEY_ESCAPE],
 ]
 const JOY := {JOY_BUTTON_A: "interact", JOY_BUTTON_X: "use", JOY_BUTTON_Y: "eat", JOY_BUTTON_B: "shove", JOY_BUTTON_START: "pause",
 	JOY_BUTTON_BACK: "journal", JOY_BUTTON_LEFT_SHOULDER: "prev_slot", JOY_BUTTON_RIGHT_SHOULDER: "next_slot",

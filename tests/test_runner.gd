@@ -1351,6 +1351,8 @@ func run_all() -> void:
 	run_hats()
 	run_interiors()
 	run_sitting()
+	run_farmposes()
+	run_decorate()
 	run_infected_ai()
 	run_crawler()
 	run_picture_map()
@@ -4656,7 +4658,7 @@ func run_toolpose() -> void:
 	var look: Dictionary = G.state.character.look
 	var ok := true
 	var why := []
-	for anim in MiChars.FARM_ANIMS:
+	for anim in ["chop", "dig", "water"]:      # the tool poses (harvesting and fishing have their own test)
 		var n := MiChars.farm_frames(anim)
 		if n < 8: ok = false; why.append("%s frames %d" % [anim, n])
 		for dir in ["right", "up", "left", "down"]:
@@ -5716,7 +5718,7 @@ func run_corefeel() -> void:
 	var em: GameMap = G.map
 	var et: Vector2i = Vector2i(G.player.pos / 16.0) + Vector2i(1, 0)
 	var quiet := []
-	var skip := ["animal_product", "cellar_ladder", "district_gate", "fest_dummy", "fish_crate", "forage", "hay_hopper", "ladder_down", "metal_gate", "wood_gate", "race_pot", "whack_hole"]
+	var skip := ["animal_product", "cellar_ladder", "district_gate", "fest_dummy", "fish_crate", "forage", "hay_hopper", "ladder_down", "metal_gate", "wood_gate", "race_pot", "whack_hole", "chair", "chair_l", "chair_u", "armchair", "lounge_chair", "wait_chair", "office_sofa"]      # seats: E sits you down
 	var types: Array = Data.obj_defs.keys()
 	for ty in types:
 		if ty in skip or ty == "part" or Data.obj_defs[ty].get("container", false): continue      # containers need their loot set up
@@ -5983,3 +5985,70 @@ func run_sitting() -> void:
 	W.update_player(0.016)
 	W.test_input = Vector2.ZERO
 	check("E at a chair sits you down facing its table, with the sitting pose; moving gets you up where you stood", sat and pose_ok and not G.player.has("sit") and G.player.pos.distance_to(before) < 3.0)
+
+
+func run_farmposes() -> void:
+	# Dec 2: the Modern Farm farmer's harvesting and fishing poses on the player, with the pack's rod
+	var G = Game
+	start("adventure", 2)
+	var look: Dictionary = G.state.character.look
+	var ok := true
+	for a in ["harvest", "fish_throw", "fish_idle", "fish_pull", "fish_caught"]:
+		if MiChars.farm_frames(a) <= 0 or MiChars.compose(look, "right", 1, a) == null: ok = false
+	check("Harvesting and every fishing step have farmer poses built for your character", ok)
+	G.player.pick_t = 0.1
+	var pa: Array = W.view.player_anim(G.player)
+	G.player.pick_t = 9.0
+	G.fishing = {"phase": "wait", "t": 0.0, "bob": G.player.pos + Vector2(40, 0)}
+	var pw: Array = W.view.player_anim(G.player)
+	G.fishing = null
+	var FP: Dictionary = MiChars.farm_poses()
+	var tip_ok: bool = FP.has("fish_off") and FP.anims.fish_idle.frames.right[0].has("rod_tip") and Art.override("characters/farm/tool_fish_idle.png") != null
+	check("Picking something up plays the harvest pose; waiting for a bite plays the fishing pose with the pack's rod", pa[0] == "harvest" and pw[0] == "fish_idle" and tip_ok)
+
+
+func run_decorate() -> void:
+	# Dec 2: move and turn furniture at home; nothing can block the way; chests keep what's in them
+	var G = Game
+	start("adventure", 2)
+	G.state.house_level = 1
+	G.rebuild_house()
+	G.change_map("house", 2, 4, "down", {"silent": true})
+	var m: GameMap = G.map
+	Decorate.toggle()
+	var started: bool = Decorate.on
+	var chest = null
+	for kk in m.objects:
+		if m.objects[kk].type == "chest": chest = m.objects[kk]
+	if chest.items.is_empty(): chest.items.append(null)
+	chest.items[0] = {"id": "wood", "qty": 7}
+	var from := Vector2i(int(chest.x), int(chest.y))
+	Decorate.click(from)
+	var picked: bool = not Decorate.held.is_empty()
+	# find an open floor tile in the middle of the room it fits on
+	var dest := Vector2i(-1, -1)
+	for y in range(4, m.h - 2):
+		for x in range(2, m.w - 2):
+			if dest.x < 0 and Decorate.fits(m, chest, Vector2i(x, y)) and Vector2i(x, y) != from: dest = Vector2i(x, y)
+	Decorate.click(dest)
+	var moved = m.get_obj(dest.x, dest.y)
+	var kept: bool = moved != null and moved.type == "chest" and moved.items[0] != null and moved.items[0].id == "wood" and m.get_obj(from.x, from.y) == null
+	# blocking the doorway is refused
+	Decorate.click(dest)
+	var door: Vector2i = Vector2i(int(m.warps[0].x), int(m.warps[0].y) - 1)
+	var no_block: bool = not Decorate.fits(m, moved, door)
+	Decorate.cancel()
+	# turning a chair
+	var ch = null
+	for kk in m.objects:
+		if m.objects[kk].type in ["chair", "chair_l", "chair_u"]: ch = m.objects[kk]
+	var t0: String = ch.type
+	Decorate.hover(Vector2i(int(ch.x), int(ch.y)))
+	Decorate.turn()
+	var turned: bool = ch.type != t0
+	Decorate.finish()
+	var outside_ok := true
+	G.change_map("town", 40, 40, "down", {"silent": true})
+	Decorate.toggle()
+	outside_ok = not Decorate.on
+	check("Furniture can be picked up, moved and turned at home, chests keep their things, and nothing can block the way", started and picked and kept and no_block and turned and outside_ok)

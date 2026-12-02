@@ -55,9 +55,12 @@ func on_map_changed() -> void:
 func handle_event(e: InputEvent) -> void:
 	if not (Game.screen == "game") or Game.overlay_open() or Game.paused or Talk.running():
 		return
+	if Decorate.on and _decorate_event(e):      # Dec 2: moving furniture
+		return
 	if (e is InputEventKey and e.pressed and not e.echo) or (e is InputEventJoypadButton and e.pressed):
 		match Keys.action_of(e):      # rebindable keys and controller buttons (Keys)
 			"pause": Game.ui.open_pause(); return
+			"decorate": Decorate.toggle(); return
 			"journal": Game.ui.open("journal", {"tab": "inventory"}); return
 			"map": Game.ui.open("journal", {"tab": "map"}); return
 			"tasks": Game.ui.open("journal", {"tab": "quests"}); return
@@ -179,6 +182,31 @@ func facing_tile() -> Vector2i:
 	var d: Vector2i = DIRS[Game.player.dir]
 	var p: Vector2 = Game.player.pos
 	return Vector2i(int(floor((p.x + d.x * 13) / 16.0)), int(floor((p.y - 6 + d.y * 13) / 16.0)))
+
+## Input while moving furniture: clicks pick up and set down, R turns, Esc or a right click puts it back, G finishes.
+## Walking still works.
+func _decorate_event(e: InputEvent) -> bool:
+	var mt = mouse_tile()
+	if e is InputEventMouseMotion:
+		if mt != null: Decorate.hover(mt)
+		return false
+	if e is InputEventMouseButton and e.pressed:
+		if e.button_index == MOUSE_BUTTON_LEFT and mt != null:
+			Decorate.hover(mt)
+			Decorate.click(mt)
+		elif e.button_index == MOUSE_BUTTON_RIGHT:
+			Decorate.cancel()
+		return true
+	if e is InputEventKey and e.pressed and not e.echo:
+		var act := Keys.action_of(e)
+		if act == "decorate": Decorate.toggle(); return true
+		if e.keycode == KEY_R: Decorate.turn(); return true
+		if act == "pause" or e.keycode == KEY_ESCAPE:
+			if Decorate.held.is_empty(): Decorate.finish()
+			else: Decorate.cancel()
+			return true
+		if act in ["use", "interact", "eat", "shove", "reload"]: return true
+	return false
 
 func mouse_tile():
 	if not mouse_inside:

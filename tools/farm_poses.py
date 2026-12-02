@@ -30,7 +30,8 @@ FG = os.path.join(SRC, "Modern_Farm", "Farmer_Generator_Pieces")
 MI_BODY = os.path.join(OUT, "characters", "mi", "body", "01.png")
 
 # farmer rows used: [row in the farmer sheet, frames per direction]; idle is the reference
-ANIMS = {"dig": (4, 9), "water": (5, 14), "chop": (6, 10)}
+ANIMS = {"dig": (4, 9), "water": (5, 14), "chop": (6, 10), "harvest": (3, 9), "fish_throw": (7, 9), "fish_idle": (8, 6), "fish_pull": (9, 2), "fish_caught": (10, 9)}
+BODY_ROWS = ["dig", "water", "chop", "harvest", "fish_throw", "fish_idle", "fish_pull", "fish_caught"]      # Dec 2: harvesting and fishing too
 TOOLS = {"chop": "Tool_Axe", "dig": "Tool_Shovel", "water": "Tool_Watering_Can"}
 DIRS = ["right", "up", "left", "down"]
 HEAD_END, LEGS_START = 22, 28        # head rows 0-21, chest 22-27, legs 28-31 (16 x 32 cell)
@@ -70,9 +71,9 @@ def build():
     FO = L("Character Pieces/Outfits/16x16/Outfit_Braces_Brown.png")
     MB = Image.open(MI_BODY).convert("RGBA")
     # body sheet: idle row then the three tool rows
-    sheet = Image.new("RGBA", (896, 32 * 4))
+    sheet = Image.new("RGBA", (896, 32 * (len(BODY_ROWS) + 1)))
     sheet.alpha_composite(FB.crop((0, 32, 896, 64)), (0, 0))
-    for i, a in enumerate(["dig", "water", "chop"]):
+    for i, a in enumerate(BODY_ROWS):
         r = ANIMS[a][0]
         sheet.alpha_composite(FB.crop((0, r * 32, 896, r * 32 + 32)), (0, 32 * (i + 1)))
     save(sheet, "characters/farm/body.png")
@@ -85,7 +86,7 @@ def build():
     cols = [cc for cc in (cell(FB, 18, 1).getcolors(512) or []) if cc[1][3] and not is_outline(cc[1])]
     skin_base = max(cols, key=lambda q: q[0])[1]
 
-    out = {"tool_off": list(TOOL_OFF), "skin_base": "#%02x%02x%02x" % skin_base[:3], "rows": {"dig": 1, "water": 2, "chop": 3},
+    out = {"tool_off": list(TOOL_OFF), "skin_base": "#%02x%02x%02x" % skin_base[:3], "rows": {a: i + 1 for i, a in enumerate(BODY_ROWS)},
            "anims": {}}
     for a, (r, n) in ANIMS.items():
         per = {}
@@ -169,6 +170,9 @@ def build():
                 arms = [[x, y, kinds[(x, y)]] for x, y in arm]
                 fr = {"head": list(hd), "chest": list(td), "legs": best_leg, "arms": arms}
                 # where the tool is held: the tool pixel nearest a hand, and its far end
+                if a not in tools:      # harvesting and fishing: no tool layer (the game draws its own rod)
+                    frames.append(fr)
+                    continue
                 tl = cell(tools[a], c, 0, 48, 48)
                 tp = [(x + TOOL_OFF[0], y + TOOL_OFF[1]) for x, y in mask(tl, 0, 48)]
                 hands = [(x, y) for x, y, k in arms if k == "h"] or [(x, y) for x, y, k in arms]
@@ -239,6 +243,46 @@ def build():
                     put(tx + vx * k * side, ty + vy * k * side, mid if k else light)
                     put(tx + vx * k * side - ux, ty + vy * k * side - uy, dark)
         save(strip, "characters/farm/tool_%s.png" % name)
+    # Dec 2: the fishing rod for the fishing poses. The pack's rod sheet has 80 x 80 cells (the body cell sits at
+    # 32, 24) in four rows: throw, waiting, pulling and caught. Only the rod itself is kept (its line and float are
+    # left out: the game draws its own line from the rod's tip to where your float really is).
+    RODS = {"fish_throw": 96, "fish_idle": 176, "fish_pull": 256, "fish_caught": 336}
+    rp = os.path.join(FG, "Tools", "16x16", "Tool_Fishing_Rod.png")
+    if os.path.exists(rp):
+        rod = Image.open(rp).convert("RGBA")
+        out["fish_off"] = [-32, -24]
+        for a, ry in RODS.items():
+            n = ANIMS[a][1]
+            strip = Image.new("RGBA", (4 * n * 80, 80))
+            for d in range(4):
+                for f in range(n):
+                    c = d * n + f
+                    cl = rod.crop((c * 80, ry, c * 80 + 80, ry + 80))
+                    cp = cl.load()
+                    solid = {(x, y) for y in range(80) for x in range(80) if cp[x, y][3] > 0}
+                    def is_line(q):
+                        r, g, b, al = cp[q[0], q[1]]
+                        return (min(r, g, b) > 165) or (r > 180 and g < 110) or (b > 150 and r < 140 and g < 160 and abs(r - g) < 30 and b - r > 40)
+                    fr = out["anims"][a]["frames"][DIRS[d]][f]
+                    hands = [(x + 32, y + 24) for x, y, k in fr["arms"] if k == "h"] or [(x + 32, y + 24) for x, y, k in fr["arms"]] or [(40, 48)]
+                    rodpx = {q for q in solid if not is_line(q)}
+                    if not rodpx:
+                        continue
+                    grip = min(rodpx, key=lambda q: min((q[0] - h[0]) ** 2 + (q[1] - h[1]) ** 2 for h in hands))
+                    piece = {grip}; todo = [grip]
+                    while todo:
+                        q = todo.pop()
+                        for ex in (-1, 0, 1):
+                            for ey in (-1, 0, 1):
+                                nq = (q[0] + ex, q[1] + ey)
+                                if nq in rodpx and nq not in piece:
+                                    piece.add(nq); todo.append(nq)
+                    sp = strip.load()
+                    for (x, y) in piece:
+                        sp[c * 80 + x, y] = cp[x, y]
+                    tip = max(piece, key=lambda q: (q[0] - grip[0]) ** 2 + (q[1] - grip[1]) ** 2)
+                    fr["rod_tip"] = [tip[0] - 32, tip[1] - 24]
+            save(strip, "characters/farm/tool_%s.png" % a)
     p = os.path.join(OUT, "characters", "farm", "poses.json")
     with open(p, "w") as fh:
         json.dump(out, fh, separators=(",", ":"))

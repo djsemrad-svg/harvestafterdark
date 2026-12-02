@@ -231,7 +231,7 @@ static func compose(look: Dictionary, dir: String, frame: int, anim := "walk", n
 # Digging, watering and chopping from LimeZu's Modern Farm farmer generator, rebuilt for any look. The farmer
 # body has the same shape as these people's body; tools/farm_poses.py works out, per frame, how far the head and
 # chest move, which of the person's own standing or walking frames has the matching legs, and the arm pixels.
-const FARM_ANIMS := ["chop", "dig", "water"]
+const FARM_ANIMS := ["chop", "dig", "water", "harvest", "fish_throw", "fish_idle", "fish_pull", "fish_caught"]      # Dec 2: harvesting and fishing
 ## Tools that use these poses, and when in the pose the tool lands (fraction of the swing)
 const FARM_TOOLS := {"axe": "chop", "pickaxe": "chop", "hoe": "dig", "watering_can": "water"}
 const FARM_HIT := {"axe": 0.7, "pickaxe": 0.7, "hoe": 0.45, "watering_can": 0.45}

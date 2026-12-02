@@ -300,6 +300,8 @@ func _draw() -> void:
 					var mk := tl + Vector2(tex.get_width() / 2 - 2, -6 + bob)
 					draw_rect(Rect2(mk, Vector2(5, 5)), Color("#fff8e8"))
 					draw_rect(Rect2(mk + Vector2(1, 1), Vector2(3, 3)), Color("#7ab0e0") if Data.animals[a.type].product != "wool" else Color("#f0ece0"))
+	if Decorate.on and Game.screen == "game":
+		_draw_decorate(m, e)
 	for cr in Wildlife.critters if Game.screen == "game" else []:
 		if Wildlife.is_airborne(cr): _draw_critter(cr, true)
 	for q in Game.particles if Game.screen == "game" else []:
@@ -1041,7 +1043,17 @@ func player_anim(p: Dictionary) -> Array:
 			if is_stab(sw.weapon): kind = "stab"
 			elif wt == "Fist": kind = "punch"
 		return [kind, int(pr * 6)]
+	var fsh = Game.fishing
+	if fsh != null and MiChars.farm_frames("fish_idle") > 0:      # Dec 2: the Modern Farm farmer's fishing poses
+		match str(fsh.phase):
+			"charge": return ["fish_throw", mini(2, int(float(fsh.get("power", 0.0)) * 3.0))]
+			"cast": return ["fish_throw", 3 + int(clampf(float(fsh.get("t", 0.0)) / 0.3, 0.0, 0.999) * 6.0)]
+			"wait": return ["fish_idle", int(anim_t / 0.18)]
+			"bite", "mini": return ["fish_pull", int(anim_t / 0.15)]
+			"result":
+				if fsh.get("caught") != null: return ["fish_caught", mini(8, int((1.4 - float(fsh.get("t", 0.0))) / 1.4 * 9.0))]
 	if p.get("pick_t", 9.0) < 0.6:
+		if MiChars.farm_frames("harvest") > 0: return ["harvest", mini(8, int(p.pick_t / 0.6 * 9.0))]      # Dec 2: crouch and pull
 		return ["pickup", int(p.pick_t / 0.05)]
 	if p.get("moving", false):
 		return ["walk6", int(p.frame)]
@@ -1213,8 +1225,23 @@ func _draw_player() -> void:
 	elif p.swing != null:
 		_draw_tool_swing(p, false)
 	var f = Game.fishing
+	var rod_tip = null
+	if f != null:      # Dec 2: the Modern Farm rod in the farmer's fishing poses; the line runs from its tip
+		var fpa := player_anim(p)
+		var fa := str(fpa[0])
+		var FP := MiChars.farm_poses()
+		if fa.begins_with("fish_") and FP.has("fish_off"):
+			var n := MiChars.farm_frames(fa)
+			var fi := posmod(int(fpa[1]), n)
+			var d := int(MiChars.DIRS.get(p.dir, 3))
+			var tl: Vector2 = (p.pos + Vector2(-8, -31)).round()
+			var strip: Texture2D = Art.override("characters/farm/tool_%s.png" % fa)
+			if strip != null:
+				draw_texture_rect_region(strip, Rect2(tl + Vector2(FP.fish_off[0], FP.fish_off[1]), Vector2(80, 80)), Rect2((d * n + fi) * 80, 0, 80, 80))
+			var fr: Dictionary = FP.anims[fa].frames[p.dir][fi]
+			if fr.has("rod_tip"): rod_tip = tl + Vector2(fr.rod_tip[0], fr.rod_tip[1]) + Vector2(0.5, 0.5)
 	if f != null and f.phase in ["cast", "wait", "bite", "mini"]:
-		var hand: Vector2 = p.pos + Vector2(-6 if p.dir == "left" else (6 if p.dir == "right" else 3), -10)
+		var hand: Vector2 = rod_tip if rod_tip != null else p.pos + Vector2(-6 if p.dir == "left" else (6 if p.dir == "right" else 3), -10)
 		var b: Vector2 = f.bob
 		if f.phase == "cast":
 			var t: float = f.t / 0.3
@@ -1229,7 +1256,7 @@ func _draw_player() -> void:
 		draw_polyline(pts, Color(0.94, 0.94, 0.94, 0.7), 1.0)
 		draw_rect(Rect2(b.round() + Vector2(-1, -2), Vector2(3, 2)), Color("#e83a3a"))
 		draw_rect(Rect2(b.round() + Vector2(-1, 0), Vector2(3, 1)), Color("#f4f4f4"))
-		draw_texture(Art.get_icon("fishing_rod"), (hand - Vector2(8, 8)).round())
+		if rod_tip == null: draw_texture(Art.get_icon("fishing_rod"), (hand - Vector2(8, 8)).round())
 
 # ---------------------------------------------------------------- overlay (not darkened by night)
 func _text(ci: CanvasItem, txt: String, pos: Vector2, c: Color, size := 8) -> void:
@@ -1674,6 +1701,26 @@ func _divider(m: GameMap, t: String, x: int, y: int, pos: Vector2) -> void:
 		draw_rect(Rect2(pos, Vector2(16, 4)), EDGE_LIGHT)
 		draw_rect(Rect2(pos + Vector2(0, 4), Vector2(16, 1)), EDGE_DARK)
 		draw_rect(Rect2(pos, Vector2(16, 1)), EDGE_DARK)
+
+## Moving furniture (Decorate): the piece under the mouse is outlined; a held piece follows the mouse as a see-through
+## copy over a green (fits) or red (doesn't) footprint, and its old spot is marked.
+func _draw_decorate(m: GameMap, e: Dictionary) -> void:
+	var t := Decorate.cursor
+	if Decorate.held.is_empty():
+		var o = Decorate.object_at(m, t)
+		if o != null and Decorate.movable(o):
+			draw_rect(Rect2(int(o.x) * 16, int(o.y) * 16, int(o.get("w", 1)) * 16, int(o.get("h", 1)) * 16), Color(1, 1, 0.7, 0.9), false, 1.0)
+		return
+	var ho: Dictionary = Decorate.held.o
+	var fits := Decorate.fits(m, ho, t)
+	var r := Decorate.rect_at(ho, t)
+	draw_rect(Rect2(r.position * 16, r.size * 16), Color(0.3, 0.9, 0.4, 0.35) if fits else Color(0.95, 0.25, 0.2, 0.35))
+	draw_rect(Rect2(r.position * 16, r.size * 16), Color(0.3, 0.9, 0.4, 0.9) if fits else Color(0.95, 0.25, 0.2, 0.9), false, 1.0)
+	draw_rect(Rect2(int(ho.x) * 16, int(ho.y) * 16, int(ho.get("w", 1)) * 16, int(ho.get("h", 1)) * 16), Color(1, 1, 1, 0.5), false, 1.0)
+	var ghost: Dictionary = ho.duplicate()
+	ghost.x = t.x; ghost.y = t.y
+	var sp = Art.get_obj(ghost, e.season, 0, 0)
+	draw_texture(sp.tex, Vector2(t.x * 16 + sp.ox, t.y * 16 + sp.oy), Color(1, 1, 1, 0.65))
 
 func _ground_edges(m: GameMap, t: String, x: int, y: int, pos: Vector2, season: String) -> void:
 	for sd in EDGE_SIDES:

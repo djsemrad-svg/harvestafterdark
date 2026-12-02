@@ -151,6 +151,69 @@ func _ready() -> void:
 		Game.quit_to_title()
 		get_tree().quit()
 		return
+	if only == "decorate":
+		# Dec 2: moving furniture at home: a chair held over a spot it fits, then over one it doesn't
+		main.ui.close_all()
+		Game.state.time = 720
+		Game.state.house_level = 1
+		Game.rebuild_house()
+		Game.change_map("house", 4, 7, "up", {"silent": true})
+		Decorate.toggle()
+		var ch = null
+		for kk in Game.map.objects:
+			if Game.map.objects[kk].type in ["chair", "chair_l"]: ch = Game.map.objects[kk]
+		Decorate.click(Vector2i(int(ch.x), int(ch.y)))
+		Decorate.turn()
+		Decorate.hover(Vector2i(3, 6))
+		await frames(4)
+		await shot("decorate_fits")
+		Decorate.hover(Vector2i(int(ch.x) + 1, int(ch.y)))
+		await frames(4)
+		await shot("decorate_blocked")
+		Decorate.finish()
+		get_tree().quit()
+		return
+	if only == "farmposes":
+		# Dec 2: harvesting and fishing poses for the player, every frame in 4 directions; then fishing at the pond
+		var look: Dictionary = Game.state.character.look
+		var anims := ["harvest", "fish_throw", "fish_idle", "fish_pull", "fish_caught"]
+		var sheet := Image.create(9 * 4 * 17 + 2, anims.size() * 34, false, Image.FORMAT_RGBA8)
+		sheet.fill(Color("#7aa060"))
+		for ai in anims.size():
+			var n: int = MiChars.farm_frames(anims[ai])
+			var x := 1
+			for d in ["right", "up", "left", "down"]:
+				for f in n:
+					var im: Image = MiChars.compose(look, d, f, anims[ai])
+					if im != null: sheet.blend_rect(im, Rect2i(0, 0, 16, 32), Vector2i(x, ai * 34 + 1))
+					x += 17
+				x += 6
+		sheet.resize(sheet.get_width() * 3, sheet.get_height() * 3, Image.INTERPOLATE_NEAREST)
+		sheet.save_png(out + "farmposes.png")
+		main.ui.close_all()
+		var hm: GameMap = Game.maps.homestead
+		var wt := Vector2i(-1, -1)
+		for y in hm.h:
+			for x in hm.w:
+				if wt.x < 0 and hm.tile_at(x, y) == "water" and hm.tile_free(x - 2, y) and hm.tile_at(x - 1, y) == "water": wt = Vector2i(x, y)
+		Game.change_map("homestead", wt.x - 3, wt.y, "right", {"silent": true})
+		Game.state.time = 720
+		# a real cast: stand two tiles from the water facing it, charge, let go, then the wait
+		var stand := Vector2i(wt.x - 2, wt.y)
+		Game.change_map("homestead", stand.x, stand.y, "right", {"silent": true})
+		Game.player.dir = "right"
+		main.world.start_fishing_charge()
+		Game.fishing.power = 0.3
+		await frames(2)
+		await shot("fish_charge")
+		main.world.release_cast()
+		await frames(8)
+		await shot("fish_cast")
+		await frames(40)
+		await shot("fish_wait")
+		Game.fishing = null
+		get_tree().quit()
+		return
 	if only == "sitting":
 		# Dec 2: the player sitting on each kind of seat (Rosie's Diner chairs, the farmhouse armchair)
 		main.ui.close_all()

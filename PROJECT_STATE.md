@@ -5,7 +5,7 @@ Godot 4.7 (GDScript), renderer GL Compatibility, 480x270 pixel viewport scaled 3
 ## Status (Nov 21, 2026)
 
 Phase 1 foundation ported from the earlier HTML prototype ("Quiet Fields") to Godot.
-Automated tests: 467 / 467 pass (`godot --headless --path . res://tests/test_runner.tscn`). Run one section with `-- --only=hordes` (any `run_` name); `REPEAT=8` repeats it to catch chance-based failures.
+Automated tests: 479 / 479 pass (`godot --headless --path . res://tests/test_runner.tscn`). Run one section with `-- --only=hordes` (any `run_` name); `REPEAT=8` repeats it to catch chance-based failures.
 
 Working: title screens, two modes (Survivor, Adventure), 3 save slots per mode, character creator,
 homestead naming, clock and seasons, bed saves, hunger and thirst, bite rollback, tools and upgrades,
@@ -1123,6 +1123,45 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
 - Not used: the pack's segmented bars and the tab icons (no room on the Journal tabs).
 - Tests `run_modernui` (11 checks); screenshot mode `fonts` (env THEMES and STYLES) shoots inventory, shop, talk,
   settings, Social, calendar, tasks and the HUD.
+
+### Dec 2: icons, hats, LimeZu-style rooms, sitting, farmer poses, moving furniture
+- Pixeltiers "Modern RPG" icons (Update 4, `<packs>/Pixeltiers_Modern_RPG/`): 121 item icons swapped where the pack
+  does them better (medicine, cans and drinks, bags, gadgets, papers and books, ammo, a few melee weapons, hats, tops,
+  trousers, shoes). `tools/pixeltiers_match.py` picks the shape for each item and the colour closest to its old icon
+  (writes `tools/pixeltiers_map.json`); `tools/pixeltiers_icons.py` copies them in (run by the importer). The Hawaiian
+  shirt is recoloured teal with pink and yellow flowers. Left as they were: dark-only matches (beanie, boonie,
+  flannel, denim jacket, vests, plate carriers, rain and cowboy boots, gold sneakers, rusty tin).
+- Hats: "Hide on me" / "Show on me" in a worn slot's details hides that piece on your character and keeps its
+  bonuses (`Game.wear_hidden`, `set_wear_hidden`, `flags.hide_wear`). A worn hat replaces the creator's hat in
+  conversation portraits too; caps, beanies and wide brims get the portrait parts' look-alike in the closest colour
+  (`MiChars.PG_HAT_FOR`, `_pg_worn_hat`). Screenshot modes `portraithats`, `creatorhats`.
+- Rooms like LimeZu's samples: back walls are two tiles tall (the upper half of each Room Builder wall,
+  `tiles/<wall>_top.png`, drawn in the row above); the dark border is a black void with a light frame
+  (`WorldView._room_edge`); walls standing inside rooms are light-topped dividers (`_divider`); the back row of
+  district rooms and shops is wall behind the furniture (no gaps).
+- Room dresser (`scripts/world/dresser.gd`, props from `tools/dresser_art.py`, 102 in `art/decor/`): the first time
+  you walk into a room it gets pictures on the back wall (racks over kitchen units, nothing behind tall furniture),
+  rugs (under seating; homes near the middle), things on surfaces by what's round them (dining, kitchen, desk,
+  bedside, shop, workshop), and plants in corners or by windows, lamps by seats, boxes only in stockrooms and
+  garages, toys near beds. Standing props never cut anything off (`_reach`). Not saved: the same room always gets
+  the same things. `Dresser.enabled` false (env `OLD_ROOMS=1` in screenshots) shows the old look.
+- Chairs face their table or counter (`MapBuilder.orient_chairs`, new back view `chair_u`).
+- Farmhouse after the second repair: a built-in white stone fireplace with a mantel (Christmas sheet) against a new
+  short wall between the bedroom nook and the sitting room. House layouts are `house<n>_v3`.
+- Sitting: E at a chair, armchair or sofa (`World.sit_on`, `SEAT_DIR`); move, E, a tool or a hit gets you up where
+  you stood. The generator's sitting row is row 8 of every character part sheet (`tools/sit_rows.py`); worn hats are
+  lowered onto the sitting head, other worn pieces are left off while sitting.
+- Modern Farm farmer poses for harvesting (picking up) and fishing (wind-up, cast, waiting, bite and reeling, caught),
+  with the pack's rod (line and float left out; the game's line runs from the rod's tip). `tools/farm_poses.py`
+  (`BODY_ROWS`, `fish_off`, `rod_tip`). Screenshot mode `farmposes`.
+- Moving furniture at home (`scripts/world/decorate.gd`, key G "Move furniture"): click to pick up, green or red
+  footprint, R turns chairs, click to set down, Esc or right click puts it back. Farmhouse, cellar, coop, barn, hutch.
+  Refuses spots that would block the way. Chests keep their contents.
+- Tests `run_hats`, `run_interiors`, `run_sitting`, `run_farmposes`, `run_decorate`.
+- Paused: the ham radio (git stash "radio-wip (Dec 2, paused)"): daily bulletin from Lou on the Valley Relay
+  (weather, town news, hordes with a reward, guarded supply caches, radio recipes), blizzard weather. Its test hung;
+  the spot search (`Radio.pick_spot`, 60 tries of find_path with 40000 nodes) is the likely cause. Its house layout
+  bump must become v4 when it's finished.
 
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).
