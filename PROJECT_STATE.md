@@ -1238,6 +1238,16 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
   set into the cliff (23, 4); older saves move it there on load (`Game._fix_lift`). `run_mine_look` checks ladders,
   lift floors and pressing E at the Ridge lift. Test helper `clear_around` also clears the mine's standing props.
 - Known chance test added: "Melee raiders hit hard but don't bite" failed once, passed 3 of 3 on rerun.
+- Melee knockback (Daniel, Dec 2; `Combat.hit_enemy`, `damage`, numbers in `Balance.combat`): push and stun by weapon
+  type (`push_by_type`, `stun_by_type`: blunt and heavy push and stun most, axes and blades less, knives and the
+  bayonet least ("stab", `Combat.melee_kind`), polearms a bit more for their reach), times the sheet's knockback
+  trait, plus 10% per rarity step (`rarity_step`); capped at `melee_push_max`. A basic bat now shoves a Shambler
+  about 2.3 tiles, a kitchen knife under one. A stunned infected's wind-up or lunge is cut off (it already was, the
+  stun is longer now). Stuns on the same infected within 1.5 s are 30% shorter each time (`daze_sec`, `daze_mult`,
+  `e.daze`), so nothing can be held frozen. Knock-immune infected (Brutes, bosses) still barely move. Test
+  `run_knockback`. Not playtested: Daniel to judge whether it's too easy (`melee_push` is the one number to turn).
+- Full run 492 / 495: Boomerang and Throwing knives (passed 2 of 2 on rerun) and the street props count (known) by
+  chance.
 
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).

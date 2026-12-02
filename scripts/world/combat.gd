@@ -450,8 +450,15 @@ func hit_enemy(e: Dictionary, info: Dictionary) -> void:
 		damage(e, e.hp + 1, dirv * 40.0, {"kind": "execute", "info": info, "crit": crit})
 		return
 	var knock: float = float(fx.get("knock", 1.0))
-	var push: Vector2 = dirv * Balance.combat.knockback * knock * (1.6 if info.get("melee", false) else 0.7)
-	var killed := damage(e, dmg, push, {"crit": crit, "info": info, "stun": float(fx.get("stagger", 0.3 if info.get("melee", false) else 0.15))})
+	var push: Vector2 = dirv * Balance.combat.knockback * knock * 0.7
+	var stun_t: float = float(fx.get("stagger", 0.15))
+	if info.get("melee", false):
+		var mk := melee_kind(info.get("wd", {}))
+		var C: Dictionary = Balance.combat
+		var up: float = 1.0 + float(C.rarity_step.get(str(info.get("wd", {}).get("rarity", "Normal")), 0.0))
+		push = dirv * minf(float(C.melee_push) * float(C.push_by_type.get(mk, 1.0)) * knock * up, float(C.melee_push_max))
+		stun_t = maxf(float(fx.get("stagger", 0.0)), float(C.stun_by_type.get(mk, 0.3))) * up
+	var killed := damage(e, dmg, push, {"crit": crit, "info": info, "stun": stun_t})
 	if killed:
 		return
 	# effects that last
@@ -513,6 +520,13 @@ func chain(from: Dictionary, n: int, dmg: float) -> void:
 
 ## All damage to the infected goes through here (weapons, turrets, fences, fire).
 ## Returns true if it died.
+## The kind of melee weapon for push and stun: its sheet type, or "stab" for knives, the bayonet and other thrusts.
+static func melee_kind(wd: Dictionary) -> String:
+	var wt: String = str(wd.get("type", ""))
+	var wid: String = str(wd.get("id", ""))
+	if wt == "Blade" and ("knife" in wid or wid in ["bayonet", "hush"]): return "stab"
+	return wt
+
 func damage(e: Dictionary, dmg: float, push: Vector2, opts := {}) -> bool:
 	if not Game.enemies.has(e):
 		return false
@@ -529,8 +543,14 @@ func damage(e: Dictionary, dmg: float, push: Vector2, opts := {}) -> bool:
 		var kim: float = 0.15 if d.get("knock_immune", false) else 1.0
 		e.vel = push * kim
 		if kim >= 1.0 or opts.get("kind", "") == "stomp":
+			# hits in quick succession stun for less each time (Dec 2), so an infected can't be held frozen
+			var C: Dictionary = Balance.combat
+			var n: int = int(e.get("daze_n", 0)) if float(e.get("daze", 0.0)) > 0.0 else 0
+			var st: float = float(opts.get("stun", 0.3)) * pow(float(C.daze_mult), n)
+			e.daze_n = n + 1
+			e.daze = float(C.daze_sec)
 			e.state = "stun"
-			e.t = maxf(float(opts.get("stun", 0.3)), 0.12)
+			e.t = maxf(st, 0.12)
 	# getting hurt wakes anything up
 	if e.state in ["wander", "asleep"]:
 		e.state = "chase"

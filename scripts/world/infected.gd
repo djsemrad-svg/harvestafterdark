@@ -91,6 +91,7 @@ func update(dt: float) -> void:
 		if not Game.enemies.has(e):
 			continue
 		e.flash = maxf(0.0, e.flash - dt)
+		if e.has("daze"): e.daze = maxf(0.0, float(e.daze) - dt)
 		if ai == "nest":
 			_nest(e, dt, (p.pos - e.pos).length())
 			continue

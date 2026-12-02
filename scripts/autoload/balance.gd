@@ -124,6 +124,16 @@ var fishing := {
 var combat := {
 	"weapon_hit_range": 20.0,
 	"knockback": 60.0,
+	# Dec 2 (Daniel: melee had almost no knockback). Melee pushes and stuns by weapon type, a little more for each
+	# rarity step; a stunned infected's wind-up or lunge is cut off. Stuns on the same infected within daze_sec get
+	# shorter (x daze_mult each), so nothing can be held frozen. Knock-immune infected (Brutes, bosses) barely move.
+	"melee_push": 150.0,
+	"melee_push_max": 380.0,
+	"push_by_type": {"Blunt": 1.15, "Heavy": 1.3, "Axe": 1.0, "Blade": 0.9, "Polearm": 1.1, "stab": 0.6, "Power Tool": 0.4},
+	"stun_by_type": {"Blunt": 0.45, "Heavy": 0.6, "Axe": 0.4, "Blade": 0.35, "Polearm": 0.4, "stab": 0.3, "Power Tool": 0.15},
+	"rarity_step": {"Normal": 0.0, "Rare": 0.1, "Epic": 0.2, "Legendary": 0.3},
+	"daze_sec": 1.5,
+	"daze_mult": 0.7,
 	"telegraph_sec": 0.65,   # infected wind-up before a lunge (always visible)
 	"lunge_sec": 0.26,
 	"lunge_speed": 120.0,

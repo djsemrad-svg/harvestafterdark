@@ -1338,6 +1338,7 @@ func run_all() -> void:
 	run_toolpose()
 	run_audio()
 	run_melee()
+	run_knockback()
 	run_refugees()
 	run_bridges()
 	run_farmbld()
@@ -1392,6 +1393,42 @@ func give(id: String, extra := {}) -> Dictionary:
 	Game.state.selected = 10
 	Game.player.cd = 0.0
 	return s
+
+## Melee knockback (Dec 2): blunt pushes further than a knife, rarer weapons a little further, a hit stops a lunge
+## wind-up, repeated stuns get shorter, and Brutes barely move.
+func run_knockback() -> void:
+	var G = Game
+	start("adventure", 2)
+	G.change_map("residential", 30, 24, "right", {"silent": true})
+	G.enemies.clear()
+	var push := func(wid: String, type := "shambler") -> float:
+		G.enemies.clear()
+		var e := foe(type, Vector2(14, 0), "chase")
+		e.hp = 99999.0; e.max_hp = 99999.0
+		var x0: float = e.pos.x
+		W.cb.hit_enemy(e, {"s": {"id": wid}, "wd": Data.weapons[wid], "melee": true, "dir": Vector2.RIGHT, "dist": 14.0})
+		var far := 0.0
+		for i in 60:
+			W.inf.update(1.0 / 60.0)
+			far = maxf(far, e.pos.x - x0)
+		return far
+	var bat: float = push.call("baseball_bat")
+	var knife: float = push.call("kitchen_knife")
+	var bat2: float = push.call("weighted_baseball_bat")
+	var brute: float = push.call("baseball_bat", "brute")
+	# a lunge wind-up is cut off, and stuns in a row get shorter
+	G.enemies.clear()
+	var e2 := foe("shambler", Vector2(14, 0), "telegraph")
+	e2.hp = 99999.0
+	var info := {"s": {"id": "machete"}, "wd": Data.weapons.machete, "melee": true, "dir": Vector2.RIGHT, "dist": 14.0}
+	W.cb.hit_enemy(e2, info)
+	var cut: bool = e2.state == "stun"
+	var t1: float = float(e2.t)
+	W.cb.hit_enemy(e2, info)
+	var t2: float = float(e2.t)
+	check("Knockback: blunt pushes further than a knife, rarer pushes further, a hit stops a lunge, repeated stuns shorten, Brutes barely move",
+		bat > knife * 1.5 and bat >= 16.0 and bat2 > bat and brute < bat * 0.3 and cut and t2 < t1,
+		"bat=%.1f knife=%.1f bat2=%.1f brute=%.1f cut=%s stun %.2f->%.2f" % [bat, knife, bat2, brute, cut, t1, t2])
 
 func foe(type: String, offset: Vector2, state := "stun") -> Dictionary:
 	var e: Dictionary = W.spawn_enemy(type, 0, 0)
