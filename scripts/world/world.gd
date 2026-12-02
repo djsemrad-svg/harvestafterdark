@@ -129,6 +129,20 @@ func use_pressed(from_mouse: bool) -> void:
 	else:
 		use_selected(0, from_mouse)
 
+## Holding the button (Dec 2, Daniel): the axe keeps chopping, the pickaxe keeps mining, the scythe keeps cutting,
+## and the hoe and can keep working until they're upgraded (then holding charges them instead). Stops when a use
+## doesn't start a swing (too tired, nothing to do with it), so a refusal isn't repeated every frame.
+const REPEAT_TOOLS := ["axe", "pickaxe", "scythe"]
+func _repeat_tool() -> void:
+	if not held_use or Game.charge != null or Game.fishing != null or not can_act() or Game.player.has("sit"):
+		return
+	var s = Game.selected_stack()
+	if s == null or not Data.items[s.id].has("tool"): return
+	var tl: String = Data.items[s.id].tool
+	if not (tl in REPEAT_TOOLS or (tl in ["hoe", "watering_can"] and Game.tool_tier(tl) == 0)): return
+	use_selected(0, Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
+	if Game.player.swing == null: held_use = false
+
 func use_released() -> void:
 	if Game.fishing != null and Game.fishing.phase == "charge":
 		release_cast()
@@ -151,6 +165,7 @@ func step(dt: float) -> void:
 	if Game.screen != "game" or Game.overlay_open() or Talk.running():
 		return
 	update_player(dt)
+	_repeat_tool()
 	update_aim(dt)
 	Coast.tick(dt)
 	update_fishing(dt)
@@ -306,7 +321,8 @@ func use_tool(tool: String, level: int, t: Vector2i) -> void:
 	# axe, pickaxe, hoe and watering can play the farmer's chop, dig and water poses (MiChars.compose_farm): a little
 	# longer, with the work done at the moment the tool lands
 	var farm: bool = MiChars.FARM_TOOLS.has(tool) and MiChars.farm_frames(MiChars.FARM_TOOLS[tool]) > 0 and MiChars.available()
-	Game.player.swing = {"t": 0.0, "dur": Balance.player.farm_swing_sec if farm else Balance.player.swing_sec, "at": MiChars.FARM_HIT.get(tool, 0.45) if farm else 0.45,
+	var quick: float = 1.0 - Balance.player.tool_speed_per_tier * tier      # each upgrade swings a little faster
+	Game.player.swing = {"t": 0.0, "dur": (Balance.player.farm_swing_sec if farm else Balance.player.swing_sec) * quick, "at": MiChars.FARM_HIT.get(tool, 0.45) if farm else 0.45,
 		"tool": tool, "tier": tier, "applied": false, "apply": func(): _apply_and_pay(tool, tier, tiles, cost)}
 	Sfx.play("swing")
 
@@ -391,7 +407,8 @@ func apply_tool(tool: String, tier: int, tiles: Array) -> void:
 			var o = m.get_obj(t.x, t.y)
 			var kk := GameMap.k(t.x, t.y)
 			if o != null:
-				hit_object(o, tool, 1 + tier, tier)
+				var pw: Array = Balance.mining.tool_power
+				hit_object(o, tool, float(pw[clampi(tier, 0, pw.size() - 1)]), tier)
 			elif tool == "pickaxe" and m.soil.has(kk) and (m.soil[kk].get("crop") == null or m.soil[kk].crop.get("dead", false)):
 				m.soil.erase(kk)
 				tool_did = true
@@ -415,7 +432,7 @@ func apply_tool(tool: String, tier: int, tiles: Array) -> void:
 						tool_did = true
 			if hit_enemies_in_front(1, 0.5) > 0: tool_did = true
 
-func hit_object(o: Dictionary, tool: String, power: int, tier: int) -> void:
+func hit_object(o: Dictionary, tool: String, power: float, tier: int) -> void:
 	var def: Dictionary = Data.obj_defs.get(o.type, {})
 	if def.get("unbreakable", false):
 		Game.ui.say("", def.get("text", "It will not budge."))
@@ -447,7 +464,8 @@ func hit_object(o: Dictionary, tool: String, power: int, tier: int) -> void:
 		Sfx.play("error")
 		o.shake = 0.2
 		return
-	o.hp = int(o.get("hp", def.get("hp", 1))) - power
+	o.hp = float(o.get("hp", def.get("hp", 1))) - power
+	if absf(o.hp) < 0.01: o.hp = 0.0
 	tool_did = true
 	o.shake = 0.2
 	Sfx.play("chop" if tool == "axe" else "pick")

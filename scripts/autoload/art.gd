@@ -2814,9 +2814,18 @@ func _draw_building(s: Dictionary, season: String, night: bool, cond: int) -> Im
 	var vine := "#7a8a6a" if winter else ("#a8702a" if season == "autumn" else "#3f7a32")
 	var vineL := "#9aa88a" if winter else ("#c8903a" if season == "autumn" else "#5a9a42")
 	if B.get("special", "") == "mine":
-		R(x, 0, 0, W, H, "#7a7068")
-		for i in 30: P(x, int(hash2(i, 1, 1) * W), int(hash2(i, 2, 2) * H), "#948a80" if i % 2 else "#5a524c")
+		# Dec 2: no grey box any more; the Ridge's cliff shows round a timbered opening with a rough rock rim
+		if override("terrain/earth_f2.png") == null:
+			R(x, 0, 0, W, H, "#7a7068")
+			for i in 30: P(x, int(hash2(i, 1, 1) * W), int(hash2(i, 2, 2) * H), "#948a80" if i % 2 else "#5a524c")
+		for i in 40:
+			var a := float(i) / 40.0 * PI
+			P(x, dx + 8 + int(cos(a) * 19), 12 + int(-sin(a) * 6) + 4, "#3a2c24")
+		R(x, dx - 9, 12, 34, H - 12, "#2a201a")
 		R(x, dx - 6, 10, 28, H - 10, "#0e0a08")
+		for i in 6: R(x, dx - 6, H - 6 + i, 28, 1, Color(0.16 + i * 0.03, 0.12 + i * 0.02, 0.09 + i * 0.015))
+		for yy in range(10, H, 5):      # grain on the timber
+			P(x, dx - 7, yy, "#5a422a"); P(x, dx + 22, yy + 2, "#5a422a")
 		R(x, dx - 8, 8, 4, H - 8, "#7a5a3a"); R(x, dx + 20, 8, 4, H - 8, "#7a5a3a"); R(x, dx - 10, 6, 36, 4, "#8a6a48")
 		R(x, dx - 2, 1, 20, 7, "#a8825a"); draw_text_px(x, "MINE", dx + 1, 2, "#3a2a1a")
 		# a warning plank nailed across the beam

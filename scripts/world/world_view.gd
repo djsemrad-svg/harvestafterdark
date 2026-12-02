@@ -138,6 +138,52 @@ func _process(dt: float) -> void:
 func is_night(e: Dictionary) -> bool:
 	return e.time >= (1080 if e.season == "winter" else 1170) or e.time < 390
 
+# ---------------------------------------------------------------- mine walls (Dec 2)
+## Rock walls drawn as a raised mass with a two-tile face above every floor (tools/mine_art.py): f2 right above the
+## floor, f1 above that, then the lip (s) and the dark top (m), with a rim (n) where floor lies above. _w / _e are the
+## ends where floor lies to the side. Returns false when the pictures aren't installed.
+func _mine_wall(m: GameMap, t: String, x: int, y: int, v: int, pos: Vector2) -> bool:
+	var fl := func(i: int, j: int) -> bool: return m.in_bounds(i, j) and m.tile_at(i, j).begins_with("mfloor")
+	var piece := "m"
+	if fl.call(x, y + 1): piece = "f2"
+	elif fl.call(x, y + 2): piece = "s"
+	elif fl.call(x, y - 1): piece = "n"
+	var side := "_w" if fl.call(x - 1, y) else ("_e" if fl.call(x + 1, y) else "")
+	var tex: Texture2D = Art.override("mine/wall_%s_%s%s.png" % [t, piece, side])
+	if tex == null: return false
+	var under := false
+	for d in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]:
+		if fl.call(x + d.x, y + d.y): under = true
+	if under: draw_texture(Art.get_tile(t.replace("mwall", "mfloor"), "", v, 0), pos)
+	else: draw_rect(Rect2(pos, Vector2(16, 16)), Color("#0c0a0a"))
+	draw_texture(tex, pos)
+	if piece != "n" and fl.call(x, y - 1):      # a thin wall: put the rim along its top too
+		var rim: Texture2D = Art.override("mine/wall_%s_n%s.png" % [t, side])
+		if rim != null: draw_texture_rect_region(rim, Rect2(pos, Vector2(16, 5)), Rect2(0, 0, 16, 5))
+	return true
+
+## The Ridge's rock wall (Dec 2): LimeZu's earth cliff (the raised-ground pieces) with grass on top instead of the
+## flat grey bands.
+func _cliff(m: GameMap, x: int, y: int, v: int, pos: Vector2, season: String) -> bool:
+	var open := func(i: int, j: int) -> bool:
+		if not m.in_bounds(i, j) or m.tile_at(i, j) == "cliff": return false
+		for st in m.structures:      # the ground under the mine mouth counts as rock
+			if i >= int(st.x) and i < int(st.x) + int(st.w) and j >= int(st.y) and j < int(st.y) + int(st.h): return false
+		return true
+	var piece := "m"
+	if open.call(x, y + 1): piece = "f2"
+	elif open.call(x, y + 2): piece = "f1"
+	elif open.call(x, y + 3): piece = "s"
+	elif open.call(x, y - 1): piece = "n"
+	var side := "_w" if open.call(x - 1, y) else ("_e" if open.call(x + 1, y) else "")
+	var nm := "terrain/earth_%s%s" % [piece, side]
+	if Art.override("terrain/earth_f2.png") == null: return false
+	draw_texture(Art.get_tile("grass", season, v, 0), pos)
+	var tex: Texture2D = Art.override(nm + ("_winter.png" if season == "winter" else ".png"))
+	if tex == null: tex = Art.override(nm + ".png")
+	if tex != null: draw_texture(tex, pos)
+	return true
+
 # ---------------------------------------------------------------- world drawing
 func _draw() -> void:
 	var m := current_map()
@@ -161,14 +207,18 @@ func _draw() -> void:
 			var v := int(Art.hash2(x, y, 5) * 4)
 			if t == "grass" and Art.hash2(x, y, 11) < 0.14: v += 4   # wildflowers or mushrooms
 			var pos := Vector2(x * 16, y * 16)
-			draw_texture(Art.get_tile(t, season, v, (wf + v) % 4 if t == "water" else 0), pos)
+			if t == "cliff" and _cliff(m, x, y, v, pos, season): pass
+			elif not (m.mine and t.begins_with("mwall") and _mine_wall(m, t, x, y, v, pos)):
+				draw_texture(Art.get_tile(t, season, v, (wf + v) % 4 if t == "water" else 0), pos)
+			if m.mine and t.begins_with("mfloor") and m.tile_at(x, y - 1).begins_with("mwall"):
+				for i in 4: draw_rect(Rect2(pos + Vector2(0, i), Vector2(16, 1)), Color(0, 0, 0, 0.34 - i * 0.08))
 			if t == "road" or t == "dirt" or t == "sand":
 				_ground_edges(m, t, x, y, pos, season)
 			elif t == "walltop" and not m.outdoor and Dresser.enabled:
 				_room_edge(m, x, y, pos)
 			elif not m.outdoor and y >= 2 and _is_wall_face(t) and Dresser.enabled:
 				_divider(m, t, x, y, pos)
-			elif t.begins_with("mwall") and m.in_bounds(x, y + 1) and m.tile_at(x, y + 1).begins_with("mfloor"):
+			elif t.begins_with("mwall") and m.in_bounds(x, y + 1) and m.tile_at(x, y + 1).begins_with("mfloor") and Art.override("mine/wall_%s_m.png" % t) == null:
 				var face: Texture2D = Art.override("tiles/%s_face_%d.png" % [t, v % 2])
 				if face != null: draw_texture(face, pos)      # the rock face above a floor
 			if m.mine and m.decor.has(GameMap.k(x, y)):
@@ -281,7 +331,7 @@ func _draw() -> void:
 			10:
 				var df: Dictionary = it[2]
 				var ft: Texture2D = Art.override("decor/%s.png" % df.n)
-				if ft != null: draw_texture(ft, Vector2(int(df.x) * 16 + (16 - ft.get_width()) / 2, (int(df.y) + 1) * 16 - ft.get_height() - (1 if df.get("solid", false) else 2)))
+				if ft != null: draw_texture(ft, Vector2(int(df.x) * 16 + (int(df.get("w", 1)) * 16 - ft.get_width()) / 2, (int(df.y) + 1) * 16 - ft.get_height() - (1 if df.get("solid", false) else 2)))
 			8:
 				var f: Dictionary = it[2]
 				var fa := Townsfolk.anim(f, anim_t)
@@ -692,7 +742,8 @@ func _draw_folk_gun(f: Dictionary) -> void:
 const JOINED_FIXTURES := ["rail_fence", "salvage_wall"]
 
 ## Objects with frames: [frame count, seconds a frame]
-const ANIMATED := {"camp_bonfire": [6, 0.12], "camp_cookpot": [6, 0.12], "laundry_line": [6, 0.2], "laundry_line_2": [6, 0.2]}
+const ANIMATED := {"camp_bonfire": [6, 0.12], "camp_cookpot": [6, 0.12], "laundry_line": [6, 0.2], "laundry_line_2": [6, 0.2],
+	"watch_fire": [6, 0.12, "camp_bonfire"]}      # a third entry: use another type's frames (Dec 2: the town's watch fires)
 
 func _draw_obj(o: Dictionary, m: GameMap, e: Dictionary) -> void:
 	var nb := 0
@@ -708,7 +759,7 @@ func _draw_obj(o: Dictionary, m: GameMap, e: Dictionary) -> void:
 	if ANIMATED.has(o.type):
 		# animated pack sprites (the refugee camp's fire, cookpot and washing): objects/<type>_f<n>.png
 		var an: Array = ANIMATED[o.type]
-		var at: Texture2D = Art.override("objects/%s_f%d.png" % [o.type, (int(anim_t / float(an[1])) + int(o.x)) % int(an[0])])
+		var at: Texture2D = Art.override("objects/%s_f%d.png" % [str(an[2]) if an.size() > 2 else o.type, (int(anim_t / float(an[1])) + int(o.x)) % int(an[0])])
 		if at != null:
 			var fw: int = int(Data.obj_defs.get(o.type, {}).get("w", 1))
 			draw_texture(at, Vector2(int(o.x) * 16 + int((fw * 16 - at.get_width()) / 2), int(o.y) * 16 + 16 - at.get_height()))
@@ -1327,6 +1378,10 @@ func draw_overlay(ci: CanvasItem) -> void:
 	if Game.charge != null:
 		_bar(ci, p.pos + Vector2(0, -42), float(world.charge_level() + (fmod(Game.charge.t, 0.45) / 0.45 if world.charge_level() < Game.tool_tier(Game.charge.tool) else 0.0)) / max(1, Game.tool_tier(Game.charge.tool)), world.charge_level() >= Game.tool_tier(Game.charge.tool))
 	_draw_crosshair(ci)
+	if Decorate.on and Game.screen == "game":
+		var hint := Decorate.hint()
+		var tl := cam.position + Vector2(8, 18)
+		_text(ci, hint, tl, Color("#fff4d8"), 8)
 	var f = Game.fishing
 	if f == null:
 		return
@@ -1716,22 +1771,32 @@ func _divider(m: GameMap, t: String, x: int, y: int, pos: Vector2) -> void:
 ## Moving furniture (Decorate): the piece under the mouse is outlined; a held piece follows the mouse as a see-through
 ## copy over a green (fits) or red (doesn't) footprint, and its old spot is marked.
 func _draw_decorate(m: GameMap, e: Dictionary) -> void:
+	# Dec 2 (Daniel): a white grid over the floor while moving furniture is on, so it's clear it's ready
+	for y in range(1, m.h - 1):
+		for x in range(1, m.w - 1):
+			if Art.tile_solid(m.tile_at(x, y)) or m.tile_at(x, y) == "walltop": continue
+			draw_rect(Rect2(x * 16 + 0.5, y * 16 + 0.5, 15, 15), Color(1, 1, 1, 0.22), false, 1.0)
 	var t := Decorate.cursor
 	if Decorate.held.is_empty():
 		var o = Decorate.object_at(m, t)
 		if o != null and Decorate.movable(o):
-			draw_rect(Rect2(int(o.x) * 16, int(o.y) * 16, int(o.get("w", 1)) * 16, int(o.get("h", 1)) * 16), Color(1, 1, 0.7, 0.9), false, 1.0)
+			var rr := Rect2(int(o.x) * 16, int(o.y) * 16, int(o.get("w", 1)) * 16, int(o.get("h", 1)) * 16)
+			draw_rect(rr, Color(1, 1, 0.7, 0.18))
+			draw_rect(rr, Color(1, 1, 0.7, 0.95), false, 1.0)
 		return
 	var ho: Dictionary = Decorate.held.o
 	var fits := Decorate.fits(m, ho, t)
 	var r := Decorate.rect_at(ho, t)
-	draw_rect(Rect2(r.position * 16, r.size * 16), Color(0.3, 0.9, 0.4, 0.35) if fits else Color(0.95, 0.25, 0.2, 0.35))
-	draw_rect(Rect2(r.position * 16, r.size * 16), Color(0.3, 0.9, 0.4, 0.9) if fits else Color(0.95, 0.25, 0.2, 0.9), false, 1.0)
-	draw_rect(Rect2(int(ho.x) * 16, int(ho.y) * 16, int(ho.get("w", 1)) * 16, int(ho.get("h", 1)) * 16), Color(1, 1, 1, 0.5), false, 1.0)
+	var col := Color(0.3, 0.9, 0.4) if fits else Color(0.95, 0.25, 0.2)
+	draw_rect(Rect2(r.position * 16, r.size * 16), Color(col, 0.4))
+	draw_rect(Rect2(r.position * 16, r.size * 16), Color(col, 0.95), false, 1.0)
+	# where it came from: dashed white
+	var orr := Rect2(int(Decorate.held.x) * 16, int(Decorate.held.y) * 16, int(ho.get("w", 1)) * 16, int(ho.get("h", 1)) * 16)
+	draw_rect(orr, Color(1, 1, 1, 0.6), false, 1.0)
 	var ghost: Dictionary = ho.duplicate()
 	ghost.x = t.x; ghost.y = t.y
 	var sp = Art.get_obj(ghost, e.season, 0, 0)
-	draw_texture(sp.tex, Vector2(t.x * 16 + sp.ox, t.y * 16 + sp.oy), Color(1, 1, 1, 0.65))
+	draw_texture(sp.tex, Vector2(t.x * 16 + sp.ox, t.y * 16 + sp.oy), Color(1, 1, 1, 0.7))
 
 ## A picture stretched to fill r with its border kept at its real size (corners as they are, edges and middle tiled
 ## by stretching), so a small rug can cover a whole dining set.

@@ -2486,3 +2486,6 @@ runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "dresser
 
 # ---------------------------------------------------------------- the generator's sitting row on every character part (Dec 2)
 runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "sit_rows.py"), init_globals={"SRC": SRC, "OUT": OUT, "save": save})
+
+# ---------------------------------------------------------------- the mine redone (Dec 2): walls, ROGN ores, props, the lift, town woodpiles
+runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "mine_art.py"), init_globals={"SRC": SRC, "OUT": OUT, "save": save})

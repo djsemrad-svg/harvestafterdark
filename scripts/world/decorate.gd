@@ -32,7 +32,7 @@ static func toggle() -> void:
 		return
 	on = true
 	held = {}
-	Game.toast("Moving furniture: click a piece to pick it up. R turns it, Esc puts it back, G when you're done.", "ui:sym_gear")
+	Game.toast("Moving furniture is on. Click a piece to pick it up.", "ui:sym_gear")
 
 static func finish() -> void:
 	if not held.is_empty(): cancel()
@@ -65,7 +65,7 @@ static func fits(m: GameMap, o: Dictionary, t: Vector2i) -> bool:
 	var cover := {}
 	for y in range(r.position.y, r.end.y):
 		for x in range(r.position.x, r.end.x):
-			if not m.in_bounds(x, y) or Art.tile_solid(m.tile_at(x, y)) or m.tile_at(x, y) == "water": return false
+			if not m.in_bounds(x, y) or Art.tile_solid(m.tile_at(x, y)) or m.tile_at(x, y) in ["water", "walltop"]: return false
 			var k := GameMap.k(x, y)
 			if m.objects.has(k) and not own.has(k): return false
 			if m.solid_mask[y * m.w + x] and not _dress_solid(m, x, y): return false
@@ -83,7 +83,67 @@ static func fits(m: GameMap, o: Dictionary, t: Vector2i) -> bool:
 		for kk in saved: m.objects[kk] = saved[kk]
 		for p in before:
 			if not cover.has(p) and not after.has(p) and not own.has(GameMap.k(p.x, p.y)): return false
+		if _blocks_use(m, o, t): return false
 	return true
+
+## The line shown at the top of the screen while moving furniture: what to do next, or why the spot is red.
+static func hint() -> String:
+	if held.is_empty():
+		return "Moving furniture: click a piece to pick it up  (G: done)"
+	var why := why_not(Game.map, held.o, cursor)
+	return ("Can't go here: " + why if why != "" else "Click to set it down") + "  (R: turn, Esc: put back)"
+
+## Why the held piece can't go at t, or "" when it fits.
+static func why_not(m: GameMap, o: Dictionary, t: Vector2i) -> String:
+	var r := rect_at(o, t)
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			if not m.in_bounds(x, y) or Art.tile_solid(m.tile_at(x, y)) or m.tile_at(x, y) == "walltop": return "that's wall"
+			if m.warps.any(func(w): return Rect2i(int(w.x), int(w.y), int(w.get("w", 1)), int(w.get("h", 1))).grow(1).has_point(Vector2i(x, y))): return "it blocks the door"
+	if not fits(m, o, t):
+		var hit = null
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				var oo = object_at(m, Vector2i(x, y))
+				if oo != null and not is_same(oo, o): hit = oo
+		if hit != null: return "something's already there"
+		if _blocks_use(m, o, t): return "it blocks something you use"
+		return "it would block the way"
+	return ""
+
+## True when setting a solid piece down at t would leave a bed, stove, chest or other thing you press E at
+## with no open tile beside it (Dec 2, Daniel: positions that block things that need interacting are red).
+static func _blocks_use(m: GameMap, o: Dictionary, t: Vector2i) -> bool:
+	if not Data.obj_defs.get(o.type, {}).get("solid", false): return false
+	var r := rect_at(o, t)
+	var saved := {}
+	for dy in int(o.get("h", 1)):
+		for dx in int(o.get("w", 1)):
+			var kk := GameMap.k(int(o.x) + dx, int(o.y) + dy)
+			if m.objects.has(kk): saved[kk] = m.objects[kk]
+	for kk in saved: m.objects.erase(kk)
+	var reach := Dresser._reach(m, _cells(r))
+	for kk in saved: m.objects[kk] = saved[kk]
+	for kk in m.objects:
+		var u: Dictionary = m.objects[kk]
+		if u.type == "part" or is_same(u, o): continue
+		if not USED.has(str(u.type)) and not Data.obj_defs.get(u.type, {}).has("storage"): continue
+		var ok := false
+		for dy in range(-1, int(u.get("h", 1)) + 1):
+			for dx in range(-1, int(u.get("w", 1)) + 1):
+				if reach.has(Vector2i(int(u.x) + dx, int(u.y) + dy)): ok = true
+		if not ok: return true
+	return false
+
+const USED := ["bed", "big_bed", "stove", "fridge", "chest", "large_chest", "lockbox", "wardrobe", "mirror", "ham_radio", "sink",
+	"counter", "shipping_box", "hay_hopper", "water_trough", "feed_trough", "nest_box", "cellar_ladder", "wood_crate"]
+
+static func _cells(r: Rect2i) -> Dictionary:
+	var d := {}
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			d[Vector2i(x, y)] = true
+	return d
 
 static func _dress_solid(m: GameMap, x: int, y: int) -> bool:
 	return m.dress_floor.any(func(df): return df.get("solid", false) and int(df.x) == x and int(df.y) == y)

@@ -53,7 +53,7 @@ static func dress(m: GameMap) -> void:
 	if m.id != "town":
 		return
 	_npc_spots()
-	m.layout = "town_v3"      # v2 front walks and thinner planting (Nov 21); v3 flower boxes on the square (Nov 22)
+	m.layout = "town_v4"      # v2 front walks and thinner planting (Nov 21); v3 flower boxes on the square (Nov 22); v4 woodpiles by the watch fires (Dec 2)
 	var r := RandomNumberGenerator.new()
 	r.seed = 0x7a11d5
 	_walls(m)
@@ -195,7 +195,10 @@ const NOTICES := [
 
 static func _survival(m: GameMap) -> void:
 	for f in GATE_FIRES:
-		_prop_near(m, int(f[0]), int(f[1]), "watch_fire", 1, 1, true)
+		var fp := _prop_near(m, int(f[0]), int(f[1]), "watch_fire", 1, 1, true)
+		if fp.x >= 0:      # Dec 2: a stack of firewood beside every fire
+			for side in [Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, -2), Vector2i(2, 1)]:
+				if _prop(m, fp.x + side.x, fp.y + side.y, "firewood_pile", 1, 1, true): break
 	for n in NOTICES:
 		var at := _prop_near(m, int(n[0]), int(n[1]), "notice_board", 1, 1, true)
 		if at.x >= 0: m.get_obj(at.x, at.y).text = str(n[2])

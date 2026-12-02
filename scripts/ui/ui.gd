@@ -3145,7 +3145,8 @@ func _tab_map() -> Control:
 	for id in Data.shops:
 		var s: Dictionary = Data.shops[id]
 		if s.has("keeper"): continue        # festival traders are listed under today's festival
-		v.add_child(K.rich("[b]%s[/b]: %s to %s, closed %s. %s" % [s.name, Game.fmt_time(s.open), Game.fmt_time(s.close), ", ".join(s.closed_days), "[color=#3f7a2c]Open now[/color]" if Game.is_shop_open(id) else "[color=#b3392e]Closed now[/color]"], 6))
+		var shut: String = ("closed " + ", ".join(s.closed_days)) if not s.closed_days.is_empty() else "every day"
+		v.add_child(K.rich("[b]%s[/b]: %s to %s, %s. %s" % [s.name, Game.fmt_time(s.open), Game.fmt_time(s.close), shut, "[color=#3f7a2c]Open now[/color]" if Game.is_shop_open(id) else "[color=#b3392e]Closed now[/color]"], 6))
 	v.add_child(K.label("Lantern Post tavern: boarded up for now.\nCommunity Archive: closed for restoration.", 6, null, true))
 	v.add_child(K.label("Old Mine", 8, K.WOOD_DARK))
 	v.add_child(K.label("North of town, up the Ridge Path. Deepest floor: %s. Hover a locked area to see why it's closed." % (str(st.mine.deepest) if int(st.mine.deepest) > 0 else "none yet"), 6, K.INK_SOFT, true))
@@ -3160,7 +3161,21 @@ func _tab_map() -> Control:
 				var stand: String = "[color=#b3392e]active[/color]" if Game.nest_active(nid) else "[color=#3f7a2c]destroyed[/color], grows back in %d days" % Game.nest_regrow_in(nid)
 				v.add_child(K.rich("   Horde nest in %s: %s" % [N.where, stand], 6))
 	v.custom_minimum_size.x = 170
-	h.add_child(v)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# Dec 2 (Daniel): the list scrolls instead of running off the bottom of the window
+	var sc := K.scroll(v, 196)
+	sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
+	var vb := sc.get_v_scroll_bar()
+	var track := StyleBoxFlat.new(); track.bg_color = Color("#b89a6a"); track.set_corner_radius_all(2); track.content_margin_left = 3; track.content_margin_right = 3
+	var grab := StyleBoxFlat.new(); grab.bg_color = Color("#6a4424"); grab.set_corner_radius_all(2)
+	var grab_hi := grab.duplicate(); grab_hi.bg_color = Color("#8a5a30")
+	vb.add_theme_stylebox_override("scroll", track)
+	vb.add_theme_stylebox_override("grabber", grab)
+	vb.add_theme_stylebox_override("grabber_highlight", grab_hi)
+	vb.add_theme_stylebox_override("grabber_pressed", grab_hi)
+	vb.custom_minimum_size.x = 6
+	h.add_child(sc)
 	return h
 
 ## The Map tab's picture (PictureMap) in a parchment frame, with region names and pins: where you are,
@@ -3192,6 +3207,12 @@ func _picture_map(cell: int, here: String) -> Control:
 		l.add_theme_color_override("font_outline_color", Color("#e8d6a8") if unlocked else Color("#2a1c12"))
 		l.add_theme_constant_override("outline_size", 3)
 		l.position = Vector2(int(r.gx) * cell + 2, int(r.gy) * cell + 1)
+		# Dec 2 (Daniel: "Industrial District" ran off the map): the name stays inside its region, on two lines
+		# if it has to, and is cut short only if even that won't fit
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.clip_text = true
+		l.size = Vector2(int(r.gw) * cell - 4, int(r.gh) * cell - 2)
+		l.custom_minimum_size = Vector2(int(r.gw) * cell - 4, 0)
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(l)
 	# pins

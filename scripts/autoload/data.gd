@@ -308,11 +308,11 @@ var skills := {
 
 # ---------------- World objects ----------------
 var obj_defs := {
-	"tree": {"solid": true, "hp": 8, "tool": "axe", "min_tier": 0, "drops": [["wood", 5, 8]], "xp": ["foraging", 10], "becomes": "stump"},
-	"pine": {"solid": true, "hp": 9, "tool": "axe", "min_tier": 0, "drops": [["wood", 6, 9]], "xp": ["foraging", 10], "becomes": "stump"},
+	"tree": {"solid": true, "hp": 10, "tool": "axe", "min_tier": 0, "drops": [["wood", 5, 8]], "xp": ["foraging", 10], "becomes": "stump"},
+	"pine": {"solid": true, "hp": 11, "tool": "axe", "min_tier": 0, "drops": [["wood", 6, 9]], "xp": ["foraging", 10], "becomes": "stump"},
 	"stump": {"solid": true, "hp": 4, "tool": "axe", "min_tier": 0, "drops": [["wood", 2, 3]], "xp": ["foraging", 4]},
 	"big_stump": {"solid": true, "hp": 10, "tool": "axe", "min_tier": 1, "drops": [["wood", 10, 14]], "xp": ["foraging", 20], "hint": "This stump is too large. An upgraded axe could split it."},
-	"rock": {"solid": true, "hp": 2, "tool": "pickaxe", "min_tier": 0, "drops": [["stone", 1, 2]], "xp": ["mining", 3]},
+	"rock": {"solid": true, "hp": 3, "tool": "pickaxe", "min_tier": 0, "drops": [["stone", 1, 2]], "xp": ["mining", 3]},
 	"boulder": {"solid": true, "hp": 10, "tool": "pickaxe", "min_tier": 1, "drops": [["stone", 10, 14], ["unusual_stone", 0, 1]], "xp": ["mining", 20], "hint": "Too hard for a basic pickaxe. Ines could upgrade it with copper."},
 	"ore_rock": {"solid": true, "hp": 4, "tool": "pickaxe", "min_tier": 0, "drops": [], "xp": ["mining", 6]},
 	"geode_rock": {"solid": true, "hp": 4, "tool": "pickaxe", "min_tier": 0, "drops": [], "xp": ["mining", 6]},
@@ -387,6 +387,7 @@ var obj_defs := {
 	"garden_bed": {"solid": true, "fixture": true, "text": "A communal garden bed. A chalkboard by it reads: \"Everyone waters, everyone eats.\""},
 	"ration_stall": {"solid": true, "fixture": true, "text": "The ration depot. Today's share: a sack of oats, two potatoes and a tin of beans per family."},
 	"supply_stack": {"solid": true, "fixture": true},
+	"firewood_pile": {"solid": true, "fixture": true, "generic": true, "text": "Split logs for the watch fire, stacked to keep dry."},
 	"watch_fire": {"solid": true, "fixture": true, "generic": true, "shape": "fire", "light": 70, "text": "A watch fire. Someone keeps it fed all night."},
 	"van_wreck": {"solid": true, "fixture": true, "text": "An old camper, pushed off the road and left to weather. Someone has chalked SEARCHED on the door."},
 	"clinic_bed": {"solid": true, "fixture": true},

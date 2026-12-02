@@ -106,12 +106,15 @@ const ON_WALL := ["whiteboard", "certificate", "wall_tv", "picture_frame"]
 ## e water cooler, a office plant, s sofa (2 wide), l armchair, p potted plant, u microwave; on the back
 ## wall: g whiteboard (2 wide), n certificate, t TV (2 wide), r picture.
 const ROOMS := {
+	# Dec 2 (Daniel: "think about how a real home is laid out"): a kitchen with its table, a bedroom, and a living
+	# area with a chair, a lamp beside it against the wall and a rug; desks and shelves against walls; nothing
+	# standing by the front door; no barrels indoors
 	"house": [
-		"WWWWWWWWWWWWWW", "WKFKwKWSwMM.bW", "W.....W....z.W", "W.hTh.W......W", "W..T..WW.WWWWW", "W............W",
-		"WS..RRRR...U.W", "Wl..RRRR..z..W", "WO..........MW", "W.z.....p.L..W", "WWWWWW..WWWWWW"],
+		"WWWWWWWWWWWWWW", "WKFKwKWSwMM.bW", "W.....W....z.W", "W.hTh.W......W", "W.hTh.WW.WWWWW", "W............W",
+		"WL..RRRR....UW", "Wl..RRRR..z..W", "WS..........MW", "W..z........pW", "WWWWWW..WWWWWW"],
 	"house2": [
-		"WWWWWWWWWWWWWW", "WbMMwW.KKFKSwW", "W....W......zW", "W.z..W..T.T..W", "WWW.WW..hTh..W", "W............W",
-		"W.U.....RRR..W", "W.h.....RRRlOW", "WM...z.......W", "WL.p........SW", "WWWWWW..WWWWWW"],
+		"WWWWWWWWWWWWWW", "WbMMwW.KKFKSwW", "W....W......zW", "W.z..W..hTh..W", "WWW.WW..hTh..W", "W............W",
+		"WU......RRR..W", "Wh......RRRlLW", "WM...z.......W", "Wp..........SW", "WWWWWW..WWWWWW"],
 	"shop": [
 		"WWWWWWWWWWWWWW", "WVSSwSSVSwSSVW", "W............W", "W.SS..SV..SS.W", "W.SS..SS..SV.W", "W.....z......W",
 		"W.SS..SS.....W", "W..........z.W", "WNNN.....GGS.W", "WC...U....L..W", "WWWWWW..WWWWWW"],
@@ -149,11 +152,11 @@ const ROOMS := {
 		"WWWWWWWWWWWWWW", "WFKffKwWwKFVKW", "W.....W......W", "W..z..W..C.z.W", "WNNN.NNN.....W", "W..z.......z.W",
 		"W.hTh..hTh...W", "W............W", "W.hTh.z.hTh.zW", "WL.........OOW", "WWWWWW..WWWWWW"],
 	"house3": [
-		"WWWWWWWWWWWWWW", "WKFuSwWbMwMbLW", "W.....W......W", "W.hTh.W..z...W", "W..T..W......W", "W.....WWW.WWWW",
-		"W............W", "W.z..RRRR....W", "WS...RRRR..U.W", "WO..l..L...zpW", "WWWWWW..WWWWWW"],
+		"WWWWWWWWWWWWWW", "WKFuSwWbMwMbLW", "W.....W......W", "W.hTh.W..z...W", "W.hTh.W......W", "W.....WWW.WWWW",
+		"W...........LW", "WU.z.RRRR...lW", "WS...RRRR....W", "Wp..........pW", "WWWWWW..WWWWWW"],
 	"house4": [
-		"WWWWWWWWWWWWWW", "WMbwSSWKFKwKSW", "W.....W......W", "W..z..W.hTh..W", "W.....W..T.z.W", "WWW.WWW......W",
-		"Wp...........W", "W..RRR...hTh.W", "WU.RRRlz.....W", "WL.......OO.MW", "WWWWWW..WWWWWW"],
+		"WWWWWWWWWWWWWW", "WMbwSSWKFKwKSW", "W.....W......W", "W..z..W.hTh..W", "W.....W.hTh.zW", "WWW.WWW......W",
+		"WL...........W", "Wl.RRR......UW", "W..RRR.z.....W", "Wp........p.MW", "WWWWWW..WWWWWW"],
 	"shop2": [
 		"WWWWWWWWWWWWWW", "WVVSwVVSwVVSVW", "W............W", "W.S.S.S.S.S..W", "W.S.S.S.S.SzVW", "W.S.S.S.S.S..W",
 		"W............W", "W.z........z.W", "WNNN....GG.C.W", "WC.....U..L..W", "WWWWWW..WWWWWW"],
@@ -200,7 +203,7 @@ const STYLES := {
 
 ## Rooms whose rows changed since saves were made: a saved room with an older version is built fresh
 ## (Game rebuilds a room whose layout name differs). Nov 22: LimeZu furniture.
-const ROOM_VER := {"house": 2, "house2": 2, "house3": 2, "house4": 2, "diner": 2, "police": 2, "bar": 2}
+const ROOM_VER := {"house": 3, "house2": 3, "house3": 3, "house4": 3, "diner": 2, "police": 2, "bar": 2}
 const STYLE_OF_ROOM := {"house2": "house", "house3": "house", "house4": "house", "shop2": "shop", "hv_main": "lab", "hv_lab6": "lab", "hv_vault": "vault"}
 
 ## Which layout and style a building gets.

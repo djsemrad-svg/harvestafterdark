@@ -293,7 +293,7 @@ static func _floor(m: GameMap, st: Dictionary, r: RandomNumberGenerator) -> void
 	var cands := []
 	for p in base:
 		if m.get_obj(p.x, p.y) != null or m.soil.has(GameMap.k(p.x, p.y)) or not m.tile_free(p.x, p.y): continue
-		if m.warps.any(func(wp): return Vector2(p).distance_to(Vector2(int(wp.x), int(wp.y))) < 3.0): continue
+		if m.warps.any(func(wp): return Vector2(p).distance_to(Vector2(int(wp.x), int(wp.y))) < 4.0): continue      # nothing by the front door
 		if spots.has(p): continue
 		if Vector2i(p) == Vector2i(2, 4) and m.id == "house": continue      # where you wake up
 		# only against the room's walls (not beside furniture), and never on the spot in front of something you use
@@ -321,7 +321,8 @@ static func _floor(m: GameMap, st: Dictionary, r: RandomNumberGenerator) -> void
 		var by_bed: bool = _near_type(m, p.x, p.y, BEDS, 3)
 		# what makes sense here: a lamp beside a seat or bed, a plant in a corner or by a window, boxes only in
 		# stockrooms and garages, toys only near a bed
-		var fits: Array = pool.filter(func(n): return (n.begins_with("floor_lamp") and by_seat) or (n == "boxes" and style_of(m) in ["rough", "shop"] and corner) or ((n.begins_with("plant") or n.begins_with("palm") or n.begins_with("tree")) and (corner or by_window)))
+		var lit: bool = _near_type(m, p.x, p.y, ["lamp"], 3) or m.dress_floor.any(func(df): return str(df.n).begins_with("floor_lamp") and absi(int(df.x) - p.x) + absi(int(df.y) - p.y) <= 3)
+		var fits: Array = pool.filter(func(n): return (n.begins_with("floor_lamp") and by_seat and not lit) or (n == "boxes" and style_of(m) in ["rough", "shop"] and corner) or ((n.begins_with("plant") or n.begins_with("palm") or n.begins_with("tree")) and (corner or by_window)))
 		if want_small > 0 and not small.is_empty() and by_bed and r.randf() < 0.4:
 			m.dress_floor.append({"n": small[r.randi() % small.size()], "x": p.x, "y": p.y})
 			blocked[p] = true

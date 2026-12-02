@@ -54,23 +54,24 @@ SCYTHE_PAL = {
 
 
 def scythe_held(wid):
+    """Dec 2 (Daniel: the blade bent too far back): a long pole with the blade set at the top, standing out at a
+    near right angle and curving only a little, like a real scythe."""
     cells = {}
-    # the blade: a crescent along the top, sweeping back from the pole to a point
-    for x in range(12, 22): cells[(x, 2)] = "c"
-    for x in range(9, 12): cells[(x, 3)] = "c"
-    for x in range(12, 20): cells[(x, 3)] = "e"
-    for x in range(20, 22): cells[(x, 3)] = "x"
-    for x in range(7, 9): cells[(x, 4)] = "c"
-    for x in range(9, 12): cells[(x, 4)] = "e"
-    cells[(6, 5)] = "c"
-    for x in range(7, 9): cells[(x, 5)] = "e"
-    cells[(6, 6)] = "e"
-    # the pole, rising from the grip in the bottom left
-    pole = {4: (19, 21), 5: (18, 20), 6: (16, 19), 7: (15, 17), 8: (13, 16), 9: (10, 13), 10: (7, 10), 11: (5, 7), 12: (4, 5)}
-    for y, (a, b) in pole.items():
-        for x in range(a, b): cells[(x, y)] = "d"
-    for y in (11, 12, 13):
+    # the pole, from the grip (bottom left) up to the top
+    for i in range(15):
+        x = 2 + i
+        y = round(13 - i * 9 / 14)
+        cells[(x, y)] = "d"
+        cells[(x, y + 1)] = "d" if i < 11 else "b"
+    for y in (11, 12, 13, 14):
         for x in range(1, 4): cells[(x, y)] = "b"
+    cells[(9, 9)] = "b"; cells[(9, 10)] = "b"      # the hand peg on the pole
+    # the blade: from the top of the pole out and down, a gentle curve with a bright edge
+    pts = [(17, 3), (18, 4), (19, 5), (20, 6), (20, 7), (21, 8), (21, 9), (21, 10), (22, 11), (22, 12)]
+    for i, (x, y) in enumerate(pts):
+        cells[(x, y)] = "c"
+        cells[(x - 1, y)] = "e" if i > 0 else "c"
+    cells[(16, 4)] = "x"; cells[(17, 4)] = "x"
     return _outline(_paint((24, 16), cells, SCYTHE_PAL[wid]), HELD_OUTLINE)
 
 

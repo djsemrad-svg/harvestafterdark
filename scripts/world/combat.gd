@@ -59,6 +59,7 @@ func energy_cost(wd: Dictionary) -> float:
 
 func cooldown(wd: Dictionary) -> float:
 	var aps: float = maxf(float(wd.aps), 0.1) * (1.0 + float(fxv("atk_speed", 0.0)))
+	if wd.mode == "melee": aps *= float(Balance.player.melee_speed_by_rarity.get(str(wd.get("rarity", "Normal")), 1.0))
 	return 1.0 / aps
 
 ## Called when you use the selected weapon (click, Space, or holding either).

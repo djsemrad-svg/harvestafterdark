@@ -1183,6 +1183,55 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
     beside a bed. Up to 3 rugs in a home. Standing props are never put in a doorway or a one-tile passage.
   - Known chance test: "Raised ground on 3 worlds" failed once in the full run, passed twice on rerun.
 
+### Dec 2: Daniel's third list (the mine first)
+- The mine, redone (`tools/mine_art.py`, chained last in the importer; ROGN free nodes copied to `<packs>/ROGN_Free/Nodes`):
+  - Rock walls drawn as a raised mass with a face above every floor (`WorldView._mine_wall`): LimeZu's dirt-topped
+    cliff from Modern Exteriors with its top turned to dark rock and the face recoloured per band (brown 1-10, dark
+    brown 11-20, grey stone 21-40, mossy 41-60); the two dungeon bands use the Dungeon Cellar bricks under a stone
+    frame. Pieces `mine/wall_<set>_<n|m|s|f1|f2>[_w|_e]`; a thin wall gets the rim along its top too. A soft shadow
+    at the foot of every face.
+  - Ores and gems are Qoupy's ROGN nodes (recoloured for the ones the pack lacks); plain mine rocks are its stone
+    node; the glowing crystal pickup is its amethyst node in ice blue.
+  - Floor details by band (`MapBuilder._mine_details`): pebbles, dirt, gravel, puddles, scraps of rail, dropped
+    helmets and tools in the worked mine, mushrooms in the caves, crystals and bones deeper. A rail line on the
+    longest straight run of floors 1-20 with an old cart on it (`_mine_rails`). A miners' camp by the ladder on
+    floors 1-20 (planks or rebar, toolbox, barrels, crates, firewood, lantern, bucket, shovel; a floodlight on floor 1
+    if it fits; `_mine_camp`). Boulders, a stone spire and loose stones standing in open ground (`_mine_scenery`), a
+    skeleton now and then below floor 10. Standing props are `dress_floor` pictures (`decor/mine_*`, `w` = tiles
+    wide) and never cut any floor off (`_mine_block_ok`).
+  - The lift: LimeZu's subway lift doors (Daniel picked them over a rusted cage I drew), two tiles wide,
+    set against the rock face near the ladder (`_place_lift`). On the Ridge it stands in the cliff beside the mine
+    mouth; older saves get the wide one on load (`Game._fix_lift`).
+  - The Ridge's rock wall is LimeZu's earth cliff with grass on top (`WorldView._cliff`); the mine mouth lost its
+    grey box (timbered opening with a rock rim). Screenshot mode `mine2` (env FLOORS); test `run_mine_look`.
+- Holding the button keeps working (`World._repeat_tool`): axe, pickaxe and scythe repeat while held; the hoe and can
+  too until they're upgraded (then holding charges them). Melee weapons already repeated. Each tool tier swings 5%
+  faster (`Balance.player.tool_speed_per_tier`); melee weapons attack 4 / 8 / 12% faster at Rare / Epic / Legendary
+  (`melee_speed_by_rarity`).
+- Hits: pickaxe and axe power by tier 1, 1.5, 2, 3, 4, 5 (`Balance.mining.tool_power`). Mine rock 3, ore 4, gem 5,
+  Unusual Stone rock 4, all x1.5 more every 20 floors (floors 81-100 x3; `depth_hp_step`). Field rocks 3 (was 2),
+  trees 10 and pines 11 (were 8 and 9). Basic pickaxe on floor 1: rock 3 hits, ore 4; Aurium on floor 90: rock 2.
+- Scythe: the held picture redrawn with the blade standing out at nearly a right angle and only a slight curve
+  (`tools/weapon_touchups.scythe_held`; none of the packs has a better scythe, LimeZu has none).
+- Town watch fires are LimeZu's animated campfire (`WorldView.ANIMATED` can borrow another type's frames), each with
+  a woodpile beside it (`firewood_pile`, Camping cut wood; town layout `town_v4`), and two townsfolk warm their hands
+  at two of the fires each day (`Townsfolk` role `fireside`). Screenshot mode `watchfire`.
+- Moving furniture: worked with real clicks in a test (`decorate_real` screenshot mode presses G and clicks), so the
+  fix is about showing it: a white grid over the floor while it's on, a line at the top of the screen saying what to
+  do or why a spot is red ("it blocks the door", "it blocks something you use", "it would block the way"), and a
+  new rule: a spot is red if it leaves a bed, stove, fridge, chest or other thing you use with no open side
+  (`Decorate._blocks_use`, `why_not`, `hint`).
+- Homes laid out like real homes (`Districts` house, house2-4, `ROOM_VER` 3): a kitchen with its table and chairs,
+  a bedroom, a living area with a chair, a lamp beside it against the wall and a rug; desks and shelves against
+  walls; no barrels; nothing by the front door. The dresser keeps standing props 4 tiles from a door and adds no
+  floor lamp where a lamp already stands. Town homes use the same layouts.
+- Map tab: region names wrap inside their region; the list beside the map scrolls (always-visible bar); shops open
+  every day say so (the tavern said "closed .").
+- Tests: `run_mine_look` added; the tool tests use the new hit counts. Full run 493 / 494: "Real Shelter: the tarps
+  come down" failed once and passed twice on rerun (chance). New screenshot modes `mine2`, `watchfire`,
+  `decorate_real`; `swing` takes SWING_ONLY and SWING_TIER; `homes` takes ALL_HOMES.
+- Not done: the scythe's upgraded inventory icons are still the item pack's tight hooks (only the swing was redrawn).
+
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).
 1. Terrain with height: done Nov 22 (two passes, see above).

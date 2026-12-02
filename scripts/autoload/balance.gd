@@ -27,6 +27,8 @@ var player := {
 	"max_energy": 120,
 	"start_money": 500,
 	"swing_sec": 0.26,
+	"tool_speed_per_tier": 0.05,      # Dec 2: each tool upgrade swings 5% faster (Aurium, tier 5: 25%)
+	"melee_speed_by_rarity": {"Normal": 1.0, "Rare": 1.04, "Epic": 1.08, "Legendary": 1.12},
 	"farm_swing_sec": 0.38,      # axe, pickaxe, hoe and watering can: the farmer poses need a little longer
 	"iframes_sec": 1.1,
 }
@@ -223,7 +225,12 @@ var armor := {"armor_k": 60.0}
 
 var mining := {
 	"ladder_chance_per_rock": 0.035,
-	"lift_every": 10,          # a lift on floor 1 and every 10th floor
+	"lift_every": 10,
+	# Dec 2 (Daniel): how hard a pickaxe or axe hits, by tool tier (basic, copper, iron, silver, gold, Aurium), and how
+	# much tougher mine rock gets every 20 floors (1-20 x1, 21-40 x1.5 ... 81-100 x3)
+	"tool_power": [1.0, 1.5, 2.0, 3.0, 4.0, 5.0],
+	"depth_hp_step": 0.5,
+	"rock_hp": 3.0, "ore_hp": 4.0, "gem_hp": 5.0, "geode_hp": 4.0,          # a lift on floor 1 and every 10th floor
 	"max_floor_phase1": 100,   # the bottom of the mine (floors 21-100 added Nov 21)
 	"loot_boxes": [1, 3],      # small loot boxes per floor, on your first visit to that floor each day
 }

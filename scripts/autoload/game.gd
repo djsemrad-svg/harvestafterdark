@@ -950,6 +950,7 @@ func build_persistent_maps() -> void:
 	Festivals.setup(maps)
 	Refugees.setup(maps)
 	Relics.migrate()
+	_fix_lift()
 	Relics.daily()
 	# older saves: clear anything sitting where a newer building now stands
 	for id in ["homestead", "town"] + Districts.DISTRICTS.keys():
@@ -971,6 +972,18 @@ func build_persistent_maps() -> void:
 ## updated signs) and clear trees and weeds off newly built roads.
 ## Saves made before the outdoor maps doubled: the farm keeps what you built and planted, moved onto the
 ## new grid; the other scaled maps are rebuilt fresh; farm buildings move with the farm.
+## Dec 2: the lift by the mine is a two-tile cage now. Older saves kept the one-tile one.
+func _fix_lift() -> void:
+	var mt: GameMap = maps.get("mountain")
+	if mt == null: return
+	for k in mt.objects.keys():
+		var o: Dictionary = mt.objects[k]
+		if o.type == "mine_lift" and int(o.get("w", 1)) == 1 and mt.get_obj(int(o.x) + 1, int(o.y)) == null:
+			var x := int(o.x); var y := int(o.y)
+			mt.remove_obj(x, y)
+			mt.add_obj(x, y, "mine_lift", {"w": 2})
+			return
+
 func _migrate_scale() -> void:
 	if int(state.get("map_scale", 0)) >= MapScale.VERSION:
 		return

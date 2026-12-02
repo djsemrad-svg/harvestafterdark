@@ -177,6 +177,51 @@ func _ready() -> void:
 		await shot("radio_blizzard")
 		get_tree().quit()
 		return
+	if only == "decorate_real":
+		# Dec 2: moving furniture with real key presses and mouse clicks, as a player would
+		main.ui.close_all()
+		Game.state.time = 720
+		Game.state.house_level = 1
+		Game.rebuild_house()
+		Game.change_map("house", 4, 7, "up", {"silent": true})
+		main.world.view.snap_camera()
+		await frames(4)
+		var ch = null
+		for kk in Game.map.objects:
+			if Game.map.objects[kk].type in ["chair", "chair_l"]: ch = Game.map.objects[kk]
+		var from := Vector2i(int(ch.x), int(ch.y))
+		var to := Vector2i(3, 6)
+		var key := func(code: int):
+			for pr in [true, false]:
+				var k := InputEventKey.new(); k.keycode = code; k.physical_keycode = code; k.pressed = pr
+				Input.parse_input_event(k)
+		var at := func(t: Vector2i) -> Vector2: return main.world.get_viewport().get_canvas_transform() * Vector2(t.x * 16 + 8, t.y * 16 + 8)
+		var win := func(t: Vector2i) -> Vector2: return get_viewport().get_screen_transform() * at.call(t)
+		var move := func(t: Vector2i):
+			Input.warp_mouse(win.call(t))
+			var mv := InputEventMouseMotion.new(); var q: Vector2 = win.call(t)
+			mv.position = q; mv.global_position = q
+			Input.parse_input_event(mv)
+		var click := func(t: Vector2i):
+			for pr in [true, false]:
+				var ev := InputEventMouseButton.new(); var q: Vector2 = win.call(t)
+				ev.button_index = MOUSE_BUTTON_LEFT; ev.pressed = pr; ev.position = q; ev.global_position = q
+				Input.parse_input_event(ev)
+		key.call(KEY_G)
+		await frames(3)
+		print("DEC on=", Decorate.on)
+		move.call(from); await frames(2)
+		print("DEC mouse_tile=", main.world.mouse_tile(), " want=", from, " screen=", get_viewport().get_screen_transform())
+		await shot("decr_1_on")
+		click.call(from); await frames(2)
+		print("DEC held=", not Decorate.held.is_empty(), " cursor=", Decorate.cursor, " from=", from)
+		move.call(to); await frames(2)
+		await shot("decr_2_held")
+		click.call(to); await frames(2)
+		print("DEC moved=", Game.map.get_obj(to.x, to.y) != null, " old=", Game.map.get_obj(from.x, from.y))
+		await shot("decr_3_placed")
+		get_tree().quit()
+		return
 	if only == "decorate":
 		# Dec 2: moving furniture at home: a chair held over a spot it fits, then over one it doesn't
 		main.ui.close_all()
@@ -791,9 +836,10 @@ func _ready() -> void:
 		main.ui.close_all()
 		Game.state.time = 640
 		var homes: Array = Game.maps.town.structures.filter(func(st): return st.get("home", false) and st.has("idx"))
-		for i in mini(2, homes.size()):
+		for i in (homes.size() if OS.get_environment("ALL_HOMES") != "" else mini(2, homes.size())):
 			Game.change_map("thome_%d" % int(homes[i].idx), 6, 8, "up", {"silent": true})
 			await frames(30)
+			print("HOME ", i, " ", Game.map.id, " ", homes[i].get("resident", homes[i].get("owner", "")), " layout=", Game.map.layout)
 			await shot("67_home_%d" % i)
 		Game.change_map("town", int(homes[0].door_x), int(homes[0].door_y) + 2, "up", {"silent": true})
 		await frames(30)
@@ -896,11 +942,14 @@ func _ready() -> void:
 		Game.change_map("town", 20, 22, "down", {"silent": true})
 		Game.enemies.clear()
 		Townsfolk.folk = []
-		for tool in (["kitchen_knife", "crowbar", "balanced_scythe", "katana", "sledgehammer"] if OS.get_environment("SWING_WEAPONS") != "" else ["scythe", "axe", "pickaxe", "watering_can", "kitchen_knife", "baseball_bat"]):
+		var swing_list: Array = (["kitchen_knife", "crowbar", "balanced_scythe", "katana", "sledgehammer"] if OS.get_environment("SWING_WEAPONS") != "" else ["scythe", "axe", "pickaxe", "watering_can", "kitchen_knife", "baseball_bat"])
+		if OS.get_environment("SWING_ONLY") != "": swing_list = Array(OS.get_environment("SWING_ONLY").split(","))
+		var swing_tier := int(OS.get_environment("SWING_TIER")) if OS.get_environment("SWING_TIER") != "" else 0
+		for tool in swing_list:
 			for dir in ["down", "up", "left", "right"]:
 				for pr in [0.0, 0.2, 0.35, 0.5, 0.6, 0.8]:
 					Game.player.dir = dir
-					var sw := {"t": pr * 1000.0, "dur": 1000.0, "tool": tool, "tier": 0, "applied": true, "apply": func(): pass}
+					var sw := {"t": pr * 1000.0, "dur": 1000.0, "tool": tool, "tier": swing_tier, "applied": true, "apply": func(): pass}
 					if Data.weapons.has(tool): sw.weapon = tool; sw.tool = "club"
 					Game.player.swing = sw
 					await frames(2)
@@ -1908,6 +1957,52 @@ func _ready() -> void:
 				Townsfolk.talk(f)
 		await frames(90)
 		await shot("56_dialogic")
+		get_tree().quit()
+		return
+	if only == "watchfire":
+		# the town's watch fires (Dec 2): animated fire, woodpile, people warming their hands; two frames apart
+		main.ui.close_all()
+		main.ui.visible = false
+		Game.state.weather = "sun"
+		Game.state.time = int(OS.get_environment("WF_TIME")) if OS.get_environment("WF_TIME") != "" else 1110
+		Game.change_map("town", 30, 30, "down", {"silent": true})
+		Townsfolk.refresh(Game.map)
+		var fires := []
+		for kk in Game.map.objects:
+			if Game.map.objects[kk].type == "watch_fire": fires.append(Game.map.objects[kk])
+		var n := 0
+		for f in fires:
+			var near := Townsfolk.folk.filter(func(p): return str(p.role) == "fireside" and p.pos.distance_to(Vector2(int(f.x) * 16, int(f.y) * 16)) < 64)
+			if near.is_empty() and n > 0: continue
+			Game.player.pos = Vector2(int(f.x) * 16 + 8, int(f.y) * 16 + 72)
+			Game.enemies.clear(); main.world.view.snap_camera()
+			await frames(12)
+			await shot("59_watchfire_%d_a" % n)
+			await frames(5)
+			await shot("59_watchfire_%d_b" % n)
+			n += 1
+			if n >= 2: break
+		get_tree().quit()
+		return
+	if only == "mine2":
+		# the redone mine (Dec 2): floors from every band, then the lift by the mine on the Ridge
+		main.ui.close_all()
+		main.ui.visible = false
+		var fls: Array = [1, 10, 15, 30, 50, 70, 90]
+		if OS.get_environment("FLOORS") != "": fls = Array(OS.get_environment("FLOORS").split(",")).map(func(f): return int(f))
+		for fl in fls:
+			Game.state.mine.box_days = {}
+			Game.change_map("mine", 0, 0, "down", {"silent": true, "floor": fl})
+			Game.enemies.clear()
+			Game.player.iframes = 999.0
+			main.world.view.snap_camera()
+			await frames(30)
+			await shot("58_mine_%d" % fl)
+		Game.state.time = 720
+		Game.change_map("mountain", 23, 7, "up", {"silent": true})
+		Game.enemies.clear(); main.world.view.snap_camera()
+		await frames(20)
+		await shot("58_mine_ridge")
 		get_tree().quit()
 		return
 	if only == "depths":

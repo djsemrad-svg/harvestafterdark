@@ -411,13 +411,13 @@ func run_all() -> void:
 
 	at("homestead", 20, 24, "right"); clear_tile(hm, 21, 24); hm.add_obj(21, 24, "rock")
 	var s0: int = G.count_item("stone")
-	use("pickaxe"); use("pickaxe")
+	use("pickaxe"); use("pickaxe"); use("pickaxe")      # Dec 2: field rocks take 3 hits with the basic pickaxe
 	tick(1500)
 	check("Tools: pickaxe breaks rock and stone drops are collected", hm.get_obj(hm.dt(21, 24).x, hm.dt(21, 24).y) == null and G.count_item("stone") > s0, "stone=%d" % G.count_item("stone"))
 
 	at("homestead", 20, 26, "right"); clear_tile(hm, 21, 26); hm.add_obj(21, 26, "tree")
 	var w0: int = G.count_item("wood")
-	for i in 8:
+	for i in 10:      # Dec 2: trees take 10 hits with the basic axe
 		G.state.energy = 100.0
 		use("axe")
 	tick(1500)
@@ -671,7 +671,7 @@ func run_all() -> void:
 
 	hm = G.maps.homestead
 	at("homestead", 18, 27, "right")
-	for i in 6:
+	for i in 8:      # Dec 2: copper hits 1.5, so the boulder (10) takes 7
 		if hm.get_obj(hm.dt(19, 27).x, hm.dt(19, 27).y) == null: break
 		G.state.energy = 100.0
 		use("pickaxe")
@@ -1360,6 +1360,7 @@ func run_all() -> void:
 	run_keys_and_fx()
 	run_dialogic()
 	run_mine_depths()
+	run_mine_look()
 
 # ---------------------------------------------------------------- weapons, gear and the infected
 func arena(mode := "adventure") -> void:
@@ -4210,6 +4211,52 @@ func run_mine_depths() -> void:
 		no_way.is_empty() and tiles_ok and boxes >= 1 and boxes2 == 0 and chest != null and paid and not chest_again and legend and tough and lift1,
 		"no_way=%s tiles=%s boxes=%d again=%d chest=%s paid=%s chest_again=%s legend=%s tough=%s lift1=%s" % [no_way, tiles_ok, boxes, boxes2, chest != null, paid, chest_again, legend, tough, lift1])
 
+## The redone mine (Dec 2): wall pictures for every band, props that never cut floor off, a rail line and camp on
+## the worked floors, the lift against the rock face, and the Ridge's lift two tiles wide.
+func run_mine_look() -> void:
+	var G = Game
+	start("adventure", 2)
+	var cut := []
+	var props := 0
+	var rails := 0
+	var lift_wall := 0
+	var lift_floors := 0
+	for fl in [1, 3, 10, 14, 20, 30, 50, 70, 90]:
+		for visit in 3:
+			var m: GameMap = MapBuilder.mine_floor(fl, int(G.state.seed) + visit, int(G.state.day), visit)
+			props += m.dress_floor.size()
+			for kk in m.decor:
+				if str(m.decor[kk]).begins_with("rail_"): rails += 1
+			# every floor tile reachable from the ladder through floor that isn't solid scenery (rocks can be broken)
+			var seen := {m.entry: true}
+			var q := [m.entry]
+			while not q.is_empty():
+				var c: Vector2i = q.pop_back()
+				for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var nb: Vector2i = c + d
+					if seen.has(nb) or not m.tile_at(nb.x, nb.y).begins_with("mfloor") or m.solid_mask[nb.y * m.w + nb.x]: continue
+					var o = m.objects.get(GameMap.k(nb.x, nb.y))
+					if o != null and o.type in ["mine_lift", "part"]: continue
+					seen[nb] = true
+					q.append(nb)
+			for t in m.floor_tiles:
+				var o2 = m.objects.get(GameMap.k(t.x, t.y))
+				if o2 != null and o2.type in ["mine_lift", "part"]: continue
+				if not m.solid_mask[t.y * m.w + t.x] and not seen.has(t): cut.append([fl, t]); break
+			for kk in m.objects:
+				if m.objects[kk].type == "mine_lift":
+					lift_floors += 1
+					if int(m.objects[kk].get("w", 1)) == 2: lift_wall += 1
+	var pics := true
+	for ws in ["mwall", "mwall2", "mwall3", "mwall4", "mwall5", "mwall6"]:
+		for pc in ["n", "m", "s", "f2", "f2_w", "f2_e"]:
+			if Art.override("mine/wall_%s_%s.png" % [ws, pc]) == null: pics = false
+	G.change_map("mountain", 23, 7, "up", {"silent": true})
+	var ridge = G.map.get_obj(23, 5)
+	check("Mine look: wall pictures for every band, props and rails on the floors, the lift set against the rock, nothing cut off",
+		pics and cut.is_empty() and props > 20 and rails > 20 and lift_floors > 0 and lift_wall * 2 >= lift_floors and ridge != null and ridge.type == "mine_lift" and int(ridge.get("w", 1)) == 2,
+		"pics=%s cut=%s props=%d rails=%d lifts=%d/%d ridge=%s" % [pics, cut.slice(0, 3), props, rails, lift_wall, lift_floors, ridge])
+
 ## The Curio Cabinet (Nov 22): relics, Mabel's shop, the cabinets and the metal and gem wall.
 func run_curio() -> void:
 	var G = Game
@@ -4606,7 +4653,7 @@ func run_limezu() -> void:
 		if G.maps.town.objects[kk].type == "planter": planters += 1
 	check("Brightwater's square has Serene Village flower boxes", planters >= 3, "planters=%d" % planters)
 	# saves made before Nov 22 get the new rooms: an older layout name means a fresh room
-	check("Changed rooms carry a new layout version so older saves rebuild them", G.maps.mh_police.layout == "police_v2" and G.maps.mh_house1.layout.ends_with("_v2") and G.maps.ind_scrap.layout == "office")
+	check("Changed rooms carry a new layout version so older saves rebuild them", G.maps.mh_police.layout == "police_v2" and G.maps.mh_house1.layout.ends_with("_v3") and G.maps.ind_scrap.layout == "office")
 
 
 func run_aimfx() -> void:

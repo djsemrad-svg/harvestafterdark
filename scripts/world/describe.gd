@@ -63,6 +63,7 @@ const LINES := {
 	"road_crack": "A crack in the road, with weeds pushing through.",
 	"ration_stall": "The ration stall. Everyone gets their share.",
 	"watch_fire": "A watch fire. Someone keeps it fed all night.",
+	"firewood_pile": "Split logs for the watch fire, stacked to keep dry.",
 	"garden_bed": "A garden bed.",
 	# shops, homes and offices
 	"counter": "A counter.",

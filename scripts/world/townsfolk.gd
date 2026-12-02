@@ -8,7 +8,7 @@ extends RefCounted
 ## Who lives where. "repair" stands at a barricade, sandbag or rubble pile; "guard" at a gate; "chat" in
 ## pairs; "walk" wanders. Camps gather around a campfire.
 const PLACES := {
-	"town": {"repair": 3, "chat": 2, "walk": 3, "tend": 3, "patrol": 2, "queue": 1, "drill": 1},      # plus an armed guard at every road in (TownDress.POSTS)
+	"town": {"repair": 3, "chat": 2, "walk": 3, "tend": 3, "patrol": 2, "queue": 1, "drill": 1, "fireside": 4},      # plus an armed guard at every road in (TownDress.POSTS)
 	"residential": {"camp": 3},
 	"riverlands": {"camp": 2},
 	# shoppers and patients: they browse the shop floor, away from the counter
@@ -45,6 +45,8 @@ const LINES := {
 		"Don't mind me, I'm waiting my turn.", "Good to have somewhere warm to stand for a minute."],
 	"walk": ["Busy day. Busy every day, now.", "Morning. Or afternoon? I've stopped keeping track.",
 		"Mind the road, the carts don't stop for anybody.", "Nice to see a new face that isn't chewing on anything."],
+	"fireside": ["Cold one tonight. Come warm your hands.", "We take turns keeping it fed. Nobody sleeps on watch.",
+		"Fire keeps them back, mostly. Mostly.", "Grab a log off the pile if you're staying."],
 	"camp": ["Sit a minute if you like. The fire's warm.", "We'll move on when the roads clear. If they clear.",
 		"Brightwater's got walls? Maybe we'll head that way.", "Got any spare food? No? That's all right."],
 }
@@ -85,13 +87,14 @@ static func refresh(m: GameMap) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash("%s|%d|%d" % [m.id, int(Game.state.seed), _day])
 	var used := {}
-	var anchors := {"repair": [], "guard": [], "camp": [], "tend": [], "queue": [], "drill": []}
+	var anchors := {"repair": [], "guard": [], "camp": [], "tend": [], "queue": [], "drill": [], "fire": []}
 	for kk in m.objects:
 		var o: Dictionary = m.objects[kk]
 		match str(o.type):
 			"sandbags", "barricade", "rubble", "fence": anchors.repair.append(o)
 			"district_gate": anchors.guard.append(o)
 			"campfire_ring", "campfire": anchors.camp.append(o)
+			"watch_fire": anchors.fire.append(o)
 			"garden_bed": anchors.tend.append(o)
 			"ration_stall": anchors.queue.append(o)
 			"range_target": anchors.drill.append(o)
@@ -219,6 +222,18 @@ static func refresh(m: GameMap) -> void:
 					var spot := _random_spot(m, r, used, ["pave", "road"])
 					if spot.x < 0: continue
 					folk.append(_make(r, "walk", spot, "down"))
+				"fireside":
+					# two people warming their hands at a watch fire, at two of the fires each day (Dec 2)
+					if anchors.fire.is_empty(): continue
+					anchors.fire.sort_custom(func(a1, b1): return int(a1.x) * 1000 + int(a1.y) < int(b1.x) * 1000 + int(b1.y))
+					var fo: Dictionary = anchors.fire[(i / 2 + _day) % anchors.fire.size()]
+					var off2: Vector2i = [Vector2i(-1, 1), Vector2i(1, 1), Vector2i(-1, 0), Vector2i(1, 0)][i % 2 + (2 if r.randf() < 0.3 else 0)]
+					var spot := _free_near(m, int(fo.x) + off2.x, int(fo.y) + off2.y, r, used)
+					if spot.x < 0: continue
+					var dx2 := int(fo.x) - spot.x
+					var dy2 := int(fo.y) - spot.y
+					var dir2 := ("right" if dx2 > 0 else "left") if absi(dx2) >= absi(dy2) else ("down" if dy2 > 0 else "up")
+					folk.append(_make(r, "fireside", spot, dir2))
 				"camp":
 					if anchors.camp.is_empty(): continue
 					var c: Dictionary = anchors.camp[0]
@@ -417,7 +432,7 @@ static func update(dt: float) -> void:
 			match f.role:
 				"refugee", "arrival":
 					Game.emote(f, ["dots", "sweat", "dots", "question"][(int(f.seed) + int(Game.state.time)) % 4], 1.6)
-				"chat", "camp", "crowd":
+				"chat", "camp", "crowd", "fireside":
 					Game.emote(f, EMOTES[(int(f.seed) + int(Game.state.time)) % EMOTES.size()], 1.6)
 				"guard":
 					if f.has("post"):

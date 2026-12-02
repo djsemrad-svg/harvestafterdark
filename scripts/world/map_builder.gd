@@ -420,7 +420,7 @@ static func mountain(world_seed: int) -> GameMap:
 	m.ellipse(8, 15, 6.4, 5.2, "sand")
 	m.ellipse(8, 15, 5.2, 4.1, "water")
 	m.add_structure({"kind": "mine", "x": 17, "y": 2, "w": 5, "h": 3, "door_x": 19, "door_y": 4, "warp": {"to": "mine", "floor": 1}})
-	m.add_obj(23, 5, "mine_lift")
+	m.add_obj(23, 5, "mine_lift", {"w": 2})
 	m.add_obj(15, 5, "sign", {"text": "OLD MINE. Enter at your own risk. -Ines"})
 	for y in range(12, 19):
 		m.add_obj(39, y, "rubble")
@@ -537,11 +537,10 @@ static func mine_floor(floor_n: int, world_seed: int, day: int, visit: int) -> G
 	m.entry = entry
 	m.add_obj(entry.x, entry.y, "ladder_up")
 	if floor_n % Balance.mining.lift_every == 0 or floor_n == 1:
-		for t in tiles:
-			if abs(t.x - entry.x) + abs(t.y - entry.y) == 2 and not m.objects.has(GameMap.k(t.x, t.y)) and t != entry + Vector2i(0, 1):
-				m.add_obj(t.x, t.y, "mine_lift")
-				break
+		_place_lift(m, tiles, entry)
 	var rocks := []
+	var tough: float = 1.0 + Balance.mining.depth_hp_step * ((floor_n - 1) / 20)      # tougher every 20 floors
+	var MB: Dictionary = Balance.mining
 	for t in m.floor_tiles:
 		if abs(t.x - entry.x) <= 1 and abs(t.y - entry.y) <= 1:
 			continue
@@ -552,13 +551,13 @@ static func mine_floor(floor_n: int, world_seed: int, day: int, visit: int) -> G
 			var v2 := r.randf()
 			var o: Dictionary
 			if v2 < band.ore_chance:
-				o = m.add_obj(t.x, t.y, "ore_rock", {"ore": weighted(r, band.ores).id, "palette": band.palette})
+				o = m.add_obj(t.x, t.y, "ore_rock", {"ore": weighted(r, band.ores).id, "palette": band.palette, "hp": MB.ore_hp * tough})
 			elif v2 < band.ore_chance + band.geode_chance:
-				o = m.add_obj(t.x, t.y, "geode_rock", {"geode": band.geode, "palette": band.palette})
+				o = m.add_obj(t.x, t.y, "geode_rock", {"geode": band.geode, "palette": band.palette, "hp": MB.geode_hp * tough})
 			elif v2 < band.ore_chance + band.geode_chance + band.gem_chance:
-				o = m.add_obj(t.x, t.y, "ore_rock", {"ore": band.gems[r.randi() % band.gems.size()], "palette": band.palette, "hp": 5})
+				o = m.add_obj(t.x, t.y, "ore_rock", {"ore": band.gems[r.randi() % band.gems.size()], "palette": band.palette, "hp": MB.gem_hp * tough})
 			else:
-				o = m.add_obj(t.x, t.y, "rock", {"palette": band.palette, "hp": 2 + floor_n / 5})
+				o = m.add_obj(t.x, t.y, "rock", {"palette": band.palette, "hp": MB.rock_hp * tough})
 			rocks.append(o)
 		elif v < band.rock_density + 0.012:
 			m.add_obj(t.x, t.y, "crystal")
@@ -586,10 +585,61 @@ static func mine_floor(floor_n: int, world_seed: int, day: int, visit: int) -> G
 			if sp.type != "boss_foreman": sp.power = float(band.power); sp.tint = str(band.tint)
 	return m
 
-## Details from Daniel's Selected Assets pack: lanterns (they light the tunnel), timber props, lichen and
-## seeps on the rock face; cracks, gravel, fungi, salt, webs and rusted rail on the floor; now and then an
-## old ore cart in an open spot. Pictures live in art/mine/; only the cart is an object.
+## The lift (Dec 2): a two-tile cage set against the rock face near the ladder, so it stands in the wall like a
+## real shaft. Falls back to one tile two steps from the ladder.
+static func _place_lift(m: GameMap, tiles: Array, entry: Vector2i) -> void:
+	var near := tiles.duplicate()
+	near.sort_custom(func(a, b): return absi(a.x - entry.x) + absi(a.y - entry.y) < absi(b.x - entry.x) + absi(b.y - entry.y))
+	for t in near:
+		var d := absi(t.x - entry.x) + absi(t.y - entry.y)
+		if d < 2 or d > 8: continue
+		var ok := true
+		for i in 2:
+			var c := Vector2i(t.x + i, t.y)
+			if not m.tile_at(c.x, c.y).begins_with("mfloor") or m.objects.has(GameMap.k(c.x, c.y)) or c == entry or c == entry + Vector2i(0, 1): ok = false
+			if not m.tile_at(c.x, c.y - 1).begins_with("mwall") or not m.tile_at(c.x, c.y + 1).begins_with("mfloor"): ok = false
+		if ok and _mine_block_ok(m, [t, t + Vector2i(1, 0)], entry):
+			m.add_obj(t.x, t.y, "mine_lift", {"w": 2})
+			return
+	for t in tiles:
+		if abs(t.x - entry.x) + abs(t.y - entry.y) == 2 and not m.objects.has(GameMap.k(t.x, t.y)) and t != entry + Vector2i(0, 1):
+			m.add_obj(t.x, t.y, "mine_lift")
+			return
+
+## True when making these floor tiles solid still leaves every floor tile reachable from the ladder (rocks can be
+## broken, so they don't count).
+static func _mine_block_ok(m: GameMap, cells: Array, entry: Vector2i) -> bool:
+	var block := {}
+	for c in cells: block[c] = true
+	var count := func(extra: Dictionary) -> int:
+		var seen := {entry: true}
+		var q := [entry]
+		while not q.is_empty():
+			var c: Vector2i = q.pop_back()
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var nb: Vector2i = c + d
+				if seen.has(nb) or extra.has(nb) or not m.tile_at(nb.x, nb.y).begins_with("mfloor") or m.solid_mask[nb.y * m.w + nb.x]: continue
+				var o = m.objects.get(GameMap.k(nb.x, nb.y))
+				if o != null and o.type in ["mine_lift", "part"]: continue
+				seen[nb] = true
+				q.append(nb)
+		return seen.size()
+	return count.call(block) + cells.size() >= count.call({})
+
+## Details (Dec 2, Daniel: "the mine needs WAY more detail"). Pictures from tools/mine_art.py (LimeZu props, ROGN
+## stones) and Daniel's Selected Assets (lanterns, timber, lichen, seeps, gravel, webs, carts).
+## - On the rock face: lanterns (they light the tunnel), timber props in the worked mine, lichen or seeps.
+## - On the floor: pebbles, dirt, puddles, gravel, scraps of rail, and by depth band left tools and helmets (the
+##   worked mine), mushrooms (caves), crystals (deep), bones now and then.
+## - A rail line along the longest straight run of floor in the worked mine (floors 1-20), with an ore cart on it.
+## - The miners' camp by the ladder on the worked floors: stacked planks or rebar, a toolbox, barrels, crates,
+##   firewood, a standing lantern; a floodlight on floor 1.
+## - Big boulders and a stone spire standing in open ground deeper down.
+## Standing props go against the rock face (nothing can be behind them) and never cut any floor off.
 static func _mine_details(m: GameMap, r: RandomNumberGenerator, entry: Vector2i, deep: bool) -> void:
+	var fl: int = m.floor_n
+	var worked := fl <= 20
+	var cave := fl > 20 and fl <= 60
 	for y in range(1, m.h - 1):
 		for x in range(1, m.w - 1):
 			var t := m.tile_at(x, y)
@@ -599,27 +649,132 @@ static func _mine_details(m: GameMap, r: RandomNumberGenerator, entry: Vector2i,
 				if f < 0.05:
 					m.decor[k] = "mine_lantern"
 					m.lights.append({"x": x, "y": y + 1, "r": 46})
-				elif f < 0.10: m.decor[k] = "timber_support"
-				elif f < 0.15: m.decor[k] = "wall_water_seep" if deep else "wall_lichen"
-			elif t.begins_with("mfloor") and not m.objects.has(k) and Vector2i(x, y) != entry and r.randf() < 0.08:
+				elif f < 0.10 and worked: m.decor[k] = "timber_support"
+				elif f < 0.16: m.decor[k] = "wall_water_seep" if deep else "wall_lichen"
+			elif t.begins_with("mfloor") and not m.objects.has(k) and Vector2i(x, y) != entry and r.randf() < 0.16:
 				var by_wall := false
 				for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1)]:
 					if m.tile_at(x + d.x, y + d.y).begins_with("mwall"): by_wall = true
-				var pool: Array = ["floor_gravel", "salt_stones", "rail_scrap"]
-				pool.append("crystal_scatter" if deep else "small_fungi")
-				if by_wall: pool.append("web_patch")
+				var peb := "pebbles_grey" if deep else "pebbles"
+				var pool: Array = [peb, peb, "dirt_clods", "floor_gravel"]
+				if worked: pool.append_array(["dirt_pile", "rail_scrap", "rail_broken", "salt_stones"])
+				if worked and r.randf() < 0.25: pool.append_array(["helmet", "pick_lying", "shovel_lying"])
+				if deep: pool.append_array(["puddle", "crystal_scatter"])
+				if cave: pool.append_array(["mushrooms", "mushrooms2", "small_fungi"])
+				if fl > 10 and r.randf() < 0.15: pool.append_array(["skull", "ribs"])
+				if by_wall: pool.append_array(["web_patch", "dirt_mound"])
 				m.decor[k] = pool[r.randi() % pool.size()]
-	if r.randf() < 0.45:
-		var open := m.floor_tiles.filter(func(t):
-			if absi(t.x - entry.x) + absi(t.y - entry.y) < 6: return false
-			for j in [-1, 0, 1]:
-				for i in [-1, 0, 1]:
-					if not m.tile_at(t.x + i, t.y + j).begins_with("mfloor") or m.objects.has(GameMap.k(t.x + i, t.y + j)): return false
-			return true)
-		if not open.is_empty():
-			var c: Vector2i = open[r.randi() % open.size()]
+	if worked:
+		_mine_rails(m, r, entry)
+		_mine_camp(m, r, entry)
+	elif r.randf() < 0.45:
+		_mine_cart(m, r, entry)
+	_mine_scenery(m, r, entry)
+
+static func _mine_cart(m: GameMap, r: RandomNumberGenerator, entry: Vector2i) -> void:
+	var open := m.floor_tiles.filter(func(t):
+		if absi(t.x - entry.x) + absi(t.y - entry.y) < 6: return false
+		for j in [-1, 0, 1]:
+			for i in [-1, 0, 1]:
+				if not m.tile_at(t.x + i, t.y + j).begins_with("mfloor") or m.objects.has(GameMap.k(t.x + i, t.y + j)): return false
+		return true)
+	if not open.is_empty():
+		var c: Vector2i = open[r.randi() % open.size()]
+		m.add_obj(c.x, c.y, "mine_cart")
+		m.decor.erase(GameMap.k(c.x, c.y))
+
+## The longest straight run of floor (at least 6 tiles, across or down) gets a track; an old cart stands on it.
+static func _mine_rails(m: GameMap, r: RandomNumberGenerator, entry: Vector2i) -> void:
+	var best := []
+	for horiz in [true, false]:
+		var a := m.h if horiz else m.w
+		var b := m.w if horiz else m.h
+		for i in range(1, a - 1):
+			var run := []
+			for j in range(1, b):
+				var c := Vector2i(j, i) if horiz else Vector2i(i, j)
+				var o = m.objects.get(GameMap.k(c.x, c.y))
+				if m.tile_at(c.x, c.y).begins_with("mfloor") and c != entry and (o == null or o.type in ["rock", "ore_rock"]):
+					run.append(c)
+				else:
+					if run.size() > best.size(): best = run.duplicate()
+					run = []
+	if best.size() < 6:
+		_mine_cart(m, r, entry)
+		return
+	var horiz: bool = best[0].y == best[1].y
+	for c in best:
+		m.decor[GameMap.k(c.x, c.y)] = "rail_h" if horiz else "rail_v"
+	if r.randf() < 0.7:
+		var c: Vector2i = best[r.randi_range(1, best.size() - 2)]
+		var o = m.objects.get(GameMap.k(c.x, c.y))
+		if o == null or o.type == "rock":
+			m.remove_obj(c.x, c.y)
 			m.add_obj(c.x, c.y, "mine_cart")
-			m.decor.erase(GameMap.k(c.x, c.y))
+
+## Standing props against the rock face. "w" is how many tiles the picture covers.
+static func _mine_prop(m: GameMap, c: Vector2i, n: String, entry: Vector2i, w := 1, light := 0) -> bool:
+	var cells := []
+	for i in w:
+		var t := Vector2i(c.x + i, c.y)
+		if not m.tile_at(t.x, t.y).begins_with("mfloor") or m.objects.has(GameMap.k(t.x, t.y)) or m.solid_mask[t.y * m.w + t.x]: return false
+		if t == entry or t == entry + Vector2i(0, 1) or not m.tile_at(t.x, t.y - 1).begins_with("mwall"): return false
+		cells.append(t)
+	if not _mine_block_ok(m, cells, entry): return false
+	for t in cells:
+		m.solid_mask[t.y * m.w + t.x] = 1
+		m.decor.erase(GameMap.k(t.x, t.y))
+	m.dress_floor.append({"n": "mine_" + n, "x": c.x, "y": c.y, "solid": true, "w": w})
+	if light > 0: m.lights.append({"x": c.x, "y": c.y, "r": light})
+	return true
+
+static func _mine_camp(m: GameMap, r: RandomNumberGenerator, entry: Vector2i) -> void:
+	var spots := m.floor_tiles.filter(func(t): return absi(t.x - entry.x) + absi(t.y - entry.y) <= 7 and m.tile_at(t.x, t.y - 1).begins_with("mwall"))
+	spots.sort_custom(func(a, b): return absi(a.x - entry.x) + absi(a.y - entry.y) < absi(b.x - entry.x) + absi(b.y - entry.y))
+	var kit := ["planks" if r.randf() < 0.6 else "rebar", "toolbox", "barrels", "crate", "firewood", "lantern", "bucket", "shovel"]
+	if m.floor_n == 1: kit.push_front("light_tower")
+	var placed := 0
+	var want := r.randi_range(3, 5) + (1 if m.floor_n == 1 else 0)
+	for n in kit:
+		if placed >= want: break
+		var w := 3 if n == "light_tower" else (2 if n in ["planks", "rebar", "toolbox", "barrels"] else 1)
+		var lt := 70 if n == "light_tower" else (40 if n == "lantern" else 0)
+		for t in spots:
+			if _mine_prop(m, t, n, entry, w, lt):
+				placed += 1
+				break
+	# a few more crates and barrels further in
+	var far := m.floor_tiles.filter(func(t): return absi(t.x - entry.x) + absi(t.y - entry.y) > 9 and m.tile_at(t.x, t.y - 1).begins_with("mwall"))
+	for i in r.randi_range(0, 2):
+		if far.is_empty(): break
+		_mine_prop(m, far[r.randi() % far.size()], ["crate", "barrel", "crates", "log"][r.randi() % 4], entry, 1)
+
+## Scenery you walk round: boulders, a stone spire, loose stones; a skeleton against the wall now and then.
+static func _mine_scenery(m: GameMap, r: RandomNumberGenerator, entry: Vector2i) -> void:
+	var open := m.floor_tiles.filter(func(t): return absi(t.x - entry.x) + absi(t.y - entry.y) > 5)
+	for i in r.randi_range(1, 3):
+		if open.is_empty(): break
+		var c: Vector2i = open[r.randi() % open.size()]
+		var n: String = ["stones", "boulder", "spire"][r.randi() % 3] if m.floor_n > 5 else "stones"
+		var w := 3 if n == "boulder" else 2
+		var cells := []
+		var ok := true
+		for i2 in w:
+			var t := Vector2i(c.x + i2, c.y)
+			if not m.tile_at(t.x, t.y).begins_with("mfloor") or m.objects.has(GameMap.k(t.x, t.y)) or m.solid_mask[t.y * m.w + t.x] or t == entry:
+				ok = false
+			cells.append(t)
+		if n == "boulder" or n == "spire":      # tall: the row behind it must be clear too, so nothing hides
+			for t in cells:
+				if m.objects.has(GameMap.k(t.x, t.y - 1)): ok = false
+		if not ok or not _mine_block_ok(m, cells, entry): continue
+		for t in cells:
+			m.solid_mask[t.y * m.w + t.x] = 1
+			m.decor.erase(GameMap.k(t.x, t.y))
+		m.dress_floor.append({"n": "mine_" + n, "x": c.x, "y": c.y, "solid": true, "w": w})
+	if m.floor_n > 10 and r.randf() < 0.3:
+		var walls := m.floor_tiles.filter(func(t): return m.tile_at(t.x, t.y - 1).begins_with("mwall") and absi(t.x - entry.x) + absi(t.y - entry.y) > 8)
+		if not walls.is_empty(): _mine_prop(m, walls[r.randi() % walls.size()], "skeleton", entry, 1)
 
 # ---------------------------------------------------------------- pathfinding (NPCs)
 ## "avoid": extra tiles (Vector2i keys) to walk round, such as where the player is standing.
