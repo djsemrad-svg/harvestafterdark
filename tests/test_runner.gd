@@ -96,6 +96,10 @@ func clear_around() -> void:
 				Game.map.remove_obj(pt.x + dx, pt.y + dy)
 			if not Game.map.tile_at(pt.x + dx, pt.y + dy) in ["mfloor", "mfloor2"]:
 				Game.map.set_tile(pt.x + dx, pt.y + dy, "mfloor")
+			if Game.map.in_bounds(pt.x + dx, pt.y + dy):      # the mine's standing props (Dec 2) are solid too
+				Game.map.solid_mask[(pt.y + dy) * Game.map.w + pt.x + dx] = 0
+	var px := pt
+	Game.map.dress_floor = Game.map.dress_floor.filter(func(df): return absi(int(df.x) - px.x) > 4 or absi(int(df.y) - px.y) > 2)
 
 func close_all() -> void:
 	U.close_all()
@@ -4221,6 +4225,7 @@ func run_mine_look() -> void:
 	var rails := 0
 	var lift_wall := 0
 	var lift_floors := 0
+	var bad_ladder := []
 	for fl in [1, 3, 10, 14, 20, 30, 50, 70, 90]:
 		for visit in 3:
 			var m: GameMap = MapBuilder.mine_floor(fl, int(G.state.seed) + visit, int(G.state.day), visit)
@@ -4243,19 +4248,30 @@ func run_mine_look() -> void:
 				var o2 = m.objects.get(GameMap.k(t.x, t.y))
 				if o2 != null and o2.type in ["mine_lift", "part"]: continue
 				if not m.solid_mask[t.y * m.w + t.x] and not seen.has(t): cut.append([fl, t]); break
+			var has_ladder := false
 			for kk in m.objects:
 				if m.objects[kk].type == "mine_lift":
 					lift_floors += 1
 					if int(m.objects[kk].get("w", 1)) == 2: lift_wall += 1
+				if m.objects[kk].type == "ladder_up":
+					has_ladder = true
+					var lo: Dictionary = m.objects[kk]
+					if not m.tile_at(int(lo.x), int(lo.y) - 1).begins_with("mwall"): bad_ladder.append(fl)
+			var lifted: bool = fl == 1 or fl % int(Balance.mining.lift_every) == 0
+			if lifted == has_ladder: bad_ladder.append(fl)
 	var pics := true
 	for ws in ["mwall", "mwall2", "mwall3", "mwall4", "mwall5", "mwall6"]:
 		for pc in ["n", "m", "s", "f2", "f2_w", "f2_e"]:
 			if Art.override("mine/wall_%s_%s.png" % [ws, pc]) == null: pics = false
 	G.change_map("mountain", 23, 7, "up", {"silent": true})
-	var ridge = G.map.get_obj(23, 5)
-	check("Mine look: wall pictures for every band, props and rails on the floors, the lift set against the rock, nothing cut off",
-		pics and cut.is_empty() and props > 20 and rails > 20 and lift_floors > 0 and lift_wall * 2 >= lift_floors and ridge != null and ridge.type == "mine_lift" and int(ridge.get("w", 1)) == 2,
-		"pics=%s cut=%s props=%d rails=%d lifts=%d/%d ridge=%s" % [pics, cut.slice(0, 3), props, rails, lift_wall, lift_floors, ridge])
+	var ridge = G.map.get_obj(23, 4)
+	at("mountain", 23, 5, "up")      # E in front of the lift set in the cliff opens it
+	W.interact(false)
+	var opened: bool = ov() == "lift"
+	close_all()
+	check("Mine look: wall pictures for every band, props and rails on the floors, the lift set against the rock, nothing cut off; the ladder stands against a back wall and lift floors have no ladder",
+		pics and cut.is_empty() and props > 20 and rails > 20 and lift_floors > 0 and lift_wall * 2 >= lift_floors and ridge != null and ridge.type == "mine_lift" and int(ridge.get("w", 1)) == 2 and bad_ladder.is_empty() and opened,
+		"pics=%s cut=%s props=%d rails=%d lifts=%d/%d ridge=%s ladder=%s opened=%s" % [pics, cut.slice(0, 3), props, rails, lift_wall, lift_floors, ridge, bad_ladder, opened])
 
 ## The Curio Cabinet (Nov 22): relics, Mabel's shop, the cabinets and the metal and gem wall.
 func run_curio() -> void:

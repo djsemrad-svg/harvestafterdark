@@ -194,6 +194,10 @@ static func shape_floor(m: GameMap, r: RandomNumberGenerator) -> void:
 			var t: Vector2i = far[r.randi() % far.size()]
 			m.spawns.append({"x": t.x, "y": t.y, "type": "boss_foreman"})
 		var st := Vector2i(m.entry.x + 1, m.entry.y)
+		for c in [Vector2i(m.entry.x + 1, m.entry.y), Vector2i(m.entry.x + 2, m.entry.y), Vector2i(m.entry.x - 1, m.entry.y), Vector2i(m.entry.x + 2, m.entry.y + 1)]:
+			if not m.objects.has(GameMap.k(c.x, c.y)) and m.floor_tiles.has(c):
+				st = c
+				break
 		if not m.objects.has(GameMap.k(st.x, st.y)) and m.floor_tiles.has(st):
 			m.add_obj(st.x, st.y, "sign", {"text": "A chalkboard nailed to the timbers: \"SHIFT 9. FOREMAN SAYS NOBODY GOES DOWN TILL QUOTA.\" The quota line is scratched out, over and over."})
 	# a still pool on some floors, always on the deepest

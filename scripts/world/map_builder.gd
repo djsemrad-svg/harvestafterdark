@@ -420,7 +420,7 @@ static func mountain(world_seed: int) -> GameMap:
 	m.ellipse(8, 15, 6.4, 5.2, "sand")
 	m.ellipse(8, 15, 5.2, 4.1, "water")
 	m.add_structure({"kind": "mine", "x": 17, "y": 2, "w": 5, "h": 3, "door_x": 19, "door_y": 4, "warp": {"to": "mine", "floor": 1}})
-	m.add_obj(23, 5, "mine_lift", {"w": 2})
+	m.add_obj(23, 4, "mine_lift", {"w": 2})      # Dec 2 (Daniel): set into the cliff wall, not standing in front of it
 	m.add_obj(15, 5, "sign", {"text": "OLD MINE. Enter at your own risk. -Ines"})
 	for y in range(12, 19):
 		m.add_obj(39, y, "rubble")
@@ -528,16 +528,32 @@ static func mine_floor(floor_n: int, world_seed: int, day: int, visit: int) -> G
 	var floor_set := {}
 	for t in tiles:
 		floor_set[t] = true
+	# Dec 2 (Daniel): the way in stands against a back wall (rock above it, floor in front). On lift floors the lift
+	# is the way in and out, so there's no ladder: two tiles of back wall for the lift doors, and you arrive in
+	# front of them.
+	var lift_floor: bool = floor_n % Balance.mining.lift_every == 0 or floor_n == 1
 	var start_i := int(tiles.size() * 0.05)
 	var entry: Vector2i = tiles[start_i]
-	for i in range(start_i, tiles.size()):
-		if floor_set.has(tiles[i] + Vector2i(0, 1)):
-			entry = tiles[i]
+	var found := false
+	for pass_n in 3:
+		for i in range(start_i if pass_n == 0 else 0, tiles.size()):
+			var t: Vector2i = tiles[i]
+			if not floor_set.has(t + Vector2i(0, 1)): continue
+			if pass_n < 2 and not m.tile_at(t.x, t.y - 1).begins_with("mwall"): continue
+			if lift_floor and pass_n == 0:
+				var t2 := t + Vector2i(1, 0)
+				if not floor_set.has(t2) or not floor_set.has(t2 + Vector2i(0, 1)) or not m.tile_at(t2.x, t2.y - 1).begins_with("mwall"): continue
+			entry = t
+			found = true
 			break
+		if found: break
 	m.entry = entry
-	m.add_obj(entry.x, entry.y, "ladder_up")
-	if floor_n % Balance.mining.lift_every == 0 or floor_n == 1:
-		_place_lift(m, tiles, entry)
+	if lift_floor and floor_set.has(entry + Vector2i(1, 0)) and m.tile_at(entry.x + 1, entry.y - 1).begins_with("mwall"):
+		m.add_obj(entry.x, entry.y, "mine_lift", {"w": 2})
+	else:
+		m.add_obj(entry.x, entry.y, "ladder_up")
+		if lift_floor:
+			_place_lift(m, tiles, entry)
 	var rocks := []
 	var tough: float = 1.0 + Balance.mining.depth_hp_step * ((floor_n - 1) / 20)      # tougher every 20 floors
 	var MB: Dictionary = Balance.mining

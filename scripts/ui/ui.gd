@@ -1838,7 +1838,7 @@ func _ov_lift() -> Control:
 	if here:
 		v.add_child(K.button("Surface (Ridge Path)", func():
 			close()
-			Game.change_map("mountain", 19, 5, "down")))
+			Game.change_map("mountain", 23, 5, "down")))      # out of the lift doors beside the mine mouth (Dec 2)
 	var floors: Array = Game.state.mine.lifts.duplicate()
 	floors.sort()
 	for f in floors:

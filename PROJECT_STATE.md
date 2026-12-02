@@ -1231,6 +1231,13 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
   come down" failed once and passed twice on rerun (chance). New screenshot modes `mine2`, `watchfire`,
   `decorate_real`; `swing` takes SWING_ONLY and SWING_TIER; `homes` takes ALL_HOMES.
 - Not done: the scythe's upgraded inventory icons are still the item pack's tight hooks (only the swing was redrawn).
+- Ladders and lifts (Daniel, Dec 2): the way into every mine floor stands against a back wall (rock above, floor in
+  front). On lift floors (1 and every 10th) the lift is the way in and out, with no ladder: its doors take two
+  tiles of back wall and you arrive in front of them (`MapBuilder.mine_floor`). The ladder always goes to the mine
+  mouth on the Ridge; the lift's "Surface" stop lets you out in front of its doors on the Ridge. The Ridge lift is
+  set into the cliff (23, 4); older saves move it there on load (`Game._fix_lift`). `run_mine_look` checks ladders,
+  lift floors and pressing E at the Ridge lift. Test helper `clear_around` also clears the mine's standing props.
+- Known chance test added: "Melee raiders hit hard but don't bite" failed once, passed 3 of 3 on rerun.
 
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).
