@@ -1353,6 +1353,7 @@ func run_all() -> void:
 	run_sitting()
 	run_farmposes()
 	run_decorate()
+	run_radio()
 	run_infected_ai()
 	run_crawler()
 	run_picture_map()
@@ -3734,7 +3735,7 @@ func run_farmhouse() -> void:
 		if o.type == "fridge" and o.items.any(func(st): return st != null and st.id == "radish"): fridge_ok = true
 		if o.type == "chest" and o.items.any(func(st): return st != null and st.id == "copper_ore"): chest_ok = true
 	check("Farmhouse: Hal cleans it up overnight (wood and cloth); placed things and what's stored stay",
-		no_mats != "" and err == "" and G.house_level() == 1 and h.layout == "house1_v3" and crate_ok and fridge_ok and chest_ok and h.get_obj(2, 4) == null,
+		no_mats != "" and err == "" and G.house_level() == 1 and h.layout == "house1_v4" and crate_ok and fridge_ok and chest_ok and h.get_obj(2, 4) == null,
 		"no_mats=%s err=%s level=%d crate=%s fridge=%s chest=%s" % [no_mats, err, G.house_level(), crate_ok, fridge_ok, chest_ok])
 	# the next one waits for the outside repairs
 	G.add_item("hardwood", 60, {"silent": true}); G.add_item("glass", 10, {"silent": true}); G.add_item("iron_bar", 5, {"silent": true})
@@ -6052,3 +6053,127 @@ func run_decorate() -> void:
 	Decorate.toggle()
 	outside_ok = not Decorate.on
 	check("Furniture can be picked up, moved and turned at home, chests keep their things, and nothing can block the way", started and picked and kept and no_block and turned and outside_ok)
+func run_radio() -> void:
+	# Dec 2: the ham radio in the farmhouse, its morning bulletin, hordes, caches, recipes and blizzards
+	var G = Game
+	start("adventure", 2)
+	var R: Dictionary = Radio.st()
+	var house: GameMap = G.maps.house
+	var radio_obj = null
+	for kk in house.objects:
+		if house.objects[kk].type == "ham_radio": radio_obj = house.objects[kk]
+	var levels_ok := true
+	for lv in 4:
+		var hm: GameMap = MapBuilder.house(lv)
+		var ro = null
+		for kk in hm.objects:
+			if hm.objects[kk].type == "ham_radio": ro = hm.objects[kk]
+		if ro == null or not hm.layout.ends_with("_v4"):
+			levels_ok = false
+			continue
+		var reach := false
+		for d in [Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]:
+			var t: Vector2i = Vector2i(int(ro.x), int(ro.y)) + d
+			if hm.tile_free(t.x, t.y):
+				var path = MapBuilder.find_path(hm, 2, 4, t.x, t.y)
+				if path != null and not (path is Array and path.is_empty()): reach = true
+		if not reach: levels_ok = false
+	check("The farmhouse has a ham radio from day 1, at every house size, and you can walk up to it", radio_obj != null and levels_ok)
+	var b: Dictionary = Radio.today()
+	var has_weather: bool = not b.is_empty() and b.items.any(func(it): return it.kind == "weather")
+	check("Day 1 has a bulletin: the weather today and tomorrow, and a hello from Lou", has_weather and b.items.size() >= 2 and Radio.news())
+	check("The Ham Radio item is no longer marked as not in the game yet", not Data.items.ham_radio.has("todo"))
+	G.change_map("house", int(radio_obj.x), int(radio_obj.y) + 1, "up", {"silent": true})
+	W.interact_object(radio_obj)
+	var opened: bool = U.overlay_type() == "radio"
+	U.close_all()
+	check("Pressing E at the radio plays today's bulletin, and the blinking light stops", opened and not Radio.news())
+	# a horde on the Ridge: put every one of them down for the reward
+	var r := RandomNumberGenerator.new(); r.seed = 11
+	var ev: Dictionary = Radio.start_horde(r, "mountain")
+	var mm: GameMap = G.maps.mountain
+	var spot_ok: bool = not ev.is_empty() and mm.tile_free(int(ev.x), int(ev.y))
+	check("A horde gets placed on open ground you can reach, with a place name and a reward", spot_ok and str(ev.get("where", "")) != "" and int(ev.get("gold", 0)) > 0 and str(ev.get("text", "")).contains(str(ev.get("where", ""))))
+	var arrive := Radio._free_near(mm, int(ev.x) + 12, int(ev.y))
+	if arrive.x < 0: arrive = Radio._free_near(mm, int(ev.x) - 12, int(ev.y))
+	G.change_map("mountain", arrive.x, arrive.y, "down", {"silent": true})
+	var horde: Array = G.enemies.filter(func(e): return e.get("radio_id", "") == ev.id)
+	check("Going there, the horde is waiting round the spot", horde.size() == int(ev.left) and horde.all(func(e): return (e.pos / 16.0).distance_to(Vector2(int(ev.x), int(ev.y))) < 6.5), "%d of %d" % [horde.size(), int(ev.left)])
+	for i in 3:
+		W.kill_enemy(horde[i])
+	G.change_map("house", 2, 4, "down", {"silent": true})
+	G.change_map("mountain", arrive.x, arrive.y, "down", {"silent": true})
+	horde = G.enemies.filter(func(e): return e.get("radio_id", "") == ev.id)
+	check("Leave and come back: the ones you put down stay down", horde.size() == int(ev.total) - 3 and int(ev.left) == int(ev.total) - 3, "%d" % horde.size())
+	var money0 := int(G.state.money)
+	var drops0: int = G.map.drops.size()
+	for e in horde:
+		W.kill_enemy(e)
+	check("The last one down pays the reward and leaves some loot", ev.get("done", false) and int(G.state.money) == money0 + int(ev.gold) and G.map.drops.size() > drops0, "%d -> %d" % [money0, int(G.state.money)])
+	# a supply cache with infected round it
+	var ev2: Dictionary = Radio.start_cache(r, "mountain")
+	var cx := int(ev2.x); var cy := int(ev2.y)
+	var obj_ok: bool = mm.get_obj(cx, cy) != null and mm.get_obj(cx, cy).type == "radio_cache"
+	G.change_map("house", 2, 4, "down", {"silent": true})
+	var a2 := Radio._free_near(mm, cx + 10, cy)
+	G.change_map("mountain", a2.x, a2.y, "down", {"silent": true})
+	var guards: Array = G.enemies.filter(func(e): return e.get("radio_guard", "") == ev2.id)
+	check("A supply cache sits on the map with infected round it", obj_ok and guards.size() == int(ev2.guards), str(guards.size()))
+	var nt := Radio._free_near(mm, cx, cy + 1)
+	G.player.pos = Vector2(nt.x * 16 + 8, nt.y * 16 + 8)
+	guards[0].state = "chase"
+	guards[0].pos = G.player.pos + Vector2(20, 0)
+	Radio.open_cache(mm.get_obj(cx, cy), W)
+	var refused: bool = mm.get_obj(cx, cy) != null
+	U.close_all()
+	for e in guards: W.kill_enemy(e)
+	var m1 := int(G.state.money)
+	var inv0: int = G.state.inventory.filter(func(s0): return s0 != null).size()
+	Radio.open_cache(mm.get_obj(cx, cy), W)
+	U.close_all()
+	var inv1: int = G.state.inventory.filter(func(s0): return s0 != null).size()
+	check("It won't open with infected on you; once they're down it gives gold and supplies", refused and mm.get_obj(cx, cy) == null and int(G.state.money) > m1 and inv1 > inv0 and ev2.get("done", false))
+	# an unclaimed cache goes away when its days are up
+	var ev3: Dictionary = Radio.start_cache(r, "mountain")
+	ev3.until = int(G.state.day)
+	G.change_map("house", 2, 4, "down", {"silent": true})
+	G.end_day("sleep")
+	U.close_all()
+	var nb: Dictionary = Radio.today()
+	var gone: bool = not R.events.has(ev3.id) and mm.get_obj(int(ev3.x), int(ev3.y)) == null
+	check("A cache nobody claims is gone when its days are up, and the next bulletin says so", gone and nb.items.any(func(it): return str(it.text).contains("cache")) and int(nb.day) == int(G.state.day))
+	# a recipe shared over the air
+	var rtext := Radio.teach_recipe(r)
+	var rid: String = R.recipes[-1] if not R.recipes.is_empty() else ""
+	var rc := {}
+	for x in Data.recipes:
+		if x.id == rid: rc = x
+	var others := 0
+	for i in 6:
+		if Radio.teach_recipe(r) != "": others += 1
+	var locked_before: bool = rc.unlock.type != "skill" or G.skill_level(rc.unlock.skill) < int(rc.unlock.level)
+	check("Now and then a caller shares a recipe (people the town never meets, or one you'd need a skill for), and you can make it", rtext != "" and not rc.is_empty() and U.recipe_unlocked(rc) and locked_before and others >= 1, "%s | %d more" % [rtext, others])
+	# the window with things going on, and map pins
+	var ev4: Dictionary = Radio.start_horde(r, "mountain")
+	U.open("radio")
+	var win_ok: bool = U.overlay_type() == "radio"
+	U.close_all()
+	check("The radio window lists what's out there, and the map tab gets a pin for it", win_ok and Radio.pins().any(func(p): return p.kind == "horde" and p.map == "mountain"))
+	Radio.end_event(ev4.id)
+	# blizzards: winter only; the cold gets you by day too, and twice as fast
+	var winter_has: bool = Data.weather.winter.any(func(w0): return w0.id == "blizzard") and not Data.weather.summer.any(func(w0): return w0.id == "blizzard")
+	G.state.day = 95
+	G.state.time = 720
+	G.change_map("homestead", 20, 20, "down", {"silent": true})
+	G.state.weather = "snow"
+	G.conditions().erase("chilled")
+	G.conditions_tick10()
+	var snow_chill: bool = G.conditions().has("chilled")
+	G.state.weather = "blizzard"
+	var e0: float = float(G.state.energy)
+	G.conditions_tick10()
+	var bliz_chill: bool = G.conditions().has("chilled")
+	var drop: float = e0 - float(G.state.energy)
+	check("Winter can bring a blizzard: out in it you get chilled even at noon, and faster", winter_has and not snow_chill and bliz_chill and drop >= float(Balance.injuries.chill_energy_per_10min) * 1.9 and Data.weather_info.blizzard.waters, "%.1f" % drop)
+	G.conditions().erase("chilled")
+	G.state.weather = "sun"

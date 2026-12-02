@@ -732,10 +732,10 @@ var festivals := [
 ]
 
 var weather := {
-	"spring": [{"id": "sun", "w": 65}, {"id": "rain", "w": 25}, {"id": "wind", "w": 10}],
+	"spring": [{"id": "sun", "w": 63}, {"id": "rain", "w": 23}, {"id": "storm", "w": 4}, {"id": "wind", "w": 10}],
 	"summer": [{"id": "sun", "w": 80}, {"id": "storm", "w": 12}, {"id": "rain", "w": 8}],
-	"autumn": [{"id": "sun", "w": 60}, {"id": "rain", "w": 20}, {"id": "fog", "w": 12}, {"id": "wind", "w": 8}],
-	"winter": [{"id": "sun", "w": 55}, {"id": "snow", "w": 35}, {"id": "fog", "w": 10}],
+	"autumn": [{"id": "sun", "w": 58}, {"id": "rain", "w": 18}, {"id": "storm", "w": 4}, {"id": "fog", "w": 12}, {"id": "wind", "w": 8}],
+	"winter": [{"id": "sun", "w": 52}, {"id": "snow", "w": 30}, {"id": "blizzard", "w": 8}, {"id": "fog", "w": 10}],
 }
 var weather_info := {
 	"sun": {"name": "Clear", "waters": false}, "rain": {"name": "Rain", "waters": true}, "storm": {"name": "Storm", "waters": true},
@@ -1098,6 +1098,7 @@ func _init() -> void:
 	Festivals.register(self)
 	Refugees.register(self)
 	Coast.register(self)
+	Radio.register(self)
 
 
 func item(id: String) -> Dictionary:

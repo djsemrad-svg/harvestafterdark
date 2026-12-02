@@ -211,6 +211,9 @@ static func _move_in(rep: Dictionary) -> void:
 		s.theft = 3
 	s.stage = 3
 	s.moved = int(Game.state.day)
+	if Data.items.has("fish_tacos") and not Game.state.flags.get("recipe_fish_tacos", false):      # Dec 2: Tomas's recipe from the item sheet
+		Game.state.flags.recipe_fish_tacos = true
+		rep.lines.append("Tomas left a note on your door: his fish tacos, written out in full. It's in your crafting list.")
 	var tr := Riverside.tier()
 	if came_back:
 		rep.lines.append("Ruth went up the coast road herself and asked the families back. This time the town said yes and meant it. They're building homes in the hollow below the south bank: Riverside Row.")

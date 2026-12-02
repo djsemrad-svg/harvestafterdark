@@ -235,8 +235,10 @@ func ambience_targets() -> Dictionary:
 		return out
 	if rain:
 		out["rain_strong" if w == "storm" else "rain_calm"] = 0.85
-	elif season == "winter":
-		out["wind_calm"] = 0.6
+	elif w == "blizzard":
+		out["wind_forest"] = 0.95; out["wind_calm"] = 0.7
+	elif season == "winter" or w == "wind":
+		out["wind_calm"] = 0.6 if season == "winter" else 0.5
 	if not rain:
 		if night:
 			if season != "winter": out["night"] = 0.7

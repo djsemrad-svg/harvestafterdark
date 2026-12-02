@@ -872,6 +872,7 @@ func new_game(opts: Dictionary) -> void:
 	give_starting_kit()
 	check_quest_unlocks(true)
 	spawn_daily_content(true)
+	Radio.morning(null)
 	write_save()                     # first checkpoint: Spring 1, 6:00 AM
 	if ui:
 		ui.open("intro")
@@ -884,6 +885,7 @@ func load_game(mode: String, slot: int) -> String:
 		return "That save is damaged and could not be loaded (%s). Your other saves are untouched." % d.error
 	state = d
 	start_session()
+	Radio.morning(null)      # older saves: today's bulletin (Dec 2)
 	return ""
 
 func build_persistent_maps() -> void:
@@ -1351,12 +1353,13 @@ func conditions_tick10() -> void:
 		c.erase("bleed")
 		toast("The bleeding has stopped by itself. Keep the wound clean.")
 	var t := int(state.time)
-	var cold: bool = season() == "winter" and map.outdoor and (t >= 1080 or t < 420) and buff("cold resistance") <= 0 and not near_fire()
+	var blizzard: bool = state.weather == "blizzard"       # Dec 2: a blizzard chills you day or night, and twice as fast
+	var cold: bool = season() == "winter" and map.outdoor and (t >= 1080 or t < 420 or blizzard) and buff("cold resistance") <= 0 and not near_fire()
 	if cold:
 		if not c.has("chilled"):
 			add_condition("chilled")
-		state.energy = maxf(0.0, float(state.energy) - float(I.chill_energy_per_10min))
-		if abs_min() - int(c.chilled.since) >= int(I.chill_sick_after) and not c.has("sick") and rng.randf() < 0.1 * injury_mult():
+		state.energy = maxf(0.0, float(state.energy) - float(I.chill_energy_per_10min) * (2.0 if blizzard else 1.0))
+		if abs_min() - int(c.chilled.since) >= int(I.chill_sick_after) / (2 if blizzard else 1) and not c.has("sick") and rng.randf() < 0.1 * injury_mult():
 			add_condition("sick")
 	elif c.has("chilled"):
 		c.erase("chilled")
@@ -1662,7 +1665,7 @@ func animals_outside(home := "coop") -> bool:
 	if home == "house": return false
 	var b = get_building_rec(home)
 	if b == null or not b.door_open: return false
-	if season() == "winter" or state.weather in ["rain", "storm", "snow"]: return false
+	if season() == "winter" or state.weather in ["rain", "storm", "snow", "blizzard"]: return false
 	return int(state.time) >= Balance.animals.outside_start and int(state.time) < Balance.animals.outside_end
 
 var animals_rt := {}   # uid -> {pos, map, dir, frame, t, goal}
@@ -1944,7 +1947,7 @@ func machine_time_left(o: Dictionary) -> String:
 func source_supply(o: Dictionary) -> float:
 	var d := obj_def(o)
 	if d.get("solar", false):
-		return 0.0 if state.weather in ["rain", "storm", "snow"] else float(d.power_source)
+		return 0.0 if state.weather in ["rain", "storm", "snow", "blizzard"] else float(d.power_source)
 	if d.has("fuel"):
 		return float(d.power_source) if (int(o.get("fuel", 0)) > 0 or int(o.get("running_day", -1)) == int(state.day)) else 0.0
 	return float(d.power_source)
@@ -3938,6 +3941,7 @@ func end_day(reason: String) -> void:
 		var b: Dictionary = Data.npcs[n].birthday
 		if b.season == new_season and b.day == day_of_season():
 			rep.lines.append("It's %s's birthday today." % Data.npcs[n].name)
+	Radio.morning(rep)      # the ham radio's bulletin (Dec 2)
 	# 9. report, 10. save, 11. begin the next day
 	state.last_report = rep
 	clock_acc = 0.0

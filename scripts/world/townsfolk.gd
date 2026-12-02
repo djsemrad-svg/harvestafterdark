@@ -17,7 +17,7 @@ const PLACES := {
 const SHOP_FLOOR_Y := 6      # shoppers stay at or below this row, so the counter and the tiles in front of it stay clear
 const DAY := [360, 1260]      # 6 am to 9 pm; guards stay on all night
 
-const NAMES := ["Abe", "Bea", "Cal", "Dot", "Eli", "Fay", "Gus", "Hana", "Ivo", "Jun", "Kit", "Lou", "Mae", "Ned", "Ola", "Pia",
+const NAMES := ["Abe", "Bea", "Cal", "Dot", "Eli", "Fay", "Gus", "Hana", "Ivo", "Jun", "Kit", "Lee", "Mae", "Ned", "Ola", "Pia",
 	"Quin", "Rosa", "Sol", "Tess", "Uri", "Vi", "Walt", "Xan", "Yara", "Zeke", "Bo", "Cleo", "Dane", "Ezra", "Gwen", "Hal Jr."]
 const LINES := {
 	"repair": ["Every night they lean on this wall, and every morning I nail it back.", "Hand me that board? No? Fine, I've got it.",

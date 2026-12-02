@@ -104,7 +104,7 @@ static func house(level := 0) -> GameMap:
 	var door: int = HOUSE_DOOR[level]
 	var m := GameMap.new("house", sz.x, sz.y, ["floor", "floor_oak", "floor_oak", "floor_oak"][level])
 	m.indoor = true
-	m.layout = "house%d_v3" % level      # v3 (Dec 2): built-in fireplace against a short wall
+	m.layout = "house%d_v4" % level      # v4 (Dec 2): the ham radio (v3: built-in fireplace against a short wall)
 	var wall: String = ["wall", "wall_panel", "wall_paper", "wall_paper"][level]
 	m.fill(0, 0, sz.x, 1, "walltop"); m.fill(0, 1, sz.x, 1, wall)
 	m.fill(0, 0, 1, sz.y, "walltop"); m.fill(sz.x - 1, 0, 1, sz.y, "walltop"); m.fill(0, sz.y - 1, sz.x, 1, "walltop")
@@ -134,6 +134,7 @@ static func house(level := 0) -> GameMap:
 			for i in range(4, 8):
 				m.add_obj(i, 7, "rug")
 			m.add_obj(10, 7, "crate"); m.add_obj(1, 7, "barrel")
+			m.add_obj(10, 4, "ham_radio", {"fixture": true})
 		1:
 			m.add_obj(2, 2, "nightstand")
 			m.add_obj(3, 1, "mirror")
@@ -146,6 +147,7 @@ static func house(level := 0) -> GameMap:
 			m.add_obj(3, 6, "rug_round", {"w": 2, "h": 2})
 			m.add_obj(9, 8, "bookcase", {"w": 2})
 			m.add_obj(10, 6, "house_plant", {"v": 1})
+			m.add_obj(10, 4, "ham_radio", {"fixture": true})
 		2, 3:
 			# bedroom nook top left behind a short wall
 			m.fill(7, 0, 1, 5, "walltop")
@@ -168,6 +170,7 @@ static func house(level := 0) -> GameMap:
 			m.add_obj(1, 7, "hearth", {"w": 2, "h": 2})
 			m.add_obj(4, 9, "armchair"); m.add_obj(5, 8, "lamp")
 			m.add_obj(4, 7, "rug_round", {"w": 2, "h": 2})
+			m.add_obj(6, 9, "ham_radio", {"fixture": true})
 			m.add_obj(14, 9, "bookcase", {"w": 2})
 			m.add_obj(16, 10, "house_plant", {"v": 1})
 			m.lights = [{"x": 12, "y": 4, "r": 80}]

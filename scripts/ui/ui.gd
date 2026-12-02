@@ -1787,6 +1787,49 @@ func upcoming(n: int) -> Array:
 			if b.season == s and b.day == dd: out.append({"label": Data.npcs[id].name.split(" ")[0] + "'s birthday", "when": when})
 	return out.slice(0, n)
 
+## The ham radio (Dec 2, Radio): today's bulletin from Lou, what's out there now, and the last few days' news.
+const RADIO_HEADS := {"weather": "Weather", "town": "Brightwater", "horde": "Horde", "cache": "Supply cache", "recipe": "Recipe", "news": "Lou"}
+func _ov_radio() -> Control:
+	var pw := _window("Ham radio: %s" % Radio.STATION.capitalize(), 360)
+	var v: VBoxContainer = pw[1]
+	var body := K.vbox(4)
+	var b: Dictionary = Radio.today()
+	if b.is_empty():
+		body.add_child(K.label("Just static this morning.", 7, K.INK_SOFT, true))
+	else:
+		body.add_child(K.label("\"%s\"" % b.intro, 7, K.INK_SOFT, true))
+		for it in b.items:
+			var ic: String = K.img(str(it.icon) if str(it.icon) != "weather" else "sym_clock", 8)
+			var col: String = {"horde": "#a8321e", "cache": "#7a5a14", "recipe": "#3f6a2c"}.get(str(it.kind), "#3a2a1a")
+			body.add_child(K.rich("%s [b][color=%s]%s:[/color][/b] %s" % [ic, col, RADIO_HEADS.get(str(it.kind), ""), it.text], 7))
+		body.add_child(K.label("\"%s\"" % b.outro, 7, K.INK_SOFT, true))
+	# what's out there right now
+	var R := Radio.st()
+	var live: Array = R.events.values().filter(func(ev): return not ev.get("done", false))
+	if not live.is_empty():
+		body.add_child(K.label("Out there now", 8, K.INK))
+		for ev in live:
+			var left: int = int(ev.until) - int(Game.state.day) + 1
+			var days := "last day" if left <= 1 else "%d days left" % left
+			var what: String = ("A horde, %d of %d left" % [int(ev.left), int(ev.total)]) if ev.kind == "horde" else "A supply cache with infected round it"
+			body.add_child(K.rich("%s %s, at %s. [color=#5c3a1c](%s)[/color]" % [K.img("sym_bolt" if ev.kind == "horde" else "sym_box", 8), what, ev.where, days], 7))
+	# the last few days' news
+	var older := []
+	for i in range(R.log.size() - 1, -1, -1):
+		var ob: Dictionary = R.log[i]
+		if int(ob.day) == int(Game.state.day): continue
+		for it in ob.items:
+			if str(it.kind) in ["horde", "cache", "recipe", "town"]:
+				older.append("[color=#5c3a1c]%s:[/color] %s" % [Game.date_label(int(ob.day)), it.text])
+		if older.size() >= 6: break
+	if not older.is_empty():
+		body.add_child(K.label("Earlier", 8, K.INK))
+		for t in older.slice(0, 6):
+			body.add_child(K.rich(t, 6))
+	v.add_child(K.scroll(body, 190))
+	v.add_child(_close_btn())
+	return pw[0]
+
 func _ov_lift() -> Control:
 	var pw := _window("Mine lift", 180)
 	var v: VBoxContainer = pw[1]
@@ -2644,6 +2687,7 @@ func _ov_forge() -> Control:
 
 # ---------------------------------------------------------------- crafting
 func recipe_unlocked(r: Dictionary) -> bool:
+	if Radio.knows(str(r.get("id", ""))): return true      # shared over the radio (Dec 2)
 	if r.unlock.type == "start": return true
 	if r.unlock.type == "skill": return Game.skill_level(r.unlock.skill) >= r.unlock.level
 	if r.unlock.type == "friend": return Game.hearts(r.unlock.npc) >= r.unlock.hearts
@@ -3180,6 +3224,11 @@ func _picture_map(cell: int, here: String) -> Control:
 			if r.id == rid:
 				pin.call(Vector2((int(r.gx) + int(r.gw)) * cell - 5 - qi * 6, (int(r.gy) + int(r.gh)) * cell - 5), Color("#d84030"), "Task: %s" % d.title)
 		qi += 1
+	# the radio's horde and supply cache (Dec 2)
+	for rp in Radio.pins():
+		for r in Data.regions:
+			if PictureMap.region_map(r) == rp.map:
+				pin.call(PictureMap.to_picture(r, cell, rp.map, Vector2(int(rp.x) + 0.5, int(rp.y) + 0.5)), Color("#a8321e") if rp.kind == "horde" else Color("#e0a020"), "Radio: %s" % rp.label, true)
 	# you are here
 	for r in Data.regions:
 		if r.id != here: continue

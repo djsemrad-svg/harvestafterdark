@@ -151,6 +151,32 @@ func _ready() -> void:
 		Game.quit_to_title()
 		get_tree().quit()
 		return
+	if only == "radio":
+		# Dec 2: the ham radio in the farmhouse (blinking), its window with news, and a blizzard on the farm
+		main.ui.close_all()
+		Game.state.time = 720
+		Game.change_map("house", 9, 5, "right", {"silent": true})
+		var r := RandomNumberGenerator.new(); r.seed = 3
+		Radio.start_horde(r, "mountain")
+		Radio.start_cache(r, "mountain")
+		var b: Dictionary = Radio.today()
+		b.items.append({"kind": "recipe", "icon": "sym_book", "text": Radio.teach_recipe(r)})
+		await frames(6)
+		await shot("radio_house")
+		main.ui.open("radio")
+		await frames(6)
+		await shot("radio_window")
+		main.ui.open("journal", {"tab": "map"})
+		await frames(6)
+		await shot("radio_map")
+		main.ui.close_all()
+		Game.state.day = 95
+		Game.state.weather = "blizzard"
+		Game.change_map("homestead", 20, 20, "down", {"silent": true})
+		await frames(30)
+		await shot("radio_blizzard")
+		get_tree().quit()
+		return
 	if only == "decorate":
 		# Dec 2: moving furniture at home: a chair held over a spot it fits, then over one it doesn't
 		main.ui.close_all()

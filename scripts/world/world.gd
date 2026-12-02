@@ -1307,6 +1307,7 @@ func kill_enemy(e: Dictionary) -> void:
 	var d: Dictionary = Data.enemies[e.type]
 	Game.enemies.erase(e)
 	burst(e.pos + Vector2(0, -8), Color("#7a8a70"), 12)
+	if e.has("radio_id"): Radio.on_kill(e, self)      # one of the radio's horde (Dec 2)
 	if d.get("nest", false):
 		nest_destroyed(e)
 		return
@@ -1406,6 +1407,7 @@ func spawn_map_enemies() -> void:
 		spawn_night_infected()
 	if not m.foes.is_empty():
 		spawn_district_foes(m)
+	Radio.spawn_on_map(m, self)      # a horde or a cache the radio told you about (Dec 2)
 
 ## Districts: infected roam outside (more after 8 pm) and wait inside buildings.
 ## They come back each time you walk in, like the mine.
@@ -2275,6 +2277,12 @@ func interact_object(o: Dictionary) -> void:
 			Game.ui.open("appearance")
 		"chair", "chair_l", "chair_u", "armchair", "lounge_chair", "wait_chair", "office_sofa":
 			sit_on(o)
+		"ham_radio":      # Dec 2: the morning bulletin (Radio)
+			Radio.listen()
+			Sfx.play("click")
+			Game.ui.open("radio")
+		"radio_cache":
+			Radio.open_cache(o, self)
 		"pump":
 			st.can_water = Game.can_capacity()
 			var msg := "Watering can refilled."

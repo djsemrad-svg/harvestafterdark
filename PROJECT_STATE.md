@@ -5,7 +5,7 @@ Godot 4.7 (GDScript), renderer GL Compatibility, 480x270 pixel viewport scaled 3
 ## Status (Nov 21, 2026)
 
 Phase 1 foundation ported from the earlier HTML prototype ("Quiet Fields") to Godot.
-Automated tests: 479 / 479 pass (`godot --headless --path . res://tests/test_runner.tscn`). Run one section with `-- --only=hordes` (any `run_` name); `REPEAT=8` repeats it to catch chance-based failures.
+Automated tests: 493 / 493 pass (`godot --headless --path . res://tests/test_runner.tscn`). Run one section with `-- --only=hordes` (any `run_` name); `REPEAT=8` repeats it to catch chance-based failures.
 
 Working: title screens, two modes (Survivor, Adventure), 3 save slots per mode, character creator,
 homestead naming, clock and seasons, bed saves, hunger and thirst, bite rollback, tools and upgrades,
@@ -1158,10 +1158,22 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
   footprint, R turns chairs, click to set down, Esc or right click puts it back. Farmhouse, cellar, coop, barn, hutch.
   Refuses spots that would block the way. Chests keep their contents.
 - Tests `run_hats`, `run_interiors`, `run_sitting`, `run_farmposes`, `run_decorate`.
-- Paused: the ham radio (git stash "radio-wip (Dec 2, paused)"): daily bulletin from Lou on the Valley Relay
-  (weather, town news, hordes with a reward, guarded supply caches, radio recipes), blizzard weather. Its test hung;
-  the spot search (`Radio.pick_spot`, 60 tries of find_path with 40000 nodes) is the likely cause. Its house layout
-  bump must become v4 when it's finished.
+- Ham radio (`scripts/world/radio.gd`, art `tools/radio_art.py`, Daniel's idea): a set on a little desk in the farmhouse
+  at every house size (layouts `house<n>_v4`). Each morning Lou on the Valley Relay reads a bulletin; the radio's red
+  light blinks until you press E at it (window `radio`):
+  - weather today and tomorrow (frost warnings too). New weather: blizzards in winter (heavy driving snow and a white
+    haze; outside you get chilled day or night and twice as fast; waters crops; no solar) and a few spring and autumn
+    thunderstorms; "Windy" is now "High winds";
+  - town news: festivals today, tomorrow and in three days, birthdays;
+  - now and then a horde somewhere you can reach (the Ridge from day 3, districts, Riverlands, Halvorsen, the Dry Creek
+    road, Gull Point once open): 8 to 16 infected round a spot for 3 days; put every one down (they stay down if you
+    leave) for 150 + 30 a head in gold and some loot;
+  - now and then a supply cache with infected round it for 4 days: open it once they're down for gold and supplies;
+  - now and then a recipe: callers (the item sheet's Bea, Dot and Sgt. Kole, whom the town never meets) share theirs,
+    or a skill-locked one. Tomas's fish tacos come from Tomas himself when the families move into Riverside Row.
+  Hordes and caches get pins on the map tab. The spot is picked by one flood fill from the entrances (cliffs and steps
+  respected); a cache never cuts a map off. Townsfolk no longer get the name Lou. Tests `run_radio`; screenshot mode
+  `radio`.
 
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).

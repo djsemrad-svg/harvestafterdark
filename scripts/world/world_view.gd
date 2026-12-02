@@ -712,6 +712,9 @@ func _draw_obj(o: Dictionary, m: GameMap, e: Dictionary) -> void:
 			draw_texture(at, Vector2(int(o.x) * 16 + int((fw * 16 - at.get_width()) / 2), int(o.y) * 16 + 16 - at.get_height()))
 			return
 	var sp = Art.get_obj(o, e.season, fr, nb)
+	if o.type == "ham_radio" and Radio.news() and int(anim_t * 2.0) % 2 == 0:      # today's bulletin not heard yet: the light blinks red
+		var nt: Texture2D = Art.override("objects/ham_radio_news.png")
+		if nt != null: sp = {"tex": nt, "ox": sp.ox, "oy": sp.oy}
 	var sx := 0.0
 	if o.get("shake", 0.0) > 0:
 		sx = round(sin(anim_t * 50.0) * 1.5)
@@ -1375,6 +1378,8 @@ func darkness_level(m: GameMap, e: Dictionary) -> float:
 		a = max(a, 0.18) + (0.05 if a > 0 else 0.0)
 	if e.weather == "fog":
 		a = max(a, 0.08)
+	if e.weather == "blizzard":
+		a = max(a, 0.14)
 	if not m.outdoor:
 		a = min(a, 0.45) * 0.8 + (0.1 if t >= 1200 else 0.0)
 	return a
@@ -1470,7 +1475,7 @@ func update_weather(dt: float) -> void:
 	var m := current_map()
 	if not m.outdoor:
 		w = "sun"
-	var want = {"storm": 150, "rain": 105, "snow": 110, "wind": 22}.get(w, 0)
+	var want = {"storm": 150, "rain": 105, "snow": 110, "blizzard": 260, "wind": 22}.get(w, 0)
 	var vs := view_size()
 	var cd := Vector2.ZERO if _cam_last == Vector2.INF else cam.position - _cam_last
 	if cd.length() > 64.0: cd = Vector2.ZERO          # a map change, not a walk
@@ -1486,6 +1491,8 @@ func update_weather(dt: float) -> void:
 		match w:
 			"snow":
 				d.p += Vector2(sin(anim_t * 1.1 + depth * 17.0) * 6.0 + _gust * 14.0 * depth, 10.0 + 20.0 * depth) * dt
+			"blizzard":
+				d.p += Vector2((120.0 + _gust * 70.0) * depth, 30.0 + 35.0 * depth + sin(anim_t * 3.0 + depth * 11.0) * 10.0) * dt
 			"wind":
 				d.p += Vector2((70.0 + _gust * 40.0) * depth, sin(anim_t * 2.6 + depth * 23.0) * 22.0 + 6.0) * dt
 				d.spin = float(d.get("spin", 0.0)) + dt * (4.0 + depth * 4.0)
@@ -1590,7 +1597,7 @@ func draw_weather(ci: CanvasItem) -> void:
 				var a := 0.16 + depth * 0.26
 				ci.draw_line(p, p + slant * ln, Color(0.70, 0.80, 0.95, a), 1.0)
 				ci.draw_rect(Rect2(p + slant * ln, Vector2(1, 1)), Color(0.9, 0.95, 1.0, a + 0.1))
-			"snow":
+			"snow", "blizzard":
 				var sa := 0.45 + depth * 0.45
 				if depth > 1.0:
 					ci.draw_rect(Rect2(p, Vector2(2, 2)), Color(1, 1, 1, sa))
@@ -1607,6 +1614,8 @@ func draw_weather(ci: CanvasItem) -> void:
 					1: ci.draw_rect(Rect2(p, Vector2(1, 1)), lc); ci.draw_rect(Rect2(p + Vector2(1, 1), Vector2(1, 1)), lc2)
 					2: ci.draw_rect(Rect2(p, Vector2(1, 2)), lc)
 					_: ci.draw_rect(Rect2(p + Vector2(1, 0), Vector2(1, 1)), lc); ci.draw_rect(Rect2(p + Vector2(0, 1), Vector2(1, 1)), lc2)
+	if w == "blizzard":       # a white-out haze that swells with the gusts
+		ci.draw_rect(Rect2(Vector2.ZERO, vs), Color(0.9, 0.93, 0.97, 0.16 + 0.06 * (_gust + 1.0)))
 	if w == "fog":
 		ci.draw_rect(Rect2(Vector2.ZERO, vs), Color(0.86, 0.88, 0.9, 0.08))
 		if _fog_tex == null:
