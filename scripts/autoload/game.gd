@@ -446,13 +446,24 @@ func gear_changed() -> void:
 	sync_worn_look()
 
 ## What you wear shows on your character: the look's "wear" lists the gear id in each slot (broken gear too).
+## Dec 2 (Daniel): each worn slot can be hidden on your character and still give its bonuses.
+func wear_hidden(slot: String) -> bool:
+	return not state.is_empty() and state.get("flags", {}).get("hide_wear", []).has(slot)
+
+func set_wear_hidden(slot: String, hide: bool) -> void:
+	var h: Array = state.flags.get("hide_wear", [])
+	h.erase(slot)
+	if hide: h.append(slot)
+	state.flags.hide_wear = h
+	sync_worn_look()
+
 func sync_worn_look() -> void:
 	if state.is_empty() or not state.has("character"):
 		return
 	var w := {}
 	for slot in Arsenal.SLOTS:
 		var s = state.equip.get(slot)
-		if s != null and Data.gear.has(s.id) and Art.has_override("characters/mi/wear/%s.png" % s.id):
+		if s != null and Data.gear.has(s.id) and Art.has_override("characters/mi/wear/%s.png" % s.id) and not wear_hidden(slot):
 			w[slot] = s.id
 	if w.is_empty(): state.character.look.erase("wear")
 	else: state.character.look.wear = w

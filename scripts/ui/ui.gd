@@ -2933,6 +2933,12 @@ func _tab_inventory() -> Control:
 				Game.unequip(eq_slot)
 				overlay.erase("eq")
 				render_overlay(), "small"))
+			if Art.has_override("characters/mi/wear/%s.png" % sel.id):      # Dec 2: keep the bonus, hide the look
+				var hid: bool = Game.wear_hidden(eq_slot)
+				br.add_child(K.button("Show on me" if hid else "Hide on me", func():
+					Game.set_wear_hidden(eq_slot, not hid)
+					render_overlay(), "small"))
+				if hid: dv.add_child(K.label("Hidden on your character. You still get everything it gives.", 5, K.INK_SOFT, true))
 		elif it.has("gear"):
 			br.add_child(K.button("Wear", func():
 				Game.equip_from(sidx)

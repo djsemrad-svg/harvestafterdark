@@ -150,6 +150,64 @@ func _ready() -> void:
 		Game.quit_to_title()
 		get_tree().quit()
 		return
+	if only == "dumpitems":
+		# Dec 2: every item with its name, category, gear slot and current icon, for matching new icon packs
+		var rows := []
+		for id in Data.items:
+			var it: Dictionary = Data.items[id]
+			var ic = Art.get_icon(id)
+			var path := out + "icons/%s.png" % id
+			if ic is Texture2D:
+				DirAccess.make_dir_recursive_absolute(out + "icons")
+				ic.get_image().save_png(path)
+			rows.append({"id": id, "name": str(it.get("name", id)), "cat": str(it.get("cat", "")), "slot": str(Data.gear[id].slot) if Data.gear.has(id) else "",
+				"desc": str(it.get("desc", "")).substr(0, 90)})
+		var f := FileAccess.open(out + "items.json", FileAccess.WRITE)
+		f.store_string(JSON.stringify(rows))
+		get_tree().quit()
+		return
+	if only == "portraithats":
+		# Dec 2: portraits and sprites with the creator's hat and a worn hat together
+		var worn := ["", "baseball_cap", "beanie", "cowboy_hat", "hard_hat", "military_helmet", "riot_helmet", "scouts_boonie_hat", "chefs_hat", "traffic_cone", "bike_helmet", "firefighters_helmet"]
+		var accs := ["None", "06_Policeman_Hat", "11_Beanie", "15_Glasses"]
+		var sheet := Image.create(accs.size() * 46 + 2, worn.size() * 34 + 2, false, Image.FORMAT_RGBA8)
+		sheet.fill(Color("#c8b898"))
+		for r in worn.size():
+			for c in accs.size():
+				var look: Dictionary = Data.default_look.duplicate(true)
+				look.erase("mi_acc"); look.mi_acc_style = accs[c]; look.mi_acc_color = 1
+				if worn[r] != "": look.wear = {"head": worn[r]}
+				var pt: Image = MiChars.portrait(look, 0)
+				var sp: Image = MiChars.compose(look, "down", 0, "idle")
+				if pt != null: sheet.blend_rect(pt, Rect2i(Vector2i.ZERO, pt.get_size()), Vector2i(c * 46 + 2, r * 34 + 4))
+				if sp != null: sheet.blend_rect(sp, Rect2i(0, 0, 16, 32), Vector2i(c * 46 + 28, r * 34 + 1))
+		sheet.resize(sheet.get_width() * 3, sheet.get_height() * 3, Image.INTERPOLATE_NEAREST)
+		sheet.save_png(out + "portraithats.png")
+		get_tree().quit()
+		return
+	if only == "creatorhats":
+		# Dec 2: the character creator's hats over every hairstyle (rows), each hat in 4 directions plus a chop frame
+		var acc_hats := ["04_Snapback", "06_Policeman_Hat", "08_Detective_Hat", "11_Beanie", "18_Chef", "19_Party_Cone", "20_Worker_Helmet", "22_Scout_Snapback", "26_Postman_Hat", "27_Soldier_Helmet", "28_General_Hat"]
+		var anim := OS.get_environment("HAT_ANIM") if OS.get_environment("HAT_ANIM") != "" else "idle"
+		var hstyles := []
+		for i in range(1, 30): hstyles.append("%02d" % i)
+		var sheet := Image.create(acc_hats.size() * (16 * 4 + 3) + 2, 34 * hstyles.size(), false, Image.FORMAT_RGBA8)
+		sheet.fill(Color("#c8b898"))
+		for r in hstyles.size():
+			var x := 1
+			for ah in acc_hats:
+				var look: Dictionary = Data.default_look.duplicate(true)
+				look.erase("mi_hair"); look.erase("mi_acc")
+				look.mi_hair_style = hstyles[r]; look.hair = "#5a3a22"
+				look.mi_acc_style = ah; look.mi_acc_color = 1
+				for d in ["down", "right", "up", "left"]:
+					var im: Image = MiChars.compose(look, d, 2 if anim == "chop" else 0, anim)
+					if im != null: sheet.blend_rect(im, Rect2i(0, 0, im.get_width(), im.get_height()), Vector2i(x, r * 34 + 1))
+					x += 16
+				x += 3
+		sheet.save_png(out + "creatorhats_%s.png" % anim)
+		get_tree().quit()
+		return
 	if only == "hats":
 		# every hat on three hair styles, 4 directions, walk and idle: one row per hat
 		var hats := []

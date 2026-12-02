@@ -2473,3 +2473,6 @@ runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "detecto
 
 # ---------------------------------------------------------------- the rest of the Modern UI pack (Dec 1)
 runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "mui_extras.py"), init_globals={"SRC": SRC, "OUT": OUT, "save": save})
+
+# ---------------------------------------------------------------- item icons from Pixeltiers' Modern RPG pack (Dec 2)
+runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "pixeltiers_icons.py"), init_globals={"SRC": SRC, "OUT": OUT, "save": save})

@@ -1348,6 +1348,7 @@ func run_all() -> void:
 	run_corefeel()
 	run_detector()
 	run_modernui()
+	run_hats()
 	run_infected_ai()
 	run_crawler()
 	run_picture_map()
@@ -5875,3 +5876,29 @@ func run_modernui() -> void:
 	var fresh = load("res://scripts/autoload/game.gd").new()
 	check("New players start with the Clear text style", fresh.settings.text_style == "clear")
 	fresh.free()
+
+
+func run_hats() -> void:
+	# Dec 2: worn gear can be hidden on your character; a worn hat replaces the creator's hat in portraits
+	var G = Game
+	start("adventure", 2)
+	G.state.character.look.erase("mi_acc")
+	G.state.character.look.mi_acc_style = "06_Policeman_Hat"
+	G.state.character.look.mi_acc_color = 1
+	G.add_item("baseball_cap", 1, {"silent": true})
+	G.equip_from(select("baseball_cap"))
+	var shown: bool = str(G.state.character.look.get("wear", {}).get("head", "")) == "baseball_cap"
+	var armor0: Dictionary = G.gear_total().duplicate(true)
+	G.set_wear_hidden("head", true)
+	var hidden: bool = not G.state.character.look.get("wear", {}).has("head")
+	G._gear_cache = null
+	var same_stats: bool = G.gear_total().armor == armor0.armor and G.gear_total().carry == armor0.carry
+	check("Worn gear can be hidden on your character and still gives its bonuses", shown and hidden and same_stats and G.state.equip.head != null)
+	G.set_wear_hidden("head", false)
+	var back: bool = str(G.state.character.look.get("wear", {}).get("head", "")) == "baseball_cap"
+	check("Show on me puts it back", back)
+	var look: Dictionary = G.state.character.look
+	var p_with: Image = MiChars.portrait(look, 0)
+	var l2: Dictionary = look.duplicate(true); l2.erase("wear")
+	var p_without: Image = MiChars.portrait(l2, 0)
+	check("With a hat on, the portrait drops the creator's hat and shows a look-alike cap", p_with != null and p_without != null and p_with.get_data() != p_without.get_data() and MiChars._pg_worn_hat("baseball_cap").begins_with("04_Snapback") and MiChars._pg_worn_hat("riot_helmet") == "")

@@ -404,7 +404,11 @@ static func portrait(look: Dictionary, frame := 0) -> Image:
 	var hair := _pg_name(str(p.hair))
 	if _pg_img("hair", hair) == null: hair = str(p.hair).substr(0, 2) + "_1"
 	layers.append(["hair", hair])
-	if str(p.acc) != "":
+	# Dec 2: a worn hat replaces the creator's hat in the portrait too (beards, glasses and masks stay). Where the
+	# portrait parts have a matching hat (cap, beanie, wide brim, cone) it's drawn in the closest colour.
+	var worn_hat := str(look.get("wear", {}).get("head", ""))
+	var pg_hat := _pg_worn_hat(worn_hat) if worn_hat != "" else ""
+	if str(p.acc) != "" and (worn_hat == "" or not _is_hat(str(p.acc))):
 		var acc := _pg_name(str(p.acc))
 		if _pg_img("acc", acc) == null: acc = acc.substr(0, acc.rfind("_")) + "_1"
 		layers.append(["acc", acc])      # accessories the portraits don't have (gloves, helmets) are skipped
@@ -415,4 +419,47 @@ static func portrait(look: Dictionary, frame := 0) -> Image:
 		if l[0] == "skin":
 			fr = _skin(fr, Color(str(look.get("skin", "#e8b48f"))), PG_SKIN_BASE)
 		out.blend_rect(fr, Rect2i(0, 0, 32, 32), Vector2i.ZERO)
+	if pg_hat != "":
+		var hs2 := _pg_img("acc", pg_hat)
+		if hs2 != null: out.blend_rect(hs2.get_region(cell), Rect2i(0, 0, 32, 32), Vector2i.ZERO)
 	return out.get_region(PG_CROP)
+
+## Creator accessories that are hats (a worn hat takes their place).
+static func _is_hat(acc: String) -> bool:
+	for h in ["Snapback", "Policeman", "Detective", "Beanie", "Chef", "Party_Cone", "Worker_Helmet", "Postman", "Soldier", "General", "Bolt", "Ladybug", "Bee", "Zombie_Brain"]:
+		if h in acc: return true
+	return false
+
+## Worn hats with a look-alike among the portrait parts; the variant whose colour is closest is used.
+const PG_HAT_FOR := {"baseball_cap": "04_Snapback", "beanie": "11_Beanie", "cowboy_hat": "08_Detective_Hat", "scouts_boonie_hat": "08_Detective_Hat"}
+static var _pg_hat_cache := {}
+static func _pg_worn_hat(gear_id: String) -> String:
+	if _pg_hat_cache.has(gear_id): return _pg_hat_cache[gear_id]
+	var best := ""
+	if PG_HAT_FOR.has(gear_id):
+		var hs := sheet("wear", gear_id)
+		var want := _avg(hs.get_region(Rect2i(int(DIRS.down) * 6 * 16, 32, 16, 32))) if hs != null else Color(0.5, 0.5, 0.5)
+		var bd := 99.0
+		for n in range(1, 7):
+			var key := "%s_%d" % [PG_HAT_FOR[gear_id], n]
+			var im := _pg_img("acc", key)
+			if im == null: continue
+			var c := _avg(im.get_region(Rect2i(0, 0, 32, 32)))
+			var d := Vector3(c.r - want.r, c.g - want.g, c.b - want.b).length()
+			if d < bd:
+				bd = d; best = key
+	_pg_hat_cache[gear_id] = best
+	return best
+
+## The average colour of a picture's solid, non-outline pixels.
+static func _avg(im: Image) -> Color:
+	var t := Vector3.ZERO
+	var n := 0
+	for y in im.get_height():
+		for x in im.get_width():
+			var c := im.get_pixel(x, y)
+			if c.a < 0.5 or c.get_luminance() < 0.12: continue
+			t += Vector3(c.r, c.g, c.b); n += 1
+	if n == 0: return Color(0.5, 0.5, 0.5)
+	t /= n
+	return Color(t.x, t.y, t.z)
