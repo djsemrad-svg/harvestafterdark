@@ -79,13 +79,32 @@ static func _interior(id: String) -> GameMap:
 const HOUSE_SIZE := [Vector2i(12, 10), Vector2i(12, 10), Vector2i(18, 12), Vector2i(24, 12)]
 const HOUSE_DOOR := [6, 6, 9, 9]
 
+## Dec 2 (Daniel: the chairs all faced one way): every chair turns to the table or desk beside it (looking up to
+## two tiles left, right, above or below): facing right, facing left, or seen from behind on the near side.
+const SEAT_AT := ["table", "office_desk", "loot_desk", "desk", "supper_table", "coffee_table", "work_table", "counter", "bar_counter"]
+static func orient_chairs(m: GameMap) -> void:
+	for kk in m.objects.keys():
+		var o: Dictionary = m.objects[kk]
+		if not o.type in ["chair", "chair_l", "chair_u"]: continue
+		var x := int(o.x); var y := int(o.y)
+		var want := ""
+		for dist in [1, 2]:
+			for d in [[Vector2i(1, 0), "chair"], [Vector2i(-1, 0), "chair_l"], [Vector2i(0, -1), "chair_u"], [Vector2i(0, 1), "chair_u"]]:
+				if want != "": break
+				var t = m.objects.get(GameMap.k(x + d[0].x * dist, y + d[0].y * dist))
+				if t != null and t.type == "part": t = m.objects.get(t.of)
+				if t != null and t.type in SEAT_AT:
+					if dist == 2 and m.get_obj(x + d[0].x, y + d[0].y) != null: continue      # something else between
+					want = d[1]
+		if want != "" and want != o.type: o.type = want
+
 static func house(level := 0) -> GameMap:
 	level = clampi(level, 0, 3)
 	var sz: Vector2i = HOUSE_SIZE[level]
 	var door: int = HOUSE_DOOR[level]
 	var m := GameMap.new("house", sz.x, sz.y, ["floor", "floor_oak", "floor_oak", "floor_oak"][level])
 	m.indoor = true
-	m.layout = "house%d_v1" % level
+	m.layout = "house%d_v3" % level      # v3 (Dec 2): built-in fireplace against a short wall
 	var wall: String = ["wall", "wall_panel", "wall_paper", "wall_paper"][level]
 	m.fill(0, 0, sz.x, 1, "walltop"); m.fill(0, 1, sz.x, 1, wall)
 	m.fill(0, 0, 1, sz.y, "walltop"); m.fill(sz.x - 1, 0, 1, sz.y, "walltop"); m.fill(0, sz.y - 1, sz.x, 1, "walltop")
@@ -143,8 +162,10 @@ static func house(level := 0) -> GameMap:
 			m.add_obj(16, 2, "house_plant", {"v": 0})
 			m.add_obj(12, 5, "table"); m.add_obj(11, 5, "chair"); m.add_obj(13, 5, "chair_l")
 			m.add_obj(8, 1, "wall_map", {"w": 2})
-			# sitting room by the hearth
-			m.add_obj(1, 8, "hearth", {"w": 2, "h": 2})
+			# sitting room by the fireplace: a short wall closes off the bedroom nook (a way through at 5-6), and the
+			# fireplace is built into it (Dec 2)
+			m.fill(1, 6, 4, 1, wall)
+			m.add_obj(1, 7, "hearth", {"w": 2, "h": 2})
 			m.add_obj(4, 9, "armchair"); m.add_obj(5, 8, "lamp")
 			m.add_obj(4, 7, "rug_round", {"w": 2, "h": 2})
 			m.add_obj(14, 9, "bookcase", {"w": 2})
@@ -163,6 +184,7 @@ static func house(level := 0) -> GameMap:
 				m.warps.append({"x": 21, "y": 6, "w": 1, "h": 1, "to": "cellar", "tx": 6, "ty": 3, "dir": "down"})
 				m.add_obj(22, 9, "house_plant", {"v": 0})
 				m.add_obj(18, 9, "armchair")
+	orient_chairs(m)
 	return m
 
 ## Below the farmhouse (house level 3): two big built-in chests, shelves, barrels and crates.
@@ -284,6 +306,7 @@ static func room(id: String, exit_override := []) -> GameMap:
 			if ch == "." and y == rows.size() - 1:
 				m.warps.append({"x": x, "y": y, "w": 1, "h": 1, "to": ex[0], "tx": ex[1], "ty": ex[2], "dir": "down", "door": true})
 	_furnish(m, R.get("props", []))
+	orient_chairs(m)
 	m.layout = str(R.get("layout", ""))
 	if id == "greenhouse":
 		m.farmable = true

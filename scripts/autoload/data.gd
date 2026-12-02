@@ -377,6 +377,7 @@ var obj_defs := {
 	"house_plant": {"solid": true, "fixture": true},
 	"armchair": {"solid": false, "fixture": true},
 	"chair_l": {"solid": false, "fixture": true},
+	"chair_u": {"solid": false, "fixture": true},
 	"wall_art": {"solid": true, "fixture": true},
 	"wall_map": {"solid": true, "fixture": true},
 	"rug_round": {"solid": false, "fixture": true, "floor": true},

@@ -498,6 +498,7 @@ static func interior_rows(district: String, b: Dictionary, rows: Array, letters 
 				else:
 					_place(m, x, y, t, {"h": 2} if t == "old_bed" else {})
 	m.foes = {"spots": spots, "table": b.get("foes", [["shambler", 1]]), "chance": float(b.get("spot_chance", 0.55)), "asleep": 0.45}
+	MapBuilder.orient_chairs(m)      # chairs face their tables (Dec 2)
 	return m
 
 # ================================================================ outdoor maps

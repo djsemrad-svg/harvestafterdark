@@ -3731,7 +3731,7 @@ func run_farmhouse() -> void:
 		if o.type == "fridge" and o.items.any(func(st): return st != null and st.id == "radish"): fridge_ok = true
 		if o.type == "chest" and o.items.any(func(st): return st != null and st.id == "copper_ore"): chest_ok = true
 	check("Farmhouse: Hal cleans it up overnight (wood and cloth); placed things and what's stored stay",
-		no_mats != "" and err == "" and G.house_level() == 1 and h.layout == "house1_v1" and crate_ok and fridge_ok and chest_ok and h.get_obj(2, 4) == null,
+		no_mats != "" and err == "" and G.house_level() == 1 and h.layout == "house1_v3" and crate_ok and fridge_ok and chest_ok and h.get_obj(2, 4) == null,
 		"no_mats=%s err=%s level=%d crate=%s fridge=%s chest=%s" % [no_mats, err, G.house_level(), crate_ok, fridge_ok, chest_ok])
 	# the next one waits for the outside repairs
 	G.add_item("hardwood", 60, {"silent": true}); G.add_item("glass", 10, {"silent": true}); G.add_item("iron_bar", 5, {"silent": true})
@@ -5946,4 +5946,16 @@ func run_interiors() -> void:
 	var tex_ok := true
 	for n in Dresser.lib():
 		if Art.override("decor/%s.png" % n) == null: tex_ok = false
+	var wrong := []
+	for m in rooms:
+		for kk in m.objects:
+			var o: Dictionary = m.objects[kk]
+			if not o.type in ["chair", "chair_l", "chair_u"]: continue
+			var rt = m.get_obj(int(o.x) + 1, int(o.y)); var lt = m.get_obj(int(o.x) - 1, int(o.y))
+			if rt != null and rt.type == "table" and o.type != "chair": wrong.append("%s %d,%d" % [m.id, int(o.x), int(o.y)])
+			if lt != null and lt.type == "table" and (rt == null or rt.type != "table") and o.type != "chair_l": wrong.append("%s %d,%d" % [m.id, int(o.x), int(o.y)])
+	check("Chairs face the table beside them", wrong.is_empty(), str(wrong.slice(0, 6)))
+	var h2: GameMap = MapBuilder.house(2)
+	var hearth = h2.get_obj(1, 7)
+	check("The bigger farmhouse has a built-in fireplace against a short wall", hearth != null and hearth.type == "hearth" and h2.tile_at(1, 6).begins_with("wall") and h2.tile_at(5, 6) != "wall_paper" and MapBuilder.find_path(h2, 2, 4, 9, 10) != null)
 	check("Every room prop has its picture, and walls have their upper halves", tex_ok and Dresser.lib().size() >= 90 and Art.override("tiles/wall_top.png") != null)

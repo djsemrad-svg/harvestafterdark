@@ -88,7 +88,9 @@ PIECES["sink_1"] = counter(cell(K, 5, 6), cell(K, 4, 8), cell(K, 9, 8))
 PIECES["stove"] = trim(cell(K, 9, 11, 1, 2))
 PIECES["chair_l"] = trim(cell(K, 7, 13, 1, 2))
 # living room
-PIECES["hearth"] = trim(cell(L, 4, 23, 2, 3))
+# Dec 2: a built-in white stone fireplace with a mantel (Christmas sheet) instead of the pipe stove
+XM = Image.open(os.path.join(T, "15_Christmas_Shadowless.png")).convert("RGBA") if os.path.exists(os.path.join(T, "15_Christmas_Shadowless.png")) else None
+PIECES["hearth"] = trim(XM.crop((224, 56, 256, 92))) if XM is not None else trim(cell(L, 4, 23, 2, 3))
 PIECES["house_plant_0"] = pick(L, 11 * 16 + 16, 2 * 16 + 4)
 PIECES["house_plant_1"] = pick(L, 14 * 16 + 4, 23 * 16 + 8)
 PIECES["bookcase"] = trim(cell(L, 10, 24, 2, 3))
