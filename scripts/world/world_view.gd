@@ -190,7 +190,9 @@ func _draw() -> void:
 		_water_detail(m, w.x, w.y, Vector2(w.x * 16, w.y * 16), season)
 	for dd in m.dress_flat:      # Dresser (Dec 2): rugs on the floor, pictures on the back wall
 		var dtx: Texture2D = Art.override("decor/%s.png" % dd.n)
-		if dtx != null: draw_texture(dtx, dd.p)
+		if dtx == null: continue
+		if dd.has("size"): _nine(dtx, Rect2(dd.p, dd.size), 6)      # a rug stretched to fit its group
+		else: draw_texture(dtx, dd.p)
 	for bs in Bridges.spans(m):      # bridges drawn as one detailed picture over their tiles
 		var bp: Array = Bridges.picture(bs, season)
 		draw_texture(bp[0], bp[1])
@@ -1730,6 +1732,19 @@ func _draw_decorate(m: GameMap, e: Dictionary) -> void:
 	ghost.x = t.x; ghost.y = t.y
 	var sp = Art.get_obj(ghost, e.season, 0, 0)
 	draw_texture(sp.tex, Vector2(t.x * 16 + sp.ox, t.y * 16 + sp.oy), Color(1, 1, 1, 0.65))
+
+## A picture stretched to fill r with its border kept at its real size (corners as they are, edges and middle tiled
+## by stretching), so a small rug can cover a whole dining set.
+func _nine(tex: Texture2D, r: Rect2, b: int) -> void:
+	var w := tex.get_width(); var h := tex.get_height()
+	var xs := [0, b, w - b, w]; var ys := [0, b, h - b, h]
+	var dx := [r.position.x, r.position.x + b, r.end.x - b, r.end.x]
+	var dy := [r.position.y, r.position.y + b, r.end.y - b, r.end.y]
+	for j in 3:
+		for i in 3:
+			var src := Rect2(xs[i], ys[j], xs[i + 1] - xs[i], ys[j + 1] - ys[j])
+			var dst := Rect2(dx[i], dy[j], dx[i + 1] - dx[i], dy[j + 1] - dy[j])
+			if dst.size.x > 0 and dst.size.y > 0: draw_texture_rect_region(tex, dst, src)
 
 func _ground_edges(m: GameMap, t: String, x: int, y: int, pos: Vector2, season: String) -> void:
 	for sd in EDGE_SIDES:

@@ -81,7 +81,7 @@ const HOUSE_DOOR := [6, 6, 9, 9]
 
 ## Dec 2 (Daniel: the chairs all faced one way): every chair turns to the table or desk beside it (looking up to
 ## two tiles left, right, above or below): facing right, facing left, or seen from behind on the near side.
-const SEAT_AT := ["table", "office_desk", "loot_desk", "desk", "supper_table", "coffee_table", "work_table", "counter", "bar_counter"]
+const SEAT_AT := ["dining_table", "dining_table_white", "table", "office_desk", "loot_desk", "desk", "supper_table", "coffee_table", "work_table", "counter", "bar_counter"]
 static func orient_chairs(m: GameMap) -> void:
 	for kk in m.objects.keys():
 		var o: Dictionary = m.objects[kk]
@@ -104,7 +104,7 @@ static func house(level := 0) -> GameMap:
 	var door: int = HOUSE_DOOR[level]
 	var m := GameMap.new("house", sz.x, sz.y, ["floor", "floor_oak", "floor_oak", "floor_oak"][level])
 	m.indoor = true
-	m.layout = "house%d_v4" % level      # v4 (Dec 2): the ham radio (v3: built-in fireplace against a short wall)
+	m.layout = "house%d_v5" % level      # v5 (Dec 2): fireplace against a full wall, no loose rugs (v4 the ham radio, v3 the fireplace)
 	var wall: String = ["wall", "wall_panel", "wall_paper", "wall_paper"][level]
 	m.fill(0, 0, sz.x, 1, "walltop"); m.fill(0, 1, sz.x, 1, wall)
 	m.fill(0, 0, 1, sz.y, "walltop"); m.fill(sz.x - 1, 0, 1, sz.y, "walltop"); m.fill(0, sz.y - 1, sz.x, 1, "walltop")
@@ -131,8 +131,6 @@ static func house(level := 0) -> GameMap:
 			m.add_obj(6, 1, "window"); m.add_obj(9, 1, "window")
 			run.call(6, ["c0", "s", "stove", "fridge"])
 			m.add_obj(6, 5, "table"); m.add_obj(5, 5, "chair")
-			for i in range(4, 8):
-				m.add_obj(i, 7, "rug")
 			m.add_obj(10, 7, "crate"); m.add_obj(1, 7, "barrel")
 			m.add_obj(10, 4, "ham_radio", {"fixture": true})
 		1:
@@ -142,9 +140,10 @@ static func house(level := 0) -> GameMap:
 			m.add_obj(5, 1, "wall_art", {"v": 0})
 			m.add_obj(6, 1, "window"); m.add_obj(9, 1, "window")
 			run.call(6, ["c0", "s", "stove", "fridge"])
-			m.add_obj(6, 5, "table"); m.add_obj(5, 5, "chair"); m.add_obj(7, 5, "chair_l")
+			# a proper dining table under a red check cloth, two chairs each side (Dec 2)
+			m.add_obj(6, 5, "dining_table", {"w": 2, "h": 2})
+			m.add_obj(5, 5, "chair"); m.add_obj(5, 6, "chair"); m.add_obj(8, 5, "chair_l"); m.add_obj(8, 6, "chair_l")
 			m.add_obj(1, 5, "lamp"); m.add_obj(2, 6, "armchair")
-			m.add_obj(3, 6, "rug_round", {"w": 2, "h": 2})
 			m.add_obj(9, 8, "bookcase", {"w": 2})
 			m.add_obj(10, 6, "house_plant", {"v": 1})
 			m.add_obj(10, 4, "ham_radio", {"fixture": true})
@@ -155,21 +154,22 @@ static func house(level := 0) -> GameMap:
 			m.add_obj(4, 2, "chest", {"items": [], "fixture": true})
 			m.add_obj(5, 2, "wardrobe", {"w": 2, "items": []})
 			m.add_obj(3, 1, "wall_art", {"v": 1})
-			m.add_obj(3, 4, "rug_round", {"w": 2, "h": 2})
-			m.add_obj(1, 5, "mirror")
+			m.add_obj(6, 4, "mirror")
 			# kitchen and dining on tiles
 			m.fill(8, 2, sz.x - 9 if level == 2 else 9, 5, "floor_tile")
 			run.call(8, ["c0", "c1", "s", "c2", "stove", "c3", "fridge"])
 			m.add_obj(10, 1, "window"); m.add_obj(14, 1, "window")
 			m.add_obj(16, 2, "house_plant", {"v": 0})
-			m.add_obj(12, 5, "table"); m.add_obj(11, 5, "chair"); m.add_obj(13, 5, "chair_l")
+			m.add_obj(11, 4, "dining_table_white", {"w": 2, "h": 2})
+			m.add_obj(10, 4, "chair"); m.add_obj(10, 5, "chair"); m.add_obj(13, 4, "chair_l"); m.add_obj(13, 5, "chair_l")
 			m.add_obj(8, 1, "wall_map", {"w": 2})
 			# sitting room by the fireplace: a short wall closes off the bedroom nook (a way through at 5-6), and the
 			# fireplace is built into it (Dec 2)
+			# (two tiles tall like the back wall: its upper half in row 5), and the fireplace stands against it
+			m.fill(1, 5, 4, 1, "walltop")
 			m.fill(1, 6, 4, 1, wall)
-			m.add_obj(1, 7, "hearth", {"w": 2, "h": 2})
+			m.add_obj(1, 7, "hearth", {"w": 2, "h": 1})
 			m.add_obj(4, 9, "armchair"); m.add_obj(5, 8, "lamp")
-			m.add_obj(4, 7, "rug_round", {"w": 2, "h": 2})
 			m.add_obj(6, 9, "ham_radio", {"fixture": true})
 			m.add_obj(14, 9, "bookcase", {"w": 2})
 			m.add_obj(16, 10, "house_plant", {"v": 1})

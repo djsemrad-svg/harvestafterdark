@@ -378,6 +378,8 @@ var obj_defs := {
 	"armchair": {"solid": false, "fixture": true},
 	"chair_l": {"solid": false, "fixture": true},
 	"chair_u": {"solid": false, "fixture": true},
+	"dining_table": {"solid": true, "fixture": true, "w": 2, "h": 2},
+	"dining_table_white": {"solid": true, "fixture": true, "w": 2, "h": 2},
 	"wall_art": {"solid": true, "fixture": true},
 	"wall_map": {"solid": true, "fixture": true},
 	"rug_round": {"solid": false, "fixture": true, "floor": true},

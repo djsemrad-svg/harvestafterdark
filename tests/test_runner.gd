@@ -3735,7 +3735,7 @@ func run_farmhouse() -> void:
 		if o.type == "fridge" and o.items.any(func(st): return st != null and st.id == "radish"): fridge_ok = true
 		if o.type == "chest" and o.items.any(func(st): return st != null and st.id == "copper_ore"): chest_ok = true
 	check("Farmhouse: Hal cleans it up overnight (wood and cloth); placed things and what's stored stay",
-		no_mats != "" and err == "" and G.house_level() == 1 and h.layout == "house1_v4" and crate_ok and fridge_ok and chest_ok and h.get_obj(2, 4) == null,
+		no_mats != "" and err == "" and G.house_level() == 1 and h.layout == "house1_v5" and crate_ok and fridge_ok and chest_ok and h.get_obj(2, 4) == null,
 		"no_mats=%s err=%s level=%d crate=%s fridge=%s chest=%s" % [no_mats, err, G.house_level(), crate_ok, fridge_ok, chest_ok])
 	# the next one waits for the outside repairs
 	G.add_item("hardwood", 60, {"silent": true}); G.add_item("glass", 10, {"silent": true}); G.add_item("iron_bar", 5, {"silent": true})
@@ -6068,7 +6068,7 @@ func run_radio() -> void:
 		var ro = null
 		for kk in hm.objects:
 			if hm.objects[kk].type == "ham_radio": ro = hm.objects[kk]
-		if ro == null or not hm.layout.ends_with("_v4"):
+		if ro == null or not hm.layout.ends_with("_v5"):
 			levels_ok = false
 			continue
 		var reach := false

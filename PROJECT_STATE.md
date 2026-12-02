@@ -1174,6 +1174,14 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
   Hordes and caches get pins on the map tab. The spot is picked by one flood fill from the entrances (cliffs and steps
   respected); a cache never cuts a map off. Townsfolk no longer get the name Lou. Tests `run_radio`; screenshot mode
   `radio`.
+- Farmhouse fixes (Daniel: fireplace against a wall, rugs too random, bigger dining table). Layouts `house<n>_v5`:
+  - the fireplace now stands against a full two-tile wall (rows 5 and 6) in the sitting room;
+  - 2x2 dining tables (`dining_table` red check cloth, `dining_table_white`, from the Kitchen sheet) with two chairs
+    each side; loose rugs removed from the layouts;
+  - rugs are placed by the dresser in groups only: one under each table and its chairs or under a group of seats
+    (round for small groups, a stretched square for bigger ones, drawn nine-slice), one in front of the hearth and one
+    beside a bed. Up to 3 rugs in a home. Standing props are never put in a doorway or a one-tile passage.
+  - Known chance test: "Raised ground on 3 worlds" failed once in the full run, passed twice on rerun.
 
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).

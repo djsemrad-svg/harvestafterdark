@@ -455,7 +455,9 @@ if os.path.isdir(MI):
     "sink": ("12_Kitchen_16x16", (133, 113, 157, 127)),
     "table": ("1_Generic_16x16", (81, 81, 95, 95)),
     "chair": ("12_Kitchen_16x16", (66, 177, 79, 198)),
-    "chair_u": ("12_Kitchen_16x16", (16, 192, 32, 210)),      # seen from behind, at the near side of a table (Dec 2)
+    "chair_u": ("12_Kitchen_16x16", (16, 192, 32, 210)),
+    "dining_table": ("12_Kitchen_16x16", (57, 336, 87, 374)),        # Dec 2: 2 x 2 tables with a cloth
+    "dining_table_white": ("12_Kitchen_16x16", (105, 384, 135, 422)),      # seen from behind, at the near side of a table (Dec 2)
     "loot_dresser": ("1_Generic_16x16", (113, 1016, 128, 1034)),
     "loot_desk": ("5_Classroom_and_library_16x16", (64, 81, 77, 103)),
     "loot_shelf": ("5_Classroom_and_library_16x16", (192, 210, 208, 231)),

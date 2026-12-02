@@ -30,7 +30,7 @@ const STYLES := {
 		"floor": ["plant_a", "plant_b", "plant_c", "plant_f", "plant_g", "plant_h", "plant_i", "plant_j", "floor_lamp_d", "floor_lamp_e", "palm", "tree_a"],
 		"small": ["teddy_a", "teddy_b", "teddy_c", "toy_train"],
 		"rug": ["rug_round_brown", "rug_round_tan", "rug_round_green", "rug_dots", "rug_tan", "rug_green", "rug_tan_l", "rug_green_l", "rug_blue", "rug_gold"],
-		"wall_rate": 0.45, "top_rate": 0.6, "floor_n": 4, "small_n": 1, "rugs": 2},
+		"wall_rate": 0.45, "top_rate": 0.6, "floor_n": 4, "small_n": 1, "rugs": 3},
 	"shop": {"wall": ["frame_small_a", "frame_small_b", "paint_sea", "pic_c", "pic_d", "world_map", "utensil_hooks"],
 		"top": ["plant_small", "bonsai_a", "bonsai_c", "jars", "jar_a", "bottles", "oranges", "phone_grey", "cup_c", "fruit_a"],
 		"floor": ["plant_a", "plant_d", "plant_e", "tree_b", "boxes", "palm_b"],
@@ -68,7 +68,7 @@ static func _near_type(m: GameMap, x: int, y: int, types: Array, r := 1) -> bool
 	return false
 
 ## Things you can set something down on, and how far below the top of their picture the surface is (px).
-const SURFACES := {"table": 6, "counter": 6, "kitchen_counter": 5, "nightstand": 4, "office_desk": 7, "loot_desk": 6, "loot_dresser": 4,
+const SURFACES := {"dining_table": 16, "dining_table_white": 16, "table": 6, "counter": 6, "kitchen_counter": 5, "nightstand": 4, "office_desk": 7, "loot_desk": 6, "loot_dresser": 4,
 	"loot_cabinet": 3, "dresser": 4, "side_table": 4, "bar_counter": 5, "coffee_table": 4, "reception_desk": 6, "work_table": 6, "lab_bench": 6}
 const SKIP_MAPS := ["coop", "barn", "hutch", "mine", "sandbox"]
 
@@ -91,6 +91,8 @@ static func dress(m: GameMap) -> void:
 	for s in SKIP_MAPS:
 		if m.id.begins_with(s) or m.mine: return
 	var st: Dictionary = STYLES[style_of(m)]
+	for kk in m.objects.keys():      # the old one-tile rug squares from room layouts make way for rugs that fit
+		if m.objects.has(kk) and m.objects[kk].type == "rug": m.objects.erase(kk)
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(m.id + "|" + m.layout)
 	_rugs(m, st, r)
@@ -99,42 +101,94 @@ static func dress(m: GameMap) -> void:
 	_floor(m, st, r)
 
 # ---------------------------------------------------------------- rugs
+## Dec 2 (Daniel: the rugs were random): a rug goes only where people gather: under a dining table and its chairs,
+## or under a seat or sofa and the low table beside it. It's sized to the group: a rectangular rug stretches to cover
+## it (its border kept crisp, see WorldView), a round one goes under a small group. Rooms whose layout already has
+## its own rugs get none.
+const TABLES := ["dining_table", "dining_table_white", "table", "coffee_table", "supper_table"]
+const GROUP_SEATS := ["chair", "chair_l", "chair_u", "armchair", "lounge_chair", "office_sofa", "sofa", "wait_chair"]
+
+static func _owner(m: GameMap, x: int, y: int):
+	var o = m.objects.get(GameMap.k(x, y))
+	if o != null and o.type == "part": o = m.objects.get(o.of)
+	return o
+
+static func _groups(m: GameMap) -> Array:
+	var used := {}
+	var out := []
+	var order := []
+	for kk in m.objects:
+		var o: Dictionary = m.objects[kk]
+		if o.type in TABLES: order.push_front(o)
+		elif o.type in ["armchair", "lounge_chair", "office_sofa", "sofa"]: order.push_back(o)
+	for o in order:
+		var key := GameMap.k(int(o.x), int(o.y))
+		if used.has(key): continue
+		var r := Rect2i(int(o.x), int(o.y), int(o.get("w", 1)), int(o.get("h", 1)))
+		var members := [o]
+		used[key] = true
+		var grew := true
+		while grew:
+			grew = false
+			for y in range(r.position.y - 1, r.end.y + 1):
+				for x in range(r.position.x - 1, r.end.x + 1):
+					var n = _owner(m, x, y)
+					if n == null: continue
+					var nk := GameMap.k(int(n.x), int(n.y))
+					if used.has(nk) or not (n.type in TABLES or n.type in GROUP_SEATS): continue
+					used[nk] = true
+					members.append(n)
+					r = r.merge(Rect2i(int(n.x), int(n.y), int(n.get("w", 1)), int(n.get("h", 1))))
+					grew = true
+		var has_table: bool = members.any(func(q): return q.type in TABLES)
+		if members.size() < 2 and not has_table: continue      # one lone seat doesn't get a rug
+		out.append(r)
+	# a hearth rug in front of a fireplace, and one beside a bed (on bare floor only)
+	for kk in m.objects:
+		var o: Dictionary = m.objects[kk]
+		var cand := Rect2i()
+		if o.type == "hearth": cand = Rect2i(int(o.x), int(o.y) + int(o.get("h", 1)), int(o.get("w", 1)), 2)
+		elif o.type in ["bed", "big_bed", "old_bed"]: cand = Rect2i(int(o.x) + int(o.get("w", 1)), int(o.y) + int(o.get("h", 1)) - 1, 2, 2)
+		else: continue
+		var clear := true
+		for y in range(cand.position.y, cand.end.y):
+			for x in range(cand.position.x, cand.end.x):
+				var q = _owner(m, x, y)
+				if not m.in_bounds(x, y) or Art.tile_solid(m.tile_at(x, y)) or (q != null and Data.obj_defs.get(q.type, {}).get("solid", false)): clear = false
+		if clear: out.append(cand)
+	out.sort_custom(func(a, b): return a.get_area() > b.get_area())
+	return out
+
 static func _rugs(m: GameMap, st: Dictionary, r: RandomNumberGenerator) -> void:
 	var pool: Array = names("rug", st.rug)
-	var home: bool = st == STYLES.home
-	var placed := []
-	for i in int(st.rugs):
-		if pool.is_empty(): return
-		var nm: String = pool[r.randi() % pool.size()]
-		var L: Dictionary = lib()[nm]
-		var tw := int(ceil(float(L.w) / 16.0)); var th := int(ceil(float(L.h) / 16.0))
-		# prefer a spot under a table, else any open floor in the room
-		var best := Vector2i(-1, -1); var bscore := -1
-		for tries in 60:
-			var x := r.randi_range(1, m.w - 1 - tw); var y := r.randi_range(2, m.h - 1 - th)
-			var ok := true
-			var score := 0
-			for dy in th:
-				for dx in tw:
-					var t := m.tile_at(x + dx, y + dy)
-					if Art.tile_solid(t) or t == "water" or not m.in_bounds(x + dx, y + dy): ok = false
-					var o = m.get_obj(x + dx, y + dy)
-					if o != null and o.type == "part": o = m.objects.get(o.of)
-					if o != null and str(o.type).begins_with("rug"): ok = false      # there's a rug here already
-					if o != null:
-						if o.type in ["table", "chair", "chair_l", "armchair", "lounge_chair", "office_sofa", "coffee_table"]: score += 3
-						elif Data.obj_defs.get(o.type, {}).get("solid", false): score -= 2
-					if m.warps.any(func(wp): return int(wp.x) == x + dx and int(wp.y) == y + dy): ok = false
-			for p in placed:
-				if Rect2i(p.x, p.y, p.w, p.h).intersects(Rect2i(x, y, tw, th).grow(1)): ok = false
-			if ok and not home and score <= 0: ok = false      # shops and offices: a rug only under seating
-			if ok:      # otherwise near the middle of the room
-				score += 4 - int(Vector2(x + tw / 2.0, y + th / 2.0).distance_to(Vector2(m.w / 2.0, m.h / 2.0)) / 2.0)
-			if ok and score > bscore:
-				bscore = score; best = Vector2i(x, y)
-		if best.x >= 0:
-			placed.append({"x": best.x, "y": best.y, "w": tw, "h": th})
-			m.dress_flat.append({"n": nm, "p": Vector2(best.x * 16 + (tw * 16 - int(L.w)) / 2, best.y * 16 + (th * 16 - int(L.h)) / 2), "rug": true})
+	if pool.is_empty(): return
+	for kk in m.objects:
+		if str(m.objects[kk].type).begins_with("rug_"): return      # the room has its own big rug
+	var square: Array = pool.filter(func(n): return int(lib()[n].h) >= 28 and not "round" in n)
+	var round: Array = pool.filter(func(n): return "round" in n)
+	var placed := 0
+	for g in _groups(m):
+		if placed >= int(st.rugs): break
+		var gr: Rect2i = g
+		if gr.size.y < 2: gr = Rect2i(gr.position.x, gr.position.y, gr.size.x, 2)      # reach under the chairs' feet
+		# keep it on the floor (not under the walls)
+		var ok := true
+		for y in range(gr.position.y, gr.end.y):
+			for x in range(gr.position.x, gr.end.x):
+				if not m.in_bounds(x, y) or Art.tile_solid(m.tile_at(x, y)): ok = false
+		if not ok: continue
+		var nm: String
+		var px := Rect2(gr.position * 16, gr.size * 16).grow(-1)
+		if gr.size.x <= 2 and gr.size.y <= 2 and not round.is_empty():
+			nm = round[r.randi() % round.size()]
+			var L: Dictionary = lib()[nm]
+			m.dress_flat.append({"n": nm, "p": (px.get_center() - Vector2(int(L.w), int(L.h)) / 2.0).round(), "rug": true})
+		elif not square.is_empty():
+			nm = square[r.randi() % square.size()]
+			m.dress_flat.append({"n": nm, "p": px.position, "size": px.size, "rug": true})
+		else:
+			continue
+		placed += 1
 
 # ---------------------------------------------------------------- the back wall
 ## A spot on the back wall: the wall's upper half (row 0) over a wall at row 1, with nothing tall standing in front.
@@ -205,7 +259,7 @@ static func _tops(m: GameMap, st: Dictionary, r: RandomNumberGenerator) -> void:
 		elif o.type in ["kitchen_counter", "loot_cabinet"] or _near_type(m, x, y, ["stove", "sink", "fridge", "loot_fridge", "microwave", "kitchen_counter"], 1): ctx = "kitchen"
 		elif o.type in ["nightstand", "loot_dresser", "dresser"] or _near_type(m, x, y, BEDS, 1): ctx = "bedside"
 		elif o.type == "counter" and (o.get("shop") != null or sty == "shop"): ctx = "shop"
-		elif o.type in ["table", "coffee_table"] and _near_type(m, x, y, ["chair", "chair_l", "chair_u", "armchair", "office_sofa", "lounge_chair"], 1): ctx = "dining" if sty != "work" else "desk"
+		elif o.type in ["dining_table", "dining_table_white", "table", "coffee_table"] and _near_type(m, x, y, ["chair", "chair_l", "chair_u", "armchair", "office_sofa", "lounge_chair"], 1): ctx = "dining" if sty != "work" else "desk"
 		elif o.type in ["counter"] and sty == "kitchen": ctx = "dining"
 		var pool: Array = names("top", TOP_FOR[ctx])
 		if pool.is_empty(): continue
@@ -250,6 +304,8 @@ static func _floor(m: GameMap, st: Dictionary, r: RandomNumberGenerator) -> void
 			if Art.tile_solid(t) and d.y <= 0: walls += 1
 			if m.get_obj(p.x + d.x, p.y + d.y) != null: near_thing = true
 		if walls == 0 or near_thing: continue
+		var sol := func(dx: int, dy: int) -> bool: return m.is_solid(p.x + dx, p.y + dy)
+		if (sol.call(-1, 0) and sol.call(1, 0)) or (sol.call(0, -1) and sol.call(0, 1)): continue      # a doorway or passage
 		cands.append([walls * 10 + r.randi_range(0, 9), p, walls])
 	cands.sort_custom(func(a, b): return a[0] > b[0])
 	var blocked := {}

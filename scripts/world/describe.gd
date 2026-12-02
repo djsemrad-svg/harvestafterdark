@@ -88,6 +88,8 @@ const LINES := {
 	"chair": "A chair.",
 	"chair_l": "A chair.",
 	"chair_u": "A chair.",
+	"dining_table": "The dining table, under a red check cloth.",
+	"dining_table_white": "The dining table, laid with a white cloth.",
 	"armchair": "An armchair with the stuffing coming out.",
 	"lounge_chair": "A lounge chair.",
 	"office_sofa": "A sofa, the kind every waiting room has.",
