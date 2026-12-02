@@ -274,11 +274,13 @@ static func room(id: String, exit_override := []) -> GameMap:
 				m.add_obj(x, y, "window")
 			elif furniture.has(ch):
 				m.add_obj(x, y, furniture[ch], {"h": 2} if ch == "B" else {})
+				if y == 1 and ch != "R": m.set_tile(x, y, "wall")      # Dec 2: the back wall runs on behind furniture
 			if ch == "C":
 				m.add_obj(x, y, "counter", {"shop": R.shop})
 			if ch == "P":
 				m.set_tile(x, y, "dirt")
 				m.soil[GameMap.k(x, y)] = {"w": 0, "crop": null, "fixed": true}
+			if (ch == "." or ch == "C") and y == 1: m.set_tile(x, y, "wall")
 			if ch == "." and y == rows.size() - 1:
 				m.warps.append({"x": x, "y": y, "w": 1, "h": 1, "to": ex[0], "tx": ex[1], "ty": ex[2], "dir": "down", "door": true})
 	_furnish(m, R.get("props", []))

@@ -1,0 +1,512 @@
+{
+"bonsai_a": {
+"h": 13,
+"kind": "top",
+"w": 9
+},
+"bonsai_b": {
+"h": 13,
+"kind": "top",
+"w": 9
+},
+"bonsai_c": {
+"h": 13,
+"kind": "top",
+"w": 9
+},
+"book_blue": {
+"h": 16,
+"kind": "top",
+"w": 18
+},
+"bottle_a": {
+"h": 10,
+"kind": "top",
+"w": 5
+},
+"bottle_small": {
+"h": 10,
+"kind": "top",
+"w": 9
+},
+"bottles": {
+"h": 13,
+"kind": "top",
+"w": 9
+},
+"boxes": {
+"h": 15,
+"kind": "floor",
+"w": 15
+},
+"bread": {
+"h": 11,
+"kind": "top",
+"w": 13
+},
+"cup_a": {
+"h": 7,
+"kind": "top",
+"w": 6
+},
+"cup_b": {
+"h": 7,
+"kind": "top",
+"w": 6
+},
+"cup_c": {
+"h": 7,
+"kind": "top",
+"w": 6
+},
+"dishes": {
+"h": 10,
+"kind": "top",
+"w": 13
+},
+"floor_lamp_a": {
+"h": 24,
+"kind": "floor",
+"w": 15
+},
+"floor_lamp_b": {
+"h": 32,
+"kind": "floor",
+"w": 15
+},
+"floor_lamp_c": {
+"h": 32,
+"kind": "floor",
+"w": 15
+},
+"floor_lamp_d": {
+"h": 25,
+"kind": "floor",
+"w": 15
+},
+"floor_lamp_e": {
+"h": 32,
+"kind": "floor",
+"w": 13
+},
+"frame_blue": {
+"h": 18,
+"kind": "wall",
+"w": 24
+},
+"frame_green": {
+"h": 18,
+"kind": "wall",
+"w": 24
+},
+"frame_red": {
+"h": 18,
+"kind": "wall",
+"w": 24
+},
+"frame_small_a": {
+"h": 13,
+"kind": "wall",
+"w": 10
+},
+"frame_small_b": {
+"h": 9,
+"kind": "wall",
+"w": 10
+},
+"fruit_a": {
+"h": 17,
+"kind": "top",
+"w": 14
+},
+"fruit_b": {
+"h": 17,
+"kind": "top",
+"w": 14
+},
+"fruit_c": {
+"h": 16,
+"kind": "top",
+"w": 15
+},
+"globe": {
+"h": 20,
+"kind": "top",
+"w": 13
+},
+"jar_a": {
+"h": 11,
+"kind": "top",
+"w": 8
+},
+"jars": {
+"h": 15,
+"kind": "top",
+"w": 16
+},
+"kettle_a": {
+"h": 18,
+"kind": "top",
+"w": 13
+},
+"lamp_a": {
+"h": 15,
+"kind": "top",
+"w": 12
+},
+"lamp_b": {
+"h": 17,
+"kind": "top",
+"w": 12
+},
+"lamp_c": {
+"h": 17,
+"kind": "top",
+"w": 12
+},
+"lamp_d": {
+"h": 19,
+"kind": "top",
+"w": 12
+},
+"lamp_red": {
+"h": 16,
+"kind": "top",
+"w": 12
+},
+"mirror_tall": {
+"h": 22,
+"kind": "wall",
+"w": 16
+},
+"mirror_wide": {
+"h": 21,
+"kind": "wall",
+"w": 28
+},
+"oranges": {
+"h": 10,
+"kind": "top",
+"w": 12
+},
+"paint_forest": {
+"h": 13,
+"kind": "wall",
+"w": 21
+},
+"paint_sea": {
+"h": 13,
+"kind": "wall",
+"w": 28
+},
+"paint_sunset": {
+"h": 13,
+"kind": "wall",
+"w": 28
+},
+"palm": {
+"h": 30,
+"kind": "floor",
+"w": 23
+},
+"palm_b": {
+"h": 30,
+"kind": "floor",
+"w": 23
+},
+"pan_rack": {
+"h": 14,
+"kind": "wall",
+"w": 32
+},
+"phone_cream": {
+"h": 12,
+"kind": "top",
+"w": 15
+},
+"phone_grey": {
+"h": 12,
+"kind": "top",
+"w": 16
+},
+"pic_a": {
+"h": 15,
+"kind": "wall",
+"w": 13
+},
+"pic_b": {
+"h": 15,
+"kind": "wall",
+"w": 13
+},
+"pic_c": {
+"h": 15,
+"kind": "wall",
+"w": 13
+},
+"pic_d": {
+"h": 15,
+"kind": "wall",
+"w": 13
+},
+"pic_e": {
+"h": 15,
+"kind": "wall",
+"w": 13
+},
+"pic_f": {
+"h": 15,
+"kind": "wall",
+"w": 13
+},
+"plant_a": {
+"h": 30,
+"kind": "floor",
+"w": 22
+},
+"plant_b": {
+"h": 29,
+"kind": "floor",
+"w": 14
+},
+"plant_c": {
+"h": 23,
+"kind": "floor",
+"w": 14
+},
+"plant_d": {
+"h": 19,
+"kind": "floor",
+"w": 15
+},
+"plant_e": {
+"h": 25,
+"kind": "floor",
+"w": 16
+},
+"plant_f": {
+"h": 30,
+"kind": "floor",
+"w": 16
+},
+"plant_g": {
+"h": 30,
+"kind": "floor",
+"w": 18
+},
+"plant_h": {
+"h": 23,
+"kind": "floor",
+"w": 14
+},
+"plant_i": {
+"h": 30,
+"kind": "floor",
+"w": 22
+},
+"plant_j": {
+"h": 29,
+"kind": "floor",
+"w": 14
+},
+"plant_small": {
+"h": 14,
+"kind": "top",
+"w": 12
+},
+"plate_a": {
+"h": 10,
+"kind": "top",
+"w": 12
+},
+"plate_b": {
+"h": 10,
+"kind": "top",
+"w": 12
+},
+"plate_food_a": {
+"h": 11,
+"kind": "top",
+"w": 12
+},
+"plate_food_b": {
+"h": 11,
+"kind": "top",
+"w": 13
+},
+"plate_food_c": {
+"h": 12,
+"kind": "top",
+"w": 14
+},
+"plate_food_d": {
+"h": 12,
+"kind": "top",
+"w": 14
+},
+"poster_b": {
+"h": 15,
+"kind": "wall",
+"w": 17
+},
+"poster_d": {
+"h": 15,
+"kind": "wall",
+"w": 17
+},
+"pot_a": {
+"h": 14,
+"kind": "top",
+"w": 10
+},
+"pot_b": {
+"h": 14,
+"kind": "top",
+"w": 10
+},
+"rug_blue": {
+"h": 30,
+"kind": "rug",
+"w": 30
+},
+"rug_dots": {
+"h": 14,
+"kind": "rug",
+"w": 30
+},
+"rug_dots_l": {
+"h": 30,
+"kind": "rug",
+"w": 30
+},
+"rug_gold": {
+"h": 30,
+"kind": "rug",
+"w": 30
+},
+"rug_green": {
+"h": 14,
+"kind": "rug",
+"w": 30
+},
+"rug_green_l": {
+"h": 30,
+"kind": "rug",
+"w": 30
+},
+"rug_grey": {
+"h": 14,
+"kind": "rug",
+"w": 30
+},
+"rug_grey_l": {
+"h": 30,
+"kind": "rug",
+"w": 30
+},
+"rug_round_brown": {
+"h": 30,
+"kind": "rug",
+"w": 33
+},
+"rug_round_green": {
+"h": 28,
+"kind": "rug",
+"w": 30
+},
+"rug_round_grey": {
+"h": 28,
+"kind": "rug",
+"w": 30
+},
+"rug_round_pink": {
+"h": 30,
+"kind": "rug",
+"w": 33
+},
+"rug_round_tan": {
+"h": 28,
+"kind": "rug",
+"w": 30
+},
+"rug_tan": {
+"h": 14,
+"kind": "rug",
+"w": 30
+},
+"rug_tan_l": {
+"h": 30,
+"kind": "rug",
+"w": 30
+},
+"teapot": {
+"h": 10,
+"kind": "top",
+"w": 11
+},
+"teddy_a": {
+"h": 16,
+"kind": "small",
+"w": 17
+},
+"teddy_b": {
+"h": 16,
+"kind": "small",
+"w": 20
+},
+"teddy_c": {
+"h": 16,
+"kind": "small",
+"w": 20
+},
+"toaster": {
+"h": 18,
+"kind": "top",
+"w": 13
+},
+"toy_train": {
+"h": 16,
+"kind": "small",
+"w": 29
+},
+"tree_a": {
+"h": 30,
+"kind": "floor",
+"w": 18
+},
+"tree_b": {
+"h": 30,
+"kind": "floor",
+"w": 16
+},
+"trinket": {
+"h": 10,
+"kind": "top",
+"w": 9
+},
+"utensil_hooks": {
+"h": 10,
+"kind": "wall",
+"w": 16
+},
+"vase_a": {
+"h": 15,
+"kind": "top",
+"w": 15
+},
+"vase_b": {
+"h": 15,
+"kind": "top",
+"w": 15
+},
+"vase_c": {
+"h": 15,
+"kind": "top",
+"w": 15
+},
+"world_map": {
+"h": 19,
+"kind": "wall",
+"w": 32
+}
+}

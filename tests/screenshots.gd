@@ -11,6 +11,7 @@ func _ready() -> void:
 		if a.begins_with("--shots="): out = a.substr(8) + "/"
 		if a.begins_with("--only="): only = a.substr(7)
 	DirAccess.make_dir_recursive_absolute(out)
+	if OS.get_environment("OLD_ROOMS") == "1": Dresser.enabled = false      # Dec 2: before and after pictures
 	Game.SAVE_DIR = "user://test_saves/"
 	main = preload("res://scripts/main.gd").new()
 	add_child(main)

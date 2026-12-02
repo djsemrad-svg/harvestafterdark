@@ -164,6 +164,10 @@ func _draw() -> void:
 			draw_texture(Art.get_tile(t, season, v, (wf + v) % 4 if t == "water" else 0), pos)
 			if t == "road" or t == "dirt" or t == "sand":
 				_ground_edges(m, t, x, y, pos, season)
+			elif t == "walltop" and not m.outdoor and Dresser.enabled:
+				_room_edge(m, x, y, pos)
+			elif not m.outdoor and y >= 2 and _is_wall_face(t) and Dresser.enabled:
+				_divider(m, t, x, y, pos)
 			elif t.begins_with("mwall") and m.in_bounds(x, y + 1) and m.tile_at(x, y + 1).begins_with("mfloor"):
 				var face: Texture2D = Art.override("tiles/%s_face_%d.png" % [t, v % 2])
 				if face != null: draw_texture(face, pos)      # the rock face above a floor
@@ -184,6 +188,9 @@ func _draw() -> void:
 				_terrain(m, x, y, pos, season)
 	for w in wd:
 		_water_detail(m, w.x, w.y, Vector2(w.x * 16, w.y * 16), season)
+	for dd in m.dress_flat:      # Dresser (Dec 2): rugs on the floor, pictures on the back wall
+		var dtx: Texture2D = Art.override("decor/%s.png" % dd.n)
+		if dtx != null: draw_texture(dtx, dd.p)
 	for bs in Bridges.spans(m):      # bridges drawn as one detailed picture over their tiles
 		var bp: Array = Bridges.picture(bs, season)
 		draw_texture(bp[0], bp[1])
@@ -205,6 +212,8 @@ func _draw() -> void:
 				continue
 			var low: bool = o.type in ["forage", "weeds", "twig", "dig_spot"]
 			sorted.append([(int(o.y) + int(o.get("h", 1))) * 16 - (6 if low else 0), 0, o])
+	for df in m.dress_floor:
+		sorted.append([(int(df.y) + 1) * 16 - 1, 10, df])
 	for y in range(y0, min(m.h - 1, y1 + 2) + 1):
 		for x in range(x0, x1 + 1):
 			var s = m.soil.get(GameMap.k(x, y))
@@ -267,6 +276,10 @@ func _draw() -> void:
 			6: _draw_player()
 			9:
 				_draw_critter(it[2], false)
+			10:
+				var df: Dictionary = it[2]
+				var ft: Texture2D = Art.override("decor/%s.png" % df.n)
+				if ft != null: draw_texture(ft, Vector2(int(df.x) * 16 + (16 - ft.get_width()) / 2, (int(df.y) + 1) * 16 - ft.get_height() - (1 if df.get("solid", false) else 2)))
 			8:
 				var f: Dictionary = it[2]
 				var fa := Townsfolk.anim(f, anim_t)
@@ -704,6 +717,13 @@ func _draw_obj(o: Dictionary, m: GameMap, e: Dictionary) -> void:
 		if o.shake <= 0:
 			o.erase("shake")
 	draw_texture(sp.tex, Vector2(int(o.x) * 16 + sp.ox + sx, int(o.y) * 16 + sp.oy))
+	var dtop = m.dress_top.get(GameMap.k(int(o.x), int(o.y)))
+	if dtop != null:      # Dresser (Dec 2): something set down on a table, counter or desk
+		var tt: Texture2D = Art.override("decor/%s.png" % dtop.n)
+		if tt != null:
+			var ow: int = int(o.get("w", 1)) * 16
+			var surf: float = int(o.y) * 16 + sp.oy + int(dtop.drop)
+			draw_texture(tt, Vector2(int(o.x) * 16 + (ow - tt.get_width()) / 2 + int(dtop.dx), surf - tt.get_height() + 3).round())
 	if o.get("job") != null and Game.screen == "game" and Game.machine_ready(o):
 		# a finished machine shows what's waiting inside
 		var bob := sin(anim_t * 4.0) * 1.5
@@ -1583,6 +1603,68 @@ func _terrain(m: GameMap, x: int, y: int, pos: Vector2, season := "") -> void:
 			tex = Art.override(path.replace(".png", "_winter.png"))      # snow on the green edges, where there's a picture for it
 		if tex == null: tex = Art.override(path)
 		if tex != null: draw_texture(tex, pos)
+
+## Dec 2, LimeZu's room look: a back wall is two tiles tall (the upper half of the wall drawn in the dark row above
+## it), and the rest of the dark border is a black void with a light frame along the room's edge. A thin divider
+## (room on both sides) is a light band, like the white-topped walls in the Modern Interiors sample rooms.
+const EDGE_LIGHT := Color("#e4e0ea")
+const EDGE_MID := Color("#b4b0c0")
+const EDGE_DARK := Color("#3a3646")
+func _is_wall_face(t: String) -> bool:
+	return t.begins_with("wall") and t != "walltop"
+
+func _room_open(m: GameMap, x: int, y: int) -> bool:
+	if not m.in_bounds(x, y): return false
+	var t := m.tile_at(x, y)
+	if t != "walltop": return true
+	return m.in_bounds(x, y + 1) and _is_wall_face(m.tile_at(x, y + 1))      # a wall's upper half counts as room
+
+func _room_edge(m: GameMap, x: int, y: int, pos: Vector2) -> void:
+	var below := m.tile_at(x, y + 1) if m.in_bounds(x, y + 1) else ""
+	if _is_wall_face(below):
+		var top: Texture2D = Art.override("tiles/%s_top.png" % below)
+		if top != null:
+			draw_texture(top, pos)
+			if not _room_open(m, x, y - 1):       # the frame along the top of the wall
+				draw_rect(Rect2(pos, Vector2(16, 3)), EDGE_LIGHT)
+				draw_rect(Rect2(pos + Vector2(0, 3), Vector2(16, 1)), EDGE_DARK)
+			return
+	draw_rect(Rect2(pos, Vector2(16, 16)), Color("#141218"))
+	var l := _room_open(m, x - 1, y); var r := _room_open(m, x + 1, y)
+	var u := _room_open(m, x, y - 1); var d := _room_open(m, x, y + 1)
+	if (l and r) or (u and d):      # a thin divider between two parts of a room
+		draw_rect(Rect2(pos, Vector2(16, 16)), EDGE_LIGHT)
+		draw_rect(Rect2(pos + Vector2(0, 12), Vector2(16, 4)), EDGE_MID) if d else null
+	else:
+		if l: draw_rect(Rect2(pos, Vector2(4, 16)), EDGE_LIGHT); draw_rect(Rect2(pos + Vector2(4, 0), Vector2(1, 16)), EDGE_DARK)
+		if r: draw_rect(Rect2(pos + Vector2(12, 0), Vector2(4, 16)), EDGE_LIGHT); draw_rect(Rect2(pos + Vector2(11, 0), Vector2(1, 16)), EDGE_DARK)
+		if u: draw_rect(Rect2(pos, Vector2(16, 4)), EDGE_LIGHT); draw_rect(Rect2(pos + Vector2(0, 4), Vector2(16, 1)), EDGE_DARK)
+		if d: draw_rect(Rect2(pos + Vector2(0, 12), Vector2(16, 4)), EDGE_LIGHT); draw_rect(Rect2(pos + Vector2(0, 11), Vector2(16, 1)), EDGE_DARK)
+	# outline the frame where it meets the room
+	if l and not r and not (u and d): draw_rect(Rect2(pos, Vector2(1, 16)), EDGE_DARK)
+	if r and not l and not (u and d): draw_rect(Rect2(pos + Vector2(15, 0), Vector2(1, 16)), EDGE_DARK)
+	if d and not u and not (l and r): draw_rect(Rect2(pos + Vector2(0, 15), Vector2(16, 1)), EDGE_DARK)
+
+## A wall standing inside a room (a partition): seen from above it's a light band; the bottom one of a run also
+## shows its face, with the light top edge above it, like the inner walls in LimeZu's sample rooms.
+func _divider(m: GameMap, t: String, x: int, y: int, pos: Vector2) -> void:
+	var below := m.tile_at(x, y + 1) if m.in_bounds(x, y + 1) else "walltop"
+	var above := m.tile_at(x, y - 1)
+	var above_wall: bool = _is_wall_face(above) or above == "walltop"
+	if _is_wall_face(below) or below == "walltop":
+		draw_rect(Rect2(pos, Vector2(16, 16)), EDGE_LIGHT)
+		for nx in [-1, 1]:
+			var nt := m.tile_at(x + nx, y) if m.in_bounds(x + nx, y) else "walltop"
+			if not (_is_wall_face(nt) or nt == "walltop"):
+				draw_rect(Rect2(pos + Vector2(0 if nx < 0 else 15, 0), Vector2(1, 16)), EDGE_DARK)
+		if not above_wall: draw_rect(Rect2(pos, Vector2(16, 1)), EDGE_DARK)
+		return
+	# the bottom of a run: the upper half of the wall on top of the face, so it reads as a wall two tiles tall
+	if not above_wall:
+		var top: Texture2D = Art.override("tiles/%s_top.png" % t)
+		draw_rect(Rect2(pos, Vector2(16, 4)), EDGE_LIGHT)
+		draw_rect(Rect2(pos + Vector2(0, 4), Vector2(16, 1)), EDGE_DARK)
+		draw_rect(Rect2(pos, Vector2(16, 1)), EDGE_DARK)
 
 func _ground_edges(m: GameMap, t: String, x: int, y: int, pos: Vector2, season: String) -> void:
 	for sd in EDGE_SIDES:

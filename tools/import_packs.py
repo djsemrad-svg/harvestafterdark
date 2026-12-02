@@ -445,6 +445,7 @@ if os.path.isdir(MI):
     WALLS = {"wall": (0, 6), "wall_paper": (24, 24), "wall_rose": (24, 0), "wall_panel": (12, 0), "wall_brick": (12, 22), "wall_concrete": (0, 30), "wall_lab": (24, 14)}
     for t, (cx, cy) in WALLS.items():
         save(tile(walls, cx + 1, cy + 1), "tiles/%s.png" % t)
+        save(tile(walls, cx + 1, cy), "tiles/%s_top.png" % t)      # Dec 2: the upper half, drawn in the row above
     FURNITURE = {
     "loot_fridge": ("12_Kitchen_16x16", (144, 375, 160, 411)),
     "fridge": ("12_Kitchen_16x16", (144, 375, 160, 411)),
@@ -2476,3 +2477,6 @@ runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "mui_ext
 
 # ---------------------------------------------------------------- item icons from Pixeltiers' Modern RPG pack (Dec 2)
 runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "pixeltiers_icons.py"), init_globals={"SRC": SRC, "OUT": OUT, "save": save})
+
+# ---------------------------------------------------------------- small props for dressing rooms (Dec 2)
+runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "dresser_art.py"), init_globals={"SRC": SRC, "OUT": OUT, "save": save})

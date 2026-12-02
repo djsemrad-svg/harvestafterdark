@@ -1349,6 +1349,7 @@ func run_all() -> void:
 	run_detector()
 	run_modernui()
 	run_hats()
+	run_interiors()
 	run_infected_ai()
 	run_crawler()
 	run_picture_map()
@@ -5902,3 +5903,47 @@ func run_hats() -> void:
 	var l2: Dictionary = look.duplicate(true); l2.erase("wear")
 	var p_without: Image = MiChars.portrait(l2, 0)
 	check("With a hat on, the portrait drops the creator's hat and shows a look-alike cap", p_with != null and p_without != null and p_with.get_data() != p_without.get_data() and MiChars._pg_worn_hat("baseball_cap").begins_with("04_Snapback") and MiChars._pg_worn_hat("riot_helmet") == "")
+
+
+func run_interiors() -> void:
+	# Dec 2: LimeZu-style rooms. Dressing a room (rugs, wall pictures, things on surfaces, standing props) never
+	# closes off anything you could reach before, and every room gets something.
+	var G = Game
+	start("adventure", 2)
+	var rooms := []
+	for id in G.maps:
+		var m: GameMap = G.maps[id]
+		if m.indoor and not m.mine and not id.begins_with("coop") and not id.begins_with("barn") and not id.begins_with("hutch"): rooms.append(m)
+	for lv in 4:
+		var hm: GameMap = MapBuilder.house(lv)
+		hm.id = "house_test_%d" % lv
+		rooms.append(hm)
+	var bad := []
+	var dressed_n := 0
+	for m in rooms:
+		m.dressed = false
+		var before: Dictionary = Dresser._reach(m)
+		var used := []
+		for kk in m.objects:
+			var o: Dictionary = m.objects[kk]
+			for d in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]:
+				if before.has(Vector2i(int(o.x), int(o.y)) + d):
+					used.append([o, d]); break
+		Dresser.dress(m)
+		var after: Dictionary = Dresser._reach(m)
+		for u in used:
+			var o: Dictionary = u[0]
+			var ok := false
+			for d in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]:
+				if after.has(Vector2i(int(o.x), int(o.y)) + d): ok = true
+			if not ok: bad.append("%s:%s@%d,%d" % [m.id, o.type, int(o.x), int(o.y)])
+		for p in before:
+			var blocked: bool = m.dress_floor.any(func(df): return df.get("solid", false) and int(df.x) == p.x and int(df.y) == p.y)
+			if not blocked and not after.has(p): bad.append("%s: cut off %s" % [m.id, str(p)])
+		if not (m.dress_flat.is_empty() and m.dress_top.is_empty() and m.dress_floor.is_empty()): dressed_n += 1
+	check("Dressed rooms keep every door, container and spot you could reach before", bad.is_empty(), str(bad.slice(0, 6)))
+	check("Rooms get pictures, rugs and clutter", dressed_n >= rooms.size() * 3 / 4, "%d of %d" % [dressed_n, rooms.size()])
+	var tex_ok := true
+	for n in Dresser.lib():
+		if Art.override("decor/%s.png" % n) == null: tex_ok = false
+	check("Every room prop has its picture, and walls have their upper halves", tex_ok and Dresser.lib().size() >= 90 and Art.override("tiles/wall_top.png") != null)

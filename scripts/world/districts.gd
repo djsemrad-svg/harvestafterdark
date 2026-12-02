@@ -482,10 +482,12 @@ static func interior_rows(district: String, b: Dictionary, rows: Array, letters 
 			elif ch == "z":
 				spots.append(Vector2i(x, y))
 			elif ch == ".":
+				if y == 1: m.set_tile(x, y, wl)      # Dec 2: no gaps in the back wall (LimeZu's rooms)
 				if y == rows.size() - 1:
 					m.warps.append({"x": x, "y": y, "w": 1, "h": 1, "to": district, "tx": door_x, "ty": int(b.y) + int(b.h), "dir": "down", "door": true})
 			elif letters.has(ch) or LETTERS.has(ch):
 				var t: String = letters.get(ch, LETTERS.get(ch, ""))
+				if y == 1 and not t in ["rug"]: m.set_tile(x, y, wl)      # Dec 2: the back wall runs on behind furniture
 				if t in ON_WALL:
 					m.set_tile(x, y, wl)
 					if PROPS[t].get("w", 1) > 1: m.set_tile(x + 1, y, wl)
