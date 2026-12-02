@@ -242,7 +242,7 @@ func _draw() -> void:
 				sorted.append([r.pos.y, 7, [a, r]])
 		for d in m.drops:
 			sorted.append([d.pos.y, 5, d])
-		sorted.append([Game.player.pos.y, 6, Game.player])
+		sorted.append([(int(Game.player.sit.y) + 1) * 16 + 0.5 if Game.player.has("sit") and Game.player.sit.dir != "up" else Game.player.pos.y, 6, Game.player])
 	# ties (things on the same row, like a stand of trees) are broken left to right, so overlapping
 	# neighbours always draw in the same order instead of swapping as the camera moves
 	sorted.sort_custom(func(a, b):
@@ -1024,6 +1024,8 @@ func _draw_roll(p: Dictionary) -> void:
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 
 func player_anim(p: Dictionary) -> Array:
+	if p.has("sit"):      # Dec 2: sitting on the side (the generator's sitting row) or facing you or away (standing pose, lowered)
+		return ["sit", int(anim_t / 0.2)] if p.sit.dir in ["left", "right"] else ["idle", int(anim_t / 0.16)]
 	if p.get("hurt_t", 9.0) < 0.36:
 		return ["hurt", int(p.hurt_t / 0.12)]
 	if p.swing != null:
@@ -1163,8 +1165,15 @@ func _draw_player() -> void:
 		_draw_tool_swing(p, true)
 		if gun != null and gun_behind:
 			_draw_held_gun(p, gun)      # aiming up and away: the gun is on the far side of you
-		_draw_char(Game.state.character.look, p.pos + lean, p.dir, int(pa[1]), 0.35 if blink else 1.0, str(pa[0]))
-		_blend_pose(p, pa, lean, 0.35 if blink else 1.0)
+		if p.has("sit") and p.sit.dir == "down":
+			# sat in an armchair or on a sofa, facing you: the legs are hidden by the seat
+			var stt: Texture2D = Art.get_char(Game.state.character.look, "down", int(pa[1]), "idle")
+			var cut := 8
+			var at: Vector2 = (p.pos - Vector2(stt.get_width() / 2, stt.get_height() - 1)).round()
+			draw_texture_rect_region(stt, Rect2(at, Vector2(stt.get_width(), stt.get_height() - cut)), Rect2(0, 0, stt.get_width(), stt.get_height() - cut))
+		else:
+			_draw_char(Game.state.character.look, p.pos + lean, p.dir, int(pa[1]), 0.35 if blink else 1.0, str(pa[0]))
+			_blend_pose(p, pa, lean, 0.35 if blink else 1.0)
 	# the metal detector's signal over your head: five little bars (Detector.tick)
 	var ds: float = float(p.get("detect", {}).get("s", 0.0))
 	if p.has("detect"):

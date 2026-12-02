@@ -221,6 +221,9 @@ func can_act() -> bool:
 	return Game.screen == "game" and not Game.overlay_open() and not Game.paused and Game.player.swing == null and Game.fishing == null
 
 func use_selected(level := 0, from_mouse := false) -> void:
+	if Game.player.has("sit"):
+		stand_up()
+		return
 	if not can_act():
 		return
 	var s = Game.selected_stack()
@@ -870,6 +873,9 @@ func update_player(dt: float) -> void:
 		p.kb *= 0.85
 		if p.kb.length() < 5:
 			p.kb = Vector2.ZERO
+	if p.has("sit"):      # sitting: stay put until you move
+		if Keys.move_dir() + test_input != Vector2.ZERO or p.get("hurt_t", 9.0) < 0.1: stand_up()
+		else: return
 	if p.swing != null:
 		p.swing.t += dt
 		if not p.swing.applied and p.swing.t >= p.swing.dur * float(p.swing.get("at", 0.45)):
@@ -2152,7 +2158,28 @@ func npc_in_front():
 			best = id
 	return best
 
+## Dec 2: sitting. Press E at a chair, armchair or sofa and you sit facing the way it faces; any move, tool, E or
+## hit gets you up again, back where you stood.
+const SEAT_DIR := {"chair": "right", "chair_l": "left", "chair_u": "up", "armchair": "right", "lounge_chair": "down", "wait_chair": "down", "office_sofa": "down"}
+func sit_on(o: Dictionary) -> void:
+	var p: Dictionary = Game.player
+	var d: String = SEAT_DIR.get(o.type, "down")
+	p.sit = {"x": int(o.x), "y": int(o.y), "dir": d, "back": p.pos, "type": o.type}
+	p.pos = Vector2(int(o.x) * 16 + 8 + (4 if o.type == "office_sofa" else 0), int(o.y) * 16 + (12 if d == "down" else (11 if d == "up" else 13)))
+	p.dir = d
+	p.moving = false
+	p.swing = null
+
+func stand_up() -> void:
+	var p: Dictionary = Game.player
+	if not p.has("sit"): return
+	p.pos = p.sit.back
+	p.erase("sit")
+
 func interact(from_mouse: bool) -> void:
+	if Game.player.has("sit"):
+		stand_up()
+		return
 	if not can_act():
 		return
 	var npc = npc_in_front()
@@ -2218,6 +2245,8 @@ func interact_object(o: Dictionary) -> void:
 			Game.ui.open("craft", {"station": "stove"})
 		"mirror":
 			Game.ui.open("appearance")
+		"chair", "chair_l", "chair_u", "armchair", "lounge_chair", "wait_chair", "office_sofa":
+			sit_on(o)
 		"pump":
 			st.can_water = Game.can_capacity()
 			var msg := "Watering can refilled."

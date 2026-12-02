@@ -151,6 +151,26 @@ func _ready() -> void:
 		Game.quit_to_title()
 		get_tree().quit()
 		return
+	if only == "sitting":
+		# Dec 2: the player sitting on each kind of seat (Rosie's Diner chairs, the farmhouse armchair)
+		main.ui.close_all()
+		Game.state.time = 720
+		Game.state.house_level = 1
+		Game.rebuild_house()
+		Game.change_map("house", 2, 4, "down", {"silent": true})
+		await frames(4)
+		var shots := 0
+		for kk in Game.map.objects.keys():
+			var o: Dictionary = Game.map.objects[kk]
+			if o.type in ["chair", "chair_l", "chair_u", "armchair"] and shots < 4:
+				Game.player.pos = Vector2(int(o.x) * 16 + 8, (int(o.y) + 1) * 16 + 8)
+				main.world.sit_on(o)
+				await frames(6)
+				await shot("sit_%s_%d" % [o.type, shots])
+				main.world.stand_up()
+				shots += 1
+		get_tree().quit()
+		return
 	if only == "dumpitems":
 		# Dec 2: every item with its name, category, gear slot and current icon, for matching new icon packs
 		var rows := []

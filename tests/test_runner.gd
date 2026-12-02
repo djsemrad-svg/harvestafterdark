@@ -1350,6 +1350,7 @@ func run_all() -> void:
 	run_modernui()
 	run_hats()
 	run_interiors()
+	run_sitting()
 	run_infected_ai()
 	run_crawler()
 	run_picture_map()
@@ -5959,3 +5960,26 @@ func run_interiors() -> void:
 	var hearth = h2.get_obj(1, 7)
 	check("The bigger farmhouse has a built-in fireplace against a short wall", hearth != null and hearth.type == "hearth" and h2.tile_at(1, 6).begins_with("wall") and h2.tile_at(5, 6) != "wall_paper" and MapBuilder.find_path(h2, 2, 4, 9, 10) != null)
 	check("Every room prop has its picture, and walls have their upper halves", tex_ok and Dresser.lib().size() >= 90 and Art.override("tiles/wall_top.png") != null)
+
+
+func run_sitting() -> void:
+	# Dec 2: sit on chairs; moving gets you up where you stood
+	var G = Game
+	start("adventure", 2)
+	G.state.house_level = 1
+	G.rebuild_house()
+	G.change_map("house", 2, 4, "down", {"silent": true})
+	var ch = null
+	for kk in G.map.objects:
+		if G.map.objects[kk].type in ["chair", "chair_l"]: ch = G.map.objects[kk]
+	G.player.pos = Vector2(int(ch.x) * 16 + 8, (int(ch.y) + 1) * 16 + 8)
+	var before: Vector2 = G.player.pos
+	W.interact_object(ch)
+	var sat: bool = G.player.has("sit") and G.player.dir == ("right" if ch.type == "chair" else "left")
+	var im: Image = MiChars.compose(G.state.character.look, G.player.dir, 0, "sit")
+	var stand: Image = MiChars.compose(G.state.character.look, G.player.dir, 0, "idle")
+	var pose_ok: bool = im != null and im.get_data() != stand.get_data()
+	W.test_input = Vector2(1, 0)
+	W.update_player(0.016)
+	W.test_input = Vector2.ZERO
+	check("E at a chair sits you down facing its table, with the sitting pose; moving gets you up where you stood", sat and pose_ok and not G.player.has("sit") and G.player.pos.distance_to(before) < 3.0)

@@ -14,7 +14,7 @@ const DIRS := {"right": 0, "up": 1, "left": 2, "down": 3}
 const STEP := [0, 1, 3, 4]       # 4 of the 6 walk frames: stand, step, stand, other step
 ## Animations kept by the importer: [row in the part sheet, frames per direction]. "walk" (the default)
 ## maps a 0-3 frame counter onto 4 of the 6 walk frames; the others take the frame number as it is.
-const ANIMS := {"idle": [1, 6], "walk6": [2, 6], "hit": [3, 6], "punch": [4, 6], "stab": [5, 6], "hurt": [6, 3], "pickup": [7, 12]}
+const ANIMS := {"sit": [8, 6], "idle": [1, 6], "walk6": [2, 6], "hit": [3, 6], "punch": [4, 6], "stab": [5, 6], "hurt": [6, 3], "pickup": [7, 12]}
 const OUTLINE := [Color8(70, 70, 94), Color8(58, 58, 80)]
 
 ## Older look words, matched to generator part numbers.
@@ -181,6 +181,8 @@ static func compose(look: Dictionary, dir: String, frame: int, anim := "walk", n
 		var a: Array = ANIMS[anim]
 		row = int(a[0])
 		col = int(DIRS.get(dir, 3)) * int(a[1]) + posmod(frame, int(a[1]))
+	if anim == "sit":      # Dec 2: the generator's sitting row has right (0-5) and left (6-11) only
+		col = (6 if dir == "left" else 0) + posmod(frame, 6)
 	var rect := Rect2i(col * 16, row * 32, 16, 32)
 	var out := Image.create(16, 32, false, Image.FORMAT_RGBA8)
 	var infected: bool = look.get("infected", false)
@@ -193,9 +195,14 @@ static func compose(look: Dictionary, dir: String, frame: int, anim := "walk", n
 	if str(wear.get("head", "")) != "":
 		var hs := sheet("wear", str(wear.head))
 		if hs != null and rect.end.y <= hs.get_height(): hat = hs.get_region(rect)
+		elif hs != null and anim == "sit":
+			# worn gear has no sitting row: the standing hat, lowered to where the sitting head is
+			var idle_r := Rect2i((int(DIRS.get(dir, 3)) * 6) * 16, 32, 16, 32)
+			hat = Image.create(16, 32, false, Image.FORMAT_RGBA8)
+			hat.blend_rect(hs.get_region(idle_r), Rect2i(0, 0, 16, 32), Vector2i(0, _sit_drop(p.body, dir)))
 	var layers := ([] if no_body else [["body", p.body]]) + [["eyes", p.eyes], ["outfit", p.outfit]]
 	for slot in ["legs", "feet", "chest"]:
-		if str(wear.get(slot, "")) != "": layers.append(["wear", str(wear[slot])])
+		if str(wear.get(slot, "")) != "" and anim != "sit": layers.append(["wear", str(wear[slot])])
 	layers.append(["hair", p.hair])
 	if hat == null or "Beard" in str(p.acc) or "Glasses" in str(p.acc):
 		layers.append(["acc", p.acc])
@@ -295,6 +302,20 @@ static func compose_farm(look: Dictionary, dir: String, frame: int, anim: String
 ## sides below that stays. Face masks (a bandana, a gas mask) start low on the face and leave the hair alone.
 ## Hair lying on the head itself (over `under`, the body drawn so far) always stays, or the bare scalp would
 ## show above a hat that sits low.
+## How many px lower the head is when sitting than when standing (for hats from worn gear).
+static var _sit_drops := {}
+static func _sit_drop(body: String, dir: String) -> int:
+	var key := body + dir
+	if _sit_drops.has(key): return _sit_drops[key]
+	var sh := sheet("body", body)
+	var d := 0
+	if sh != null and sh.get_height() >= 9 * 32:
+		var a := sh.get_region(Rect2i((6 if dir == "left" else 0) * 16, 8 * 32, 16, 32)).get_used_rect()
+		var b := sh.get_region(Rect2i(int(DIRS.get(dir, 3)) * 6 * 16, 32, 16, 32)).get_used_rect()
+		d = a.position.y - b.position.y
+	_sit_drops[key] = d
+	return d
+
 static func _under_hat(hair: Image, hat: Image, under: Image = null) -> Image:
 	var hu := hat.get_used_rect()
 	var hr := hair.get_used_rect()
