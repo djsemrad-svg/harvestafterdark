@@ -1959,6 +1959,63 @@ func _ready() -> void:
 		await shot("56_dialogic")
 		get_tree().quit()
 		return
+	if only == "lightperf":
+		# rough cost of light shadows: frame time in town at night, off then on (software drawing here, so only the
+		# difference means anything)
+		main.ui.close_all()
+		Game.state.time = 1320
+		Game.change_map("town", 30, 30, "down", {"silent": true})
+		Game.enemies.clear(); main.world.view.snap_camera()
+		for on in [false, true, false, true]:
+			Game.settings.light_shadows = on
+			await frames(30)
+			var t0 := Time.get_ticks_usec()
+			await frames(120)
+			print("LIGHTPERF shadows=%s ms_per_frame=%.2f occluders=%d" % [on, (Time.get_ticks_usec() - t0) / 120000.0, main.world.view.occ_root.get_child_count()])
+		get_tree().quit()
+		return
+	if only == "shadows":
+		# light shadows (Dec 2): the same views with shadows off then on; the mine with the flashlight
+		main.ui.close_all()
+		main.ui.visible = false
+		Game.state.weather = "sun"
+		var views := [["homestead", 22, 18, 1320, ""], ["town", 30, 30, 1320, "fire"], ["mine", 0, 0, 720, "1"], ["mine", 0, 0, 720, "50"]]
+		var i := 0
+		for vw in views:
+			for on in [false, true]:
+				Game.settings.light_shadows = on
+				Game.state.time = int(vw[3])
+				if vw[0] == "mine":
+					Game.change_map("mine", 0, 0, "down", {"silent": true, "floor": int(vw[4])})
+					Game.state.selected = 0
+					Game.state.inventory[0] = {"id": "flashlight", "qty": 1}
+					Game.player.dir = "right"
+				else:
+					Game.change_map(str(vw[0]), int(vw[1]), int(vw[2]), "down", {"silent": true})
+					if vw[0] == "homestead":      # a campfire among a few trees, and the flashlight aimed into the dark
+						for yy in range(14, 24):
+							for xx in range(14, 34):
+								Game.map.remove_obj(xx, yy)
+						for tp in [[18, 16], [21, 15], [17, 20], [26, 21], [29, 16]]:
+							Game.map.add_obj(int(tp[0]), int(tp[1]), "tree")
+						Game.map.add_obj(22, 18, "campfire")
+						Game.player.pos = Vector2(27 * 16 + 8, 18 * 16)
+						Game.state.selected = 0
+						Game.state.inventory[0] = {"id": "flashlight", "qty": 1}
+						Game.player.dir = "right"
+						Game.player.aim_a = -0.3
+					if vw[4] == "fire":
+						for kk in Game.map.objects:
+							if Game.map.objects[kk].type == "watch_fire":
+								Game.player.pos = Vector2(int(Game.map.objects[kk].x) * 16 + 40, int(Game.map.objects[kk].y) * 16 + 40)
+								break
+				Game.enemies.clear(); main.world.view.snap_camera()
+				await frames(12)
+				await shot("60_shadow_%d_%s" % [i, "on" if on else "off"])
+			i += 1
+		Game.settings.light_shadows = true
+		get_tree().quit()
+		return
 	if only == "watchfire":
 		# the town's watch fires (Dec 2): animated fire, woodpile, people warming their hands; two frames apart
 		main.ui.close_all()

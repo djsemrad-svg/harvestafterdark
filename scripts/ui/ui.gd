@@ -3600,6 +3600,14 @@ func _settings_box(in_game: bool) -> Control:
 		Game.settings.effects = on
 		Game.save_settings())
 	v.add_child(fxc)
+	var shc := CheckBox.new()      # Dec 2: shadows from lamps, fires and the flashlight (off on slow computers)
+	shc.text = "Light shadows (walls, buildings and trees block light)"
+	shc.button_pressed = s.get("light_shadows", true)
+	shc.focus_mode = Control.FOCUS_NONE
+	shc.toggled.connect(func(on):
+		Game.settings.light_shadows = on
+		Game.save_settings())
+	v.add_child(shc)
 	var fs := CheckBox.new()
 	fs.text = "Fullscreen"
 	fs.focus_mode = Control.FOCUS_NONE

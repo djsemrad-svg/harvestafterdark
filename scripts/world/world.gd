@@ -25,7 +25,9 @@ func update_aim(dt: float) -> void:
 	mouse_aim_t += dt
 	var dirs := {"up": -PI / 2, "down": PI / 2, "left": PI, "right": 0.0}
 	var target: float = dirs.get(p.dir, 0.0)
-	if aiming_weapon() and mouse_inside and mouse_aim_t < 4.0:
+	var hs0 = Game.selected_stack()
+	var torch: bool = hs0 != null and hs0.id == "flashlight" and p.swing == null      # the beam follows the pointer too (Dec 2)
+	if (aiming_weapon() or torch) and mouse_inside and mouse_aim_t < 4.0:
 		var d: Vector2 = get_global_mouse_position() - (p.pos + Vector2(0, -11))
 		if d.length() > 4:
 			target = d.angle()

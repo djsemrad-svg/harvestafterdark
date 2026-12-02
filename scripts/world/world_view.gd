@@ -8,6 +8,12 @@ var cam: Camera2D
 var darkness: CanvasModulate
 var lights_root: Node2D
 var light_pool: Array[PointLight2D] = []
+# Dec 2: light shadows. Walls, buildings, trees and big rocks get occluders (built per map, LightShadows), the
+# nearest SHADOW_LIGHTS lamps and fires cast shadows, and the flashlight throws a beam where you aim.
+var occ_root: Node2D
+var occ_key := ""
+var beam: PointLight2D
+const SHADOW_LIGHTS := 10
 var overlay: Node2D
 var weather_node: Node2D
 var anim_t := 0.0
@@ -46,8 +52,21 @@ func _ready() -> void:
 		l.texture = Art.light_texture
 		l.visible = false
 		l.blend_mode = Light2D.BLEND_MODE_ADD
+		l.shadow_filter = Light2D.SHADOW_FILTER_PCF5
+		l.shadow_filter_smooth = 1.5
+		l.shadow_color = Color(0, 0, 0, 0.0)
 		lights_root.add_child(l)
 		light_pool.append(l)
+	occ_root = Node2D.new()
+	add_child(occ_root)
+	beam = PointLight2D.new()
+	beam.texture = LightShadows.beam_texture()
+	beam.visible = false
+	beam.blend_mode = Light2D.BLEND_MODE_ADD
+	beam.shadow_enabled = true
+	beam.shadow_filter = Light2D.SHADOW_FILTER_PCF5
+	beam.color = Color(1.0, 0.95, 0.82)
+	lights_root.add_child(beam)
 	# colour grading: warm and saturated where it's safe, grey and cold where it isn't
 	var gl := CanvasLayer.new()
 	gl.layer = 1
@@ -1459,6 +1478,11 @@ func update_lighting(m: GameMap) -> void:
 	if Game.screen == "game" and not Game.state.is_empty() and (Game.gear_total().fx.get("night_vision", false) or Game.buff("night vision") > 0):
 		a *= 0.35
 	darkness.color = Color.WHITE.lerp(dark_col, a)
+	var shadows: bool = Game.settings.get("light_shadows", true) and a > 0.02
+	var key := "%s|%d|%d" % [m.id, m.objects.size(), m.structures.size()] if shadows else ""
+	if key != occ_key:
+		occ_key = key
+		LightShadows.build(occ_root, m if shadows else null)
 	var used := 0
 	if a > 0.02:
 		var srcs := []
@@ -1490,8 +1514,10 @@ func update_lighting(m: GameMap) -> void:
 		if Game.screen == "game" and m == Game.map:
 			var pr: int = 100 if m.mine else (30 if m.outdoor else 20)
 			var hs = Game.selected_stack()
-			if (hs != null and hs.id == "flashlight") or Game.gear_total().fx.get("light", false):
+			if Game.gear_total().fx.get("light", false):
 				pr = int(pr * 2.2) if not m.mine else 160
+			elif hs != null and hs.id == "flashlight":
+				pr = int(pr * 1.2)      # the flashlight's light is its beam now (Dec 2)
 			srcs.append([Game.player.pos + Vector2(0, -16), pr, false])
 			if Game.player.get("flash", 0.0) > 0:
 				srcs.push_front([Game.player.pos + Vector2(0, -12), 120, true])      # a gunshot lights up the dark
@@ -1509,8 +1535,23 @@ func update_lighting(m: GameMap) -> void:
 			l.texture_scale = s[1] * 2.0 / 128.0 * flick
 			l.color = Color(1.0, 0.78, 0.5) if s[2] else Color(0.85, 0.85, 0.95)
 			l.energy = (0.3 + a * 0.75) * (0.8 if s[1] >= 100 else 1.0) if s[2] else 0.55 + a * 1.1
+			# the nearest lamps and fires cast shadows; your own glow doesn't (it would shade you)
+			l.shadow_enabled = shadows and s[2] and used <= SHADOW_LIGHTS
+			l.shadow_color = Color(0, 0, 0, 0.85)
 	for i in range(used, light_pool.size()):
 		light_pool[i].visible = false
+	# the flashlight's beam, where you aim (Dec 2)
+	var hs2 = Game.selected_stack() if Game.screen == "game" and not Game.state.is_empty() else null
+	var torch: bool = a > 0.02 and Game.screen == "game" and m == Game.map and hs2 != null and hs2.id == "flashlight"
+	beam.visible = torch
+	if torch:
+		var ang: float = float(Game.player.get("aim_a", 0.0))
+		beam.position = Game.player.pos + Vector2(0, -10)
+		beam.rotation = ang
+		beam.texture_scale = 1.0
+		beam.energy = 0.9 + a * 1.2
+		beam.shadow_enabled = shadows
+		beam.shadow_color = Color(0, 0, 0, 0.9)
 
 # ---------------------------------------------------------------- weather (screen space)
 ## Rain falls in three depths (far drops shorter, fainter and slower) and splashes where it lands, with

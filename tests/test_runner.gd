@@ -1339,6 +1339,7 @@ func run_all() -> void:
 	run_audio()
 	run_melee()
 	run_knockback()
+	run_lightshadows()
 	run_refugees()
 	run_bridges()
 	run_farmbld()
@@ -1429,6 +1430,33 @@ func run_knockback() -> void:
 	check("Knockback: blunt pushes further than a knife, rarer pushes further, a hit stops a lunge, repeated stuns shorten, Brutes barely move",
 		bat > knife * 1.5 and bat >= 16.0 and bat2 > bat and brute < bat * 0.3 and cut and t2 < t1,
 		"bat=%.1f knife=%.1f bat2=%.1f brute=%.1f cut=%s stun %.2f->%.2f" % [bat, knife, bat2, brute, cut, t1, t2])
+
+## Light shadows (Dec 2): walls, buildings and trees get occluders at night, nearby lamps cast shadows, the
+## flashlight throws a beam, and the setting turns it all off.
+func run_lightshadows() -> void:
+	var G = Game
+	start("adventure", 2)
+	var V = W.view
+	G.state.time = 1320
+	G.settings.light_shadows = true
+	G.change_map("town", 30, 30, "down", {"silent": true})
+	V.update_lighting(G.map)
+	var occ_on: int = V.occ_root.get_children().filter(func(c): return not c.is_queued_for_deletion()).size()
+	var casting: int = V.light_pool.filter(func(l): return l.visible and l.shadow_enabled).size()
+	G.state.inventory[0] = {"id": "flashlight", "qty": 1}
+	G.state.selected = 0
+	V.update_lighting(G.map)
+	var beam_on: bool = V.beam.visible
+	G.settings.light_shadows = false
+	V.update_lighting(G.map)
+	var occ_off: int = V.occ_root.get_children().filter(func(c): return not c.is_queued_for_deletion()).size()
+	var casting_off: int = V.light_pool.filter(func(l): return l.visible and l.shadow_enabled).size()
+	G.settings.light_shadows = true
+	G.state.time = 720
+	V.update_lighting(G.map)
+	check("Light shadows: occluders at night, nearby lamps cast shadows, the flashlight beam shows, and the setting turns shadows off",
+		occ_on > 20 and casting > 0 and beam_on and occ_off == 0 and casting_off == 0,
+		"occ=%d casting=%d beam=%s off: occ=%d casting=%d" % [occ_on, casting, beam_on, occ_off, casting_off])
 
 func foe(type: String, offset: Vector2, state := "stun") -> Dictionary:
 	var e: Dictionary = W.spawn_enemy(type, 0, 0)

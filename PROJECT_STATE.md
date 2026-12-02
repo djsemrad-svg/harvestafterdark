@@ -1248,6 +1248,16 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
   `run_knockback`. Not playtested: Daniel to judge whether it's too easy (`melee_push` is the one number to turn).
 - Full run 492 / 495: Boomerang and Throwing knives (passed 2 of 2 on rerun) and the street props count (known) by
   chance.
+- Light shadows (Daniel, Dec 2; `scripts/world/light_shadows.gd`, setting "Light shadows" in Settings, on by default,
+  `settings.light_shadows`): at night each map gets LightOccluder2D shapes, rebuilt when the map's objects change
+  (`WorldView.occ_root`, `occ_key`): solid tiles merged into runs along each row (a wall over open floor only blocks
+  with its bottom 6 px, so its face stays lit), a strip along the front of every building, tree trunks, boulders and
+  big wrecks. The nearest `SHADOW_LIGHTS` (10) lamps and fires cast soft shadows (PCF5); your own glow doesn't. The
+  Flashlight now throws a cone (`LightShadows.beam_texture`, `WorldView.beam`) that follows the pointer (or the way
+  you face) and is blocked by walls; your glow while holding it is smaller. Shadows off: no shapes, lights as before.
+  Cost measured here with software drawing: town at night about 8% slower per frame with shadows on (298 shapes);
+  not measured on a real graphics card. Test `run_lightshadows`; screenshot modes `shadows`, `lightperf`.
+- Known chance test: the LimboAI pack drift check (spread 68 -> 85) failed once, passed 3 of 3 on rerun.
 
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).
