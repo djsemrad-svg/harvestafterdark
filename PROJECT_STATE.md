@@ -1258,6 +1258,14 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
   Cost measured here with software drawing: town at night about 8% slower per frame with shadows on (298 shapes);
   not measured on a real graphics card. Test `run_lightshadows`; screenshot modes `shadows`, `lightperf`.
 - Known chance test: the LimboAI pack drift check (spread 68 -> 85) failed once, passed 3 of 3 on rerun.
+- Freeze fix (Daniel, Dec 2: "randomly freezing"): rebuilding the HUD (`UI.build_hud`: loading a save, the bite
+  reload in Survivor Mode, changing the text style, theme or HUD layout) freed the message boxes but `UI.toasts` kept
+  them, so the next message or the next tidy-up called a freed node. In the editor (F5) a script error like that
+  stops the game in the debugger, which looks like a freeze. `build_hud` now clears the list and the loops skip
+  freed boxes. Test `run_toastrebuild`. Screenshot mode `soak` walks every place day and night swinging tools and
+  the flashlight, to catch errors in drawing (env SOAK_FROM to start part way). One soak run crashed Godot itself
+  (signal 11) in the message tidy-up; not seen again. Full run 496 / 497: the LimboAI boss crew check failed once
+  (crew=1), passed 2 of 2 on rerun.
 
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).

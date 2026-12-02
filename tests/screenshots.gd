@@ -1959,6 +1959,41 @@ func _ready() -> void:
 		await shot("56_dialogic")
 		get_tree().quit()
 		return
+	if only == "soak":
+		# Dec 2 (Daniel: random freezes): walk through every place, day and night, moving, swinging tools, aiming
+		# the flashlight and fighting, so any error in drawing or play shows up in the log
+		main.ui.close_all()
+		Game.settings.light_shadows = true
+		var places: Array = ["homestead", "town", "mountain", "residential", "industrial", "riverlands", "house", "coop"]
+		for k in Game.maps.keys():
+			if not places.has(k) and not str(k).begins_with("mine"): places.append(k)
+		var rnd := RandomNumberGenerator.new(); rnd.seed = 7
+		var tools := ["axe", "pickaxe", "hoe", "scythe", "flashlight", "baseball_bat", "kitchen_knife"]
+		var all_pl: Array = places + ["mine:1", "mine:10", "mine:25", "mine:55", "mine:75", "mine:95"]
+		if OS.get_environment("SOAK_FROM") != "": all_pl = all_pl.slice(maxi(0, all_pl.find(OS.get_environment("SOAK_FROM"))))
+		for pl in all_pl:
+			for tm in [720, 1320]:
+				Game.state.time = tm
+				if str(pl).begins_with("mine:"):
+					Game.change_map("mine", 0, 0, "down", {"silent": true, "floor": int(str(pl).split(":")[1])})
+				else:
+					var mm: GameMap = Game.maps.get(pl)
+					if mm == null: continue
+					var sp: Vector2i = mm.floor_tiles[0] if mm.mine and not mm.floor_tiles.is_empty() else Vector2i(mm.w / 2, mm.h / 2)
+					Game.change_map(str(pl), sp.x, sp.y, "down", {"silent": true})
+				print("SOAK ", pl, " ", tm)
+				for step in 240:
+					if step % 40 == 0:
+						Game.state.inventory[0] = {"id": tools[rnd.randi() % tools.size()], "qty": 1}
+						Game.state.selected = 0
+						Game.player.dir = ["up", "down", "left", "right"][rnd.randi() % 4]
+					var mv := Vector2(rnd.randf_range(-1, 1), rnd.randf_range(-1, 1))
+					Game.player.pos += mv * 1.5
+					if step % 20 == 5: main.world.use_selected(0, false)
+					await get_tree().process_frame
+		print("SOAK done")
+		get_tree().quit()
+		return
 	if only == "lightperf":
 		# rough cost of light shadows: frame time in town at night, off then on (software drawing here, so only the
 		# difference means anything)

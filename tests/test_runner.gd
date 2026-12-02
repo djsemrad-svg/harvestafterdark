@@ -1340,6 +1340,7 @@ func run_all() -> void:
 	run_melee()
 	run_knockback()
 	run_lightshadows()
+	run_toastrebuild()
 	run_refugees()
 	run_bridges()
 	run_farmbld()
@@ -1457,6 +1458,22 @@ func run_lightshadows() -> void:
 	check("Light shadows: occluders at night, nearby lamps cast shadows, the flashlight beam shows, and the setting turns shadows off",
 		occ_on > 20 and casting > 0 and beam_on and occ_off == 0 and casting_off == 0,
 		"occ=%d casting=%d beam=%s off: occ=%d casting=%d" % [occ_on, casting, beam_on, occ_off, casting_off])
+
+## Dec 2 (Daniel: random freezes): messages showing when the HUD is rebuilt (loading, a bite reload, a settings
+## change) are forgotten with it, so the next frames don't touch freed ones.
+func run_toastrebuild() -> void:
+	var G = Game
+	start("adventure", 2)
+	var U = G.ui
+	for i in 5: G.toast("Message %d" % i)
+	var before: int = U.toasts.size()
+	U.build_hud()
+	var after: int = U.toasts.size()
+	G.toast("+2 Wood", "wood")
+	for i in 60: U.update_hud(0.1)
+	var stale: int = U.toasts.filter(func(t): return not is_instance_valid(t.node)).size()
+	check("HUD rebuild: old messages are forgotten, new ones still show and fade, nothing points at a freed message",
+		before > 0 and after == 0 and stale == 0 and U.toasts.is_empty(), "before=%d after=%d stale=%d left=%d" % [before, after, stale, U.toasts.size()])
 
 func foe(type: String, offset: Vector2, state := "stun") -> Dictionary:
 	var e: Dictionary = W.spawn_enemy(type, 0, 0)

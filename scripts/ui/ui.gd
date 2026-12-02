@@ -497,6 +497,10 @@ func enter_game() -> void:
 	build_hud()
 
 func build_hud() -> void:
+	# Dec 2 (Daniel: random freezes): rebuilding the HUD frees the old messages, so forget them too. Before, the
+	# list kept the freed ones and the next frame's tidy-up hit them: in the editor that stops the game (a load,
+	# a bite reload in Survivor Mode, or a settings change while a message was showing)
+	toasts.clear()
 	_clear(hud)
 	_last = {}
 	meters = null; top_box = null; corner_box = null
@@ -879,8 +883,8 @@ func _update_common(dt: float) -> void:
 	# toasts
 	for i in range(toasts.size() - 1, -1, -1):
 		toasts[i].t -= dt
-		if toasts[i].t <= 0:
-			toasts[i].node.queue_free()
+		if toasts[i].t <= 0 or not is_instance_valid(toasts[i].node):
+			if is_instance_valid(toasts[i].node): toasts[i].node.queue_free()
 			toasts.remove_at(i)
 	# boss health
 	var boss = null
@@ -959,9 +963,9 @@ func toast(text: String, icon := "", style := "") -> void:
 	# compact shows the newest three (minimal two); older ones stay listed a moment, just not shown
 	var most := 6 if not compact else (3 if hud_style() == "compact" else 2)
 	for i in toasts.size():
-		toasts[i].node.visible = i >= toasts.size() - most
+		if is_instance_valid(toasts[i].node): toasts[i].node.visible = i >= toasts.size() - most
 	while toasts.size() > 6:
-		toasts[0].node.queue_free()
+		if is_instance_valid(toasts[0].node): toasts[0].node.queue_free()
 		toasts.remove_at(0)
 
 func hint_text() -> String:
