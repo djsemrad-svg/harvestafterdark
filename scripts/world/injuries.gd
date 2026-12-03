@@ -11,7 +11,7 @@ extends RefCounted
 ##   sick       from dirty water or a night out in the cold. Less energy. Passes in a couple of days.
 ##   chilled    outside on a winter night without warmth. Energy drains.
 
-const NAMES := {"bleed": "Bleeding", "wound": "Infected wound", "fracture": "Broken limb", "sick": "Sick", "chilled": "Chilled", "blood_loss": "Blood loss"}
+const NAMES := {"bleed": "Bleeding", "wound": "Infected wound", "fracture": "Broken limb", "sick": "Sick", "chilled": "Chilled", "blood_loss": "Blood loss", "turning": "Turning"}
 
 const DESC := {
 	"bleed": "Losing health. A Bandage, Sterile Bandage, Herbal Poultice, Suture Kit or Med Kit stops it. An uncleaned wound can get infected overnight.",
@@ -20,6 +20,7 @@ const DESC := {
 	"sick": "Under the weather: less energy. It passes in a couple of days, or Antibiotics cure it.",
 	"chilled": "Cold to the bone: energy drains. Go indoors, stand by a fire, or eat something warming (cold resistance).",
 	"blood_loss": "Lost blood lowers your max health. It recovers as you sleep, or all at once with a Blood Bag.",
+	"turning": "Bitten (Survivor Mode). The fever lowers your energy, and in the last hours it costs health. An Antiviral cures it within a day of the bite; later it only buys a day. Dr. Elias can slow it once. Sleeping doesn't save while you're turning: if you turn, you wake on the morning of your last save.",
 }
 
 ## What each medical item treats. "stop": stops bleeding. "clean": multiplies the
@@ -41,6 +42,7 @@ const TREAT := {
 	"vitamins": {"vitamins": true},
 	"iodine_tablets": {"purify": 5},
 	"burn_salve": {"burn_resist": 1},
+	"antiviral": {"antiviral": true},
 }
 
 static func register(d) -> void:
@@ -54,7 +56,7 @@ static func register(d) -> void:
 	# the antiviral is a quest reward in the sheet (Halvorsen Biomedical, not in the game yet)
 	if d.items.has("antiviral"):
 		d.items.antiviral.erase("todo")
-		d.items.antiviral.desc = "Cures zombie infection. In Survivor Mode it's used by itself the moment a bite breaks the skin, and you live (with a fever). Very rare: the crash site's medical supplies might have one."
+		d.items.antiviral.desc = "Cures zombie infection. In Survivor Mode it's used by itself the moment a bite breaks the skin, and you live (with a fever). Taken later, it cures the turn within a day of the bite; after that it only buys a day. Very rare: the crash site's medical supplies might have one."
 	if d.items.has("adrenaline_shot"):
 		d.items.adrenaline_shot.erase("todo")
 		d.items.adrenaline_shot.desc = "Used by itself when your health hits zero: you get straight back up with some health and a burst of speed."

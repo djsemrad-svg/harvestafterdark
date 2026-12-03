@@ -1302,6 +1302,25 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
   `packweapons` (WIDS in a pack); `farmposes` takes ROD. Full run 497 / 498 before the bow rule change.
 - Next: core tools (hoe, pickaxe, axe, watering can, scythe) look fantasy; options sent to Daniel.
 
+### Dec 2: scratches and bites (Daniel: "is there a distinction between physical attacks and bites?"; fitted to the story outline, "the serum isn't a cure; it slows the turn")
+- Most infected attacks are now claws and scratches (`Infected._attack_player`, kind "hit"): plain damage that can
+  start bleeding, never an infection. Brutes and bosses (`knock_immune`) punch and never grab.
+- A bite only comes from a grab (`Balance.bites.grab_chance` by behaviour: walkers 14%, runners 10%, stalkers 22%,
+  screamers 8%, spitters 5%, crawlers always; an infected's own `grab_chance` or `grab` time overrides). "Grabbed! Shove
+  (V) or hit it!": you have `grab_sec` (1.1 s) to shove it (`Combat.shove`) or knock it back or down; otherwise it bites
+  (`Combat.update_grab`, `release_grab`). Gear `grab_immune` / `grab_break` still work.
+- Survivor Mode: a bite that gets through gear starts the turn (`Game.player_bitten`, condition `turning` with `since`
+  and `until`). A message explains it; a badge shows the hours left. 48 game hours (`turn_hours`); fever lowers max energy
+  to 80%; in the last 8 hours you lose health. An Antiviral in your pack is still used by itself the moment you're bitten.
+  Taken later (it can now be used from the pack, but only while turning) it cures within 24 hours of the bite and
+  otherwise buys a day. Dr. Elias's treatment can't cure it but slows it a day, once per bite. Another bite takes 6
+  hours off. No bed save while turning (the report says so), so when it runs out (`Game.turn_now`) you wake on the
+  morning of your last save from before the bite, with a "You turned" screen.
+- Adventure Mode: a bite hits 1.6x harder than a scratch and always bleeds.
+- Tests `run_bites` (9 checks); the Survivor rollback test now goes bite, turn, reload. Full run 506 / 507 (the fish
+  journal size check failed by chance, passed 2 of 2 on rerun). Not playtested: Daniel to judge the grab chances and
+  the 48 hours (`Balance.bites`).
+
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).
 1. Terrain with height: done Nov 22 (two passes, see above).

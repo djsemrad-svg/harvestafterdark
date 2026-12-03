@@ -360,6 +360,23 @@ var injuries := {
 	"soap_clean": 0.05,
 }
 
+## Scratches and bites (Dec 2). Most infected attacks are claws and scratches: plain damage that can start
+## bleeding. A bite only comes from a grab you don't break free of in time (shove with V or hit the one holding you).
+## Brutes and bosses never grab: they punch. In Survivor Mode a bite starts the turn, a countdown you can stop with an
+## Antiviral; in Adventure Mode it's a heavy hit that always bleeds.
+var bites := {
+	"grab_chance": {"walker": 0.14, "runner": 0.1, "stalker": 0.22, "screamer": 0.08, "spitter": 0.05, "crawler": 1.0},
+	"grab_sec": 1.1,                 # time to break free before the bite (an infected's own "grab" overrides it)
+	"grab_reach": 26.0,              # it lets go if it's pushed further away than this
+	"turn_hours": 48,                # Survivor: game hours from a bite until you turn
+	"antiviral_cure_hours": 24,      # an Antiviral cures within this long of the bite; later it only buys this long
+	"elias_slow_hours": 24,          # Dr. Elias's treatment slows the turn this much, once per bite
+	"fever_energy_mult": 0.8,        # max energy while turning
+	"late_hours": 8,                 # the last hours: you lose health
+	"late_hp_per_10min": 2.0,
+	"adventure_bite_mult": 1.6,      # Adventure Mode: a bite hits this much harder than a scratch, and always bleeds
+}
+
 ## Crop care (scripts/world/farm_care.gd and Game.crop_care_overnight).
 var crop_care := {
 	"grace_days": 28,                # no frost, pests or crows during your first season

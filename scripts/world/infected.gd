@@ -345,20 +345,33 @@ func _attack_player(e: Dictionary, d: Dictionary, ai: String) -> void:
 		return
 	if float(p.get("roll_t", 0.0)) > 0.0:
 		return       # rolled clear (Nov 30)
-	if ai == "crawler" and not Game.sandbox_on() and not Game.gear_total().fx.get("grab_immune", false):
-		if Game.gear_total().fx.get("grab_break", false):
-			w.cb.stun(e, 1.0)
-			Game.floaters.append({"text": "Broke free", "pos": p.pos + Vector2(0, -30), "t": 0.8, "color": Color("#c8e0ff")})
-		else:
-			p.grab = float(d.get("grab", 1.2))
-			Game.floaters.append({"text": "Grabbed!", "pos": p.pos + Vector2(0, -30), "t": 0.8, "color": Color("#ff8060")})
 	var dmg: float = float(d.damage) * float(e.get("dmg_mult", 1.0))
-	if ai == "brute":
-		Game.shake = 0.3
 	if d.get("human", false):
 		w.cb.player_hurt(e.pos, dmg, "hit", e)     # people hit; they don't bite
 		return
-	w.cb.player_hurt(e.pos, dmg, "bite", e)
+	if p.get("grab_by") == e:
+		return       # already holding you: the bite comes if you don't break free (Combat.update_grab)
+	# Dec 2: a grab that turns into a bite, or a claw. Brutes and bosses punch.
+	var B: Dictionary = Balance.bites
+	var chance: float = float(d.get("grab_chance", B.grab_chance.get(ai, 0.12)))
+	if d.get("knock_immune", false) and ai != "crawler": chance = 0.0
+	if chance > 0.0 and p.get("grab_by") == null and randf() < chance and not Game.sandbox_on():
+		if Game.gear_total().fx.get("grab_immune", false):
+			pass
+		elif Game.gear_total().fx.get("grab_break", false):
+			w.cb.stun(e, 1.0)
+			Game.floaters.append({"text": "Broke free", "pos": p.pos + Vector2(0, -30), "t": 0.8, "color": Color("#c8e0ff")})
+			return
+		else:
+			p.grab = float(d.get("grab", B.grab_sec))
+			p.grab_by = e
+			p.grab_dmg = dmg
+			Game.floaters.append({"text": "Grabbed! Shove (V) or hit it!", "pos": p.pos + Vector2(0, -30), "t": 1.0, "color": Color("#ff8060")})
+			Sfx.play("hurt")
+			return
+	if ai == "brute":
+		Game.shake = 0.3
+	w.cb.player_hurt(e.pos, dmg, "hit", e)       # a claw, a scratch or a punch
 	if ai == "brute" and Game.player.has("kb"):
 		Game.player.kb *= 1.8
 

@@ -1394,8 +1394,9 @@ func _ov_death() -> Control:
 	var p := K.panel(280)
 	p.add_theme_stylebox_override("panel", K.tsb("panel_danger", 5, 8) if K.textured else K.sb(K.PARCH, Color("#6a1a14"), 3, 3, Color("#2a0a08"), 3, 8))
 	var v := K.vbox(5)
-	v.add_child(K.label("You were bitten", 13, Color("#8a2a1e")))
-	for t in ["An infected caught you. In Survivor Mode, a bite is the end of the road.",
+	var turned: bool = overlay.get("turned", false)
+	v.add_child(K.label("You turned" if turned else "You were bitten", 13, Color("#8a2a1e")))
+	for t in [("The fever took you. Without an Antiviral, a bite is the end of the road in Survivor Mode." if turned else "An infected caught you. In Survivor Mode, a bite is the end of the road."),
 		"You open your eyes in your own bed on the morning of %s. Everything since you last slept is gone: items, crops, progress and money are exactly as they were." % overlay.get("checkpoint", "your last save")]:
 		var l := K.label(t, 7, null, true)
 		l.custom_minimum_size.x = 260

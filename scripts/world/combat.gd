@@ -874,16 +874,21 @@ func player_hurt(src: Vector2, dmg: float, kind: String, attacker, no_iframes :=
 		if wfx.has("shield") and src != Vector2.ZERO and DIRS[p.dir].dot((src - p.pos).normalized()) > 0.3:
 			dmg *= 1.0 - float(wfx.shield)
 	if kind == "bite" and Game.mode_cfg().bites_kill:
-		# Survivor Mode: a bite that breaks the skin is fatal. Gear can stop it.
+		# Survivor Mode: a bite that breaks the skin starts the turn (Game.player_bitten). Gear can stop it, and then
+		# it's just a hard squeeze.
 		if gfx.get("no_turn", false) or randf() < clampf(g.bite, 0.0, 0.95):
 			Game.floaters.append({"text": "Bite blocked", "pos": p.pos + Vector2(0, -34), "t": 1.0, "color": Color("#c8e0ff")})
+			kind = "hit"
 		else:
 			_wear_gear()
 			Game.player_bitten()
-			return
+			if Game.overlay_open(): return      # turned straight away (a second bite with no time left)
+			kind = "hit"
 	elif kind == "bite":
-		dmg *= 1.0 - clampf(g.bite, -0.5, 0.9)
+		# Adventure Mode: a bite hits hard and always bleeds
+		dmg *= float(Balance.bites.adventure_bite_mult) * (1.0 - clampf(g.bite, -0.5, 0.9))
 		Game.state.flags.bitten = true
+		Game.add_condition("bleed")
 	if kind in ["bite", "hit", "blast", "acid", "shot"]:
 		dmg *= 1.0 - g.armor / (g.armor + Balance.armor.armor_k)
 	var dr: float = 0.0
@@ -927,6 +932,31 @@ func player_hurt(src: Vector2, dmg: float, kind: String, attacker, no_iframes :=
 		Game.fires.append(f)
 		Game.toast("Purge vents a corrosive cloud.", "", "")
 
+## Dec 2: an infected holding you bites when the grab runs out, unless you broke free first (it died, was stunned,
+## was knocked back out of reach, or you shoved it).
+func update_grab(dt: float) -> void:
+	var p: Dictionary = Game.player
+	var e = p.get("grab_by")
+	if e == null:
+		return
+	var held_on: bool = Game.enemies.has(e) and not str(e.state) in ["down", "stun"] and e.pos.distance_to(p.pos) <= float(Balance.bites.grab_reach)
+	if not held_on:
+		release_grab(true)
+		return
+	if float(p.get("grab", 0.0)) - dt <= 0.0:
+		var dmg: float = float(p.get("grab_dmg", Data.enemies[e.type].damage))
+		release_grab(false)
+		player_hurt(e.pos, dmg, "bite", e, true)
+
+func release_grab(broke_free: bool) -> void:
+	var p: Dictionary = Game.player
+	if p.get("grab_by") == null:
+		return
+	p.grab_by = null
+	p.grab = 0.0
+	if broke_free:
+		Game.floaters.append({"text": "Broke free", "pos": p.pos + Vector2(0, -30), "t": 0.8, "color": Color("#c8e0ff")})
+
 func _wear_gear() -> void:
 	for slot in Arsenal.SLOTS:
 		var gs = Game.state.equip.get(slot)
@@ -941,6 +971,7 @@ func update(dt: float) -> void:
 	p.shoot_t = maxf(0.0, float(p.get("shoot_t", 0.0)) - dt)
 	p.saw_t = maxf(0.0, float(p.get("saw_t", 0.0)) - dt)
 	p.attacked_t = float(p.get("attacked_t", 99.0)) + dt
+	update_grab(dt)
 	for k in ["dread_cd", "wind_cd", "purge_cd", "wind_t", "dash_cd", "roll_cd", "shove_cd", "burn", "grab"]:
 		if p.has(k): p[k] = maxf(0.0, float(p[k]) - dt)
 	if p.has("kill_speed"):
@@ -1020,6 +1051,14 @@ func shove() -> void:
 		return
 	p.shove_cd = Balance.weapons.shove_cooldown
 	Game.state.energy = maxf(0.0, Game.state.energy - Balance.weapons.shove_energy)
+	var holder = p.get("grab_by")
+	if holder != null and Game.enemies.has(holder):
+		# Dec 2: shoving whoever holds you breaks the grab before it bites
+		stun(holder, 0.8)
+		holder.vel = (holder.pos - p.pos).normalized() * 160.0
+		release_grab(true)
+		Sfx.play("hit")
+		return
 	var gfx: Dictionary = Game.gear_total().fx
 	var dirv: Vector2 = DIRS[p.dir]
 	var targets := melee_targets(22.0, -0.1, 1, dirv)

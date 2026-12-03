@@ -505,6 +505,7 @@ func max_energy() -> float:
 	var mult := 1.0 + buff("max energy")
 	if c.has("sick"): mult *= float(Balance.injuries.sick_energy_mult)
 	if c.has("wound"): mult *= float(Balance.injuries.wound_energy_mult)
+	if c.has("turning"): mult *= float(Balance.bites.fever_energy_mult)
 	return round(m * mult)
 
 ## Makes the pack the right size for your pockets. Returns false if items would be lost.
@@ -1348,6 +1349,15 @@ func apply_treatment(id: String, parts: Array) -> void:
 	if T.has("burn_resist"):
 		add_buff("burn resistance", 0.5, 60)
 		parts.append("-50% burn damage for an hour")
+	if T.get("antiviral", false) and c.has("turning"):
+		# Dec 2: within a day of the bite it cures the turn; later it only buys time
+		if abs_min() - int(c.turning.since) <= int(Balance.bites.antiviral_cure_hours) * 60:
+			c.erase("turning")
+			c.sick = {"day": int(state.day)}
+			parts.append("the turn is stopped (you'll have a fever for a while; sleeping saves again)")
+		else:
+			c.turning.until = int(c.turning.until) + int(Balance.bites.antiviral_cure_hours) * 60
+			parts.append("too late to cure it, but it slows the turn by a day")
 	if T.has("purify"):
 		var n: int = min(count_item("dirty_water"), int(T.purify))
 		if n > 0:
@@ -1366,6 +1376,17 @@ func conditions_tick10() -> void:
 	if c.has("bleed") and abs_min() >= int(c.bleed.until):
 		c.erase("bleed")
 		toast("The bleeding has stopped by itself. Keep the wound clean.")
+	if c.has("turning"):
+		# Dec 2: the turn runs down; in the last hours it costs health; at the end you turn
+		var left: int = int(c.turning.until) - abs_min()
+		if left <= 0:
+			turn_now()
+			return
+		if left <= int(Balance.bites.late_hours) * 60:
+			state.health = maxf(1.0, float(state.health) - float(Balance.bites.late_hp_per_10min))
+			if not c.turning.get("warned", false):
+				c.turning.warned = true
+				toast("The fever is burning you up. You don't have long. An Antiviral, now.", "", "bad")
 	var t := int(state.time)
 	var blizzard: bool = state.weather == "blizzard"       # Dec 2: a blizzard chills you day or night, and twice as fast
 	var cold: bool = season() == "winter" and map.outdoor and (t >= 1080 or t < 420 or blizzard) and buff("cold resistance") <= 0 and not near_fire()
@@ -2316,7 +2337,8 @@ func status_effects() -> Array:
 	for k in conditions():
 		if not Injuries.NAMES.has(k): continue      # "dirty" is bookkeeping, not a condition
 		if k == "blood_loss" and int(conditions().blood_loss) <= 0: continue
-		out.append({"id": "cond_" + k, "label": Injuries.NAMES[k], "bad": true, "desc": Injuries.DESC[k] + (" (Painkillers: you're ignoring it for now.)" if k == "fracture" and buff("painkillers") > 0 else "")})
+		var lbl: String = Injuries.NAMES[k] + ((" " + turn_left_text()) if k == "turning" else "")
+		out.append({"id": "cond_" + k, "label": lbl, "bad": true, "desc": Injuries.DESC[k] + (" (Painkillers: you're ignoring it for now.)" if k == "fracture" and buff("painkillers") > 0 else "")})
 	if state.energy <= 10: out.append({"id": "exhausted", "label": "Exhausted", "bad": true, "desc": "Too tired for heavy work. Eat or sleep."})
 	if state.time >= Balance.time.midnight: out.append({"id": "tired", "label": "Tired", "desc": "You will pass out at 2:00 am."})
 	return out
@@ -2351,6 +2373,9 @@ func eat_item(id: String) -> bool:
 	var it: Dictionary = Data.items.get(id, {})
 	if it.get("sleep_bag", false):
 		return use_sleeping_bag()
+	if it.get("treat", {}).get("antiviral", false) and not conditions().has("turning"):
+		toast("Save it. You'll want it if you're ever bitten (it's used by itself when a bite breaks the skin).", "antiviral")
+		return false
 	if not it.has("edible") or not remove_item(id, 1):
 		return false
 	var e: Dictionary = it.edible
@@ -3309,8 +3334,16 @@ func shop_buy(shop_id: String, e: Dictionary, qty: int) -> String:
 		if float(state.health) >= max_health() and float(state.energy) >= max_energy() * 0.5 and conditions().is_empty():
 			return "Elias looks you over. \"You're fine. Go eat something.\""
 		state.money = int(state.money) - cost
-		var had := conditions().keys().filter(func(k): return k != "chilled")
+		var had := conditions().keys().filter(func(k): return k != "chilled" and k != "turning")
+		var turning = conditions().get("turning")
 		state.conditions = {}
+		if turning != null:
+			# Dec 2: Elias can't cure a bite, but he can slow it, once per bite
+			if not turning.get("elias", false):
+				turning.elias = true
+				turning.until = int(turning.until) + int(Balance.bites.elias_slow_hours) * 60
+				toast("Elias goes pale when he sees the bite. He gives you something from a locked drawer: \"It won't stop it. It buys you a day.\"", "", "bad")
+			conditions().turning = turning
 		state.health = max_health()
 		state.energy = maxf(float(state.energy), max_energy() * 0.5)
 		Sfx.play("eat")
@@ -3716,14 +3749,38 @@ func player_bitten() -> void:
 		toast("The bite breaks the skin. You jam the Antiviral in your arm. You'll live, but the fever is coming.", "antiviral", "bad")
 		Sfx.play("hurt")
 		return
-	# Survivor Mode: immediately restore the last completed bed save, then explain.
+	# Survivor Mode (Dec 2): the turn starts. You have a while to find an Antiviral; there are no bed saves while you're
+	# turning, so if you turn you wake on the morning of your last save from before the bite.
+	state.flags.bitten = true
+	var c := conditions()
+	var B: Dictionary = Balance.bites
+	if c.has("turning"):
+		c.turning.until = int(c.turning.until) - 6 * 60       # bitten again: it comes on faster
+		toast("Another bite. The fever surges.", "", "bad")
+		if abs_min() >= int(c.turning.until): turn_now()
+		return
+	c.turning = {"since": abs_min(), "until": abs_min() + int(B.turn_hours) * 60}
+	state.energy = minf(float(state.energy), max_energy())
+	Sfx.play("hurt")
+	if ui:
+		ui.open("message", {"title": "Bitten", "text": "The bite breaks the skin. The fever starts almost at once.\n\nYou will turn in about %d hours. An Antiviral cures it if you take it within a day; after that it only buys time. Dr. Elias may be able to slow it.\n\nYou can't rest easy like this: sleeping won't save your game until you're cured." % int(B.turn_hours)})
+
+## The turn: hours left, or "" when you aren't turning.
+func turn_left_text() -> String:
+	var c := conditions()
+	if not c.has("turning"): return ""
+	var mins: int = maxi(0, int(c.turning.until) - abs_min())
+	return "(%dh)" % int(ceil(mins / 60.0))
+
+## You turn: back to the last bed save (from before the bite, since none are made while turning).
+func turn_now() -> void:
 	Sfx.play("death")
 	fishing = null
 	charge = null
 	if reload_checkpoint():
 		state.flags.bitten = true        # for the Unseen achievement; the rollback doesn't undo it
 		write_save()
-		ui.open("death", {"checkpoint": date_label()})
+		ui.open("death", {"checkpoint": date_label(), "turned": true})
 
 func reload_checkpoint() -> bool:
 	var err := load_game(state.mode, int(state.slot))
@@ -3967,7 +4024,16 @@ func end_day(reason: String) -> void:
 		change_map("house", 2, 4, "down", {"silent": true})
 	sync_npcs()
 	sync_animals(true)
-	rep.saved = write_save()
+	if conditions().has("turning"):
+		# Dec 2: no bed save while you're turning (so turning sends you back to before the bite)
+		if abs_min() >= int(conditions().turning.until):
+			turn_now()
+			return
+		rep.saved = false
+		rep.turning = turn_left_text()
+		rep.lines.append("Fever dreams all night. You'll turn in about %s unless you find an Antiviral." % turn_left_text().trim_prefix("(").trim_suffix(")").replace("h", " hours"))
+	else:
+		rep.saved = write_save()
 	Sfx.play("sleep")
 	Sfx.play_music(season())
 	if ui:

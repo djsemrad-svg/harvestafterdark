@@ -314,11 +314,22 @@ func run_all() -> void:
 	G.enemies.clear(); clear_around()
 	var e: Dictionary = W.spawn_enemy("shambler", 0, 0)
 	e.pos = G.player.pos + Vector2(14, 0)
-	tick(2500)
-	var death_shown: bool = ov() == "death"
-	var restored: bool = G.state.money == int(saved.money) and G.count_item("amethyst") == 0 and not G.maps.homestead.soil.has("25,20") and G.state.day == 2 and G.state.time == 360 and G.map.id == "house"
+	# Dec 2: a bite starts the turn; when it runs out you turn and wake at the last bed save
+	var gc0: Dictionary = Balance.bites.grab_chance.duplicate()
+	Balance.bites.grab_chance.walker = 1.0
+	for i in 40:
+		tick(100)
+		if G.conditions().has("turning"): break
+	Balance.bites.grab_chance = gc0
+	var turning_started: bool = G.conditions().has("turning")
 	close_all()
-	check("Survivor: an infected bite reloads the last bed save exactly", death_shown and restored, "death=%s money=%d/%d day=%d map=%s" % [death_shown, G.state.money, int(saved.money), G.state.day, G.map.id])
+	G.enemies.clear()
+	G.conditions().turning.until = G.abs_min()
+	G.conditions_tick10()
+	var death_shown: bool = ov() == "death" and U.overlay.get("turned", false)
+	var restored: bool = G.state.money == int(saved.money) and G.count_item("amethyst") == 0 and not G.maps.homestead.soil.has("25,20") and G.state.day == 2 and G.state.time == 360 and G.map.id == "house" and not G.conditions().has("turning")
+	close_all()
+	check("Survivor: a bite starts the turn; turning reloads the last bed save exactly", turning_started and death_shown and restored, "turning=%s death=%s money=%d/%d day=%d map=%s" % [turning_started, death_shown, G.state.money, int(saved.money), G.state.day, G.map.id])
 
 	start("survivor", 3)
 	G.change_map("mine", 0, 0, "down", {"floor": 1})
@@ -1341,6 +1352,7 @@ func run_all() -> void:
 	run_knockback()
 	run_lightshadows()
 	run_toastrebuild()
+	run_bites()
 	run_refugees()
 	run_bridges()
 	run_farmbld()
@@ -1461,6 +1473,102 @@ func run_lightshadows() -> void:
 
 ## Dec 2 (Daniel: random freezes): messages showing when the HUD is rebuilt (loading, a bite reload, a settings
 ## change) are forgotten with it, so the next frames don't touch freed ones.
+func run_bites() -> void:
+	# Dec 2: scratches and bites. Most attacks claw; a grab you don't break free of becomes a bite.
+	var G = Game
+	var gc0: Dictionary = Balance.bites.grab_chance.duplicate()
+	# a normal attack is a scratch: it hurts, it can bleed, it never infects
+	arena("survivor")
+	Balance.bites.grab_chance.walker = 0.0
+	G.state.health = 100.0
+	var sz: Dictionary = foe("shambler", Vector2(14, 0), "chase")
+	tick(2500)
+	var scratched: bool = float(G.state.health) < 100.0 and not G.conditions().has("turning") and ov() != "death" and not G.state.flags.get("bitten", false)
+	check("Survivor: an infected's normal attack is a scratch (it hurts, it doesn't infect)", scratched, "hp=%.0f ov=%s" % [float(G.state.health), ov()])
+	# a grab, then a shove: broke free, no bite
+	arena("survivor")
+	Balance.bites.grab_chance.walker = 1.0
+	var gz: Dictionary = foe("shambler", Vector2(14, 0), "chase")
+	var grabbed := false
+	for i in 30:
+		tick(50)
+		if G.player.get("grab_by") != null:
+			grabbed = true
+			break
+	G.player.shove_cd = 0.0
+	G.state.energy = 100.0
+	W.cb.shove()
+	tick(1600)
+	var free_no_bite: bool = grabbed and G.player.get("grab_by") != gz and not G.conditions().has("turning")
+	check("A grab can be broken with a shove (V) before it bites", free_no_bite, "grabbed=%s turning=%s" % [grabbed, G.conditions().has("turning")])
+	# a grab you don't break: the bite starts the turn, with a message and a badge
+	arena("survivor")
+	G.enemies.clear()
+	foe("shambler", Vector2(14, 0), "chase")
+	for i in 40:
+		tick(100)
+		if G.conditions().has("turning"): break
+	var turning: bool = G.conditions().has("turning")
+	var msg: bool = ov() == "message"
+	close_all()
+	G.enemies.clear()
+	var badge: bool = G.status_effects().any(func(b): return b.id == "cond_turning" and "h)" in str(b.label))
+	var low_energy: bool = G.max_energy() < float(Balance.player.max_energy)
+	check("Survivor: a grab you don't break becomes a bite: the turn starts (message, badge with hours left, fever lowers energy)", turning and msg and badge and low_energy, "turning=%s msg=%s badge=%s energy=%.0f" % [turning, msg, badge, G.max_energy()])
+	# no bed save while turning; the report says so
+	var rep: Dictionary = sleep()
+	check("Survivor: sleeping while turning doesn't save, and the morning report says how long is left", not rep.get("saved", true) and G.conditions().has("turning") and ov() != "death", "saved=%s" % rep.get("saved", "?"))
+	# Elias slows it once
+	var until0: int = int(G.conditions().turning.until)
+	G.state.money = 2000
+	var treat = null
+	for e2 in G.shop_stock("clinic"):
+		if e2.get("service", "") == "treatment": treat = e2
+	G.shop_buy("clinic", treat, 1)
+	var slowed: bool = G.conditions().has("turning") and int(G.conditions().turning.until) == until0 + int(Balance.bites.elias_slow_hours) * 60
+	G.shop_buy("clinic", treat, 1)
+	var once: bool = int(G.conditions().turning.until) == until0 + int(Balance.bites.elias_slow_hours) * 60
+	check("Dr. Elias can't cure a bite but slows the turn by a day, once", slowed and once, "until %d -> %d" % [until0, int(G.conditions().turning.until)])
+	# an Antiviral taken late only slows it; taken early it cures
+	G.conditions().turning.since = G.abs_min() - 30 * 60
+	G.add_item("antiviral", 2, {"silent": true})
+	var until1: int = int(G.conditions().turning.until)
+	G.eat_item("antiviral")
+	var late_slows: bool = G.conditions().has("turning") and int(G.conditions().turning.until) == until1 + int(Balance.bites.antiviral_cure_hours) * 60
+	G.conditions().turning.since = G.abs_min() - 60
+	G.eat_item("antiviral")
+	var early_cures: bool = not G.conditions().has("turning") and G.conditions().has("sick")
+	G.add_item("antiviral", 1, {"silent": true})
+	var kept: bool = not G.eat_item("antiviral") and G.count_item("antiviral") == 1
+	var rep2: Dictionary = sleep()
+	check("Antiviral: within a day of the bite it cures the turn (saving again); later it buys a day; not used up when you aren't bitten", late_slows and early_cures and kept and rep2.get("saved", false), "late=%s early=%s kept=%s saved=%s" % [late_slows, early_cures, kept, rep2.get("saved", "?")])
+	# the last hours cost health
+	arena("survivor")
+	G.conditions().turning = {"since": G.abs_min(), "until": G.abs_min() + 120}
+	G.state.health = 80.0
+	G.conditions_tick10()
+	check("Turning: in the last hours the fever costs health", float(G.state.health) < 80.0 and ov() != "death", "hp=%.0f" % float(G.state.health))
+	G.conditions().erase("turning")
+	# Brutes punch, never grab
+	arena("survivor")
+	var bz: Dictionary = foe("brute", Vector2(14, 0), "chase")
+	tick(3000)
+	check("Brutes punch: they never grab or bite", G.player.get("grab_by") == null and not G.conditions().has("turning") and float(G.state.health) < G.max_health(), "hp=%.0f" % float(G.state.health))
+	# Adventure Mode: a bite hits harder than a scratch and always bleeds
+	arena()
+	G.state.health = 100.0
+	var az: Dictionary = foe("shambler", Vector2(14, 0), "stun")
+	G.player.iframes = 0.0
+	W.cb.player_hurt(az.pos, 10.0, "hit", az)
+	var scratch_dmg: float = 100.0 - float(G.state.health)
+	G.conditions().erase("bleed")
+	G.state.health = 100.0
+	G.player.iframes = 0.0
+	W.cb.player_hurt(az.pos, 10.0, "bite", az)
+	var bite_dmg: float = 100.0 - float(G.state.health)
+	check("Adventure: a bite hits harder than a scratch and always starts bleeding", bite_dmg > scratch_dmg and G.conditions().has("bleed") and ov() != "death", "scratch=%.1f bite=%.1f" % [scratch_dmg, bite_dmg])
+	Balance.bites.grab_chance = gc0
+
 func run_toastrebuild() -> void:
 	var G = Game
 	start("adventure", 2)
