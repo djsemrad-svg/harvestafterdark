@@ -4915,7 +4915,8 @@ func run_melee() -> void:
 	var bows_ok := true
 	for bid in ["hunting_bow", "recurve_bow", "compound_bow", "laminated_recurve_bow", "tuned_compound_bow", "hunters_compound_bow", "ash_hunting_bow", "whisper"]:
 		var pts: Dictionary = Art.held_points(bid)
-		if pts.is_empty() or pts.get("fore") != null or int(pts.muzzle[0]) <= int(pts.grip[0]) + 10: bows_ok = false
+		# Dec 2: bows are drawn ready to shoot, so the arrowhead sits just past the grip
+		if pts.is_empty() or pts.get("fore") != null or int(pts.muzzle[0]) <= int(pts.grip[0]) + 2: bows_ok = false
 	check("Bows are held by their grip with the arrow pointing ahead", bows_ok)
 	var V = main.world.view
 	var stabs: bool = V.is_stab("kitchen_knife") and V.is_stab("makeshift_spear") and not V.is_stab("katana") and not V.is_stab("baseball_bat")

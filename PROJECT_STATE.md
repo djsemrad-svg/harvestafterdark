@@ -1267,6 +1267,41 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
   (signal 11) in the message tidy-up; not seen again. Full run 496 / 497: the LimboAI boss crew check failed once
   (crew=1), passed 2 of 2 on rerun.
 
+### Dec 2: weapons and fishing rods redone (Daniel's review of every weapon picture)
+- Daniel went through every weapon picture and asked whether I had looked at the pictures or only the names. Honest
+  answer: the earlier picks came from small preview sheets and recolours, not checked at game size or in the hand.
+  This time every candidate was looked at zoomed in, and each set was shown to Daniel before it went in.
+- Melee (`tools/melee_pt.py`, chained last in the importer): Pixeltiers Modern RPG where it has the weapon (combat
+  knife, fire axe, baseball bat, golf club, hockey stick, police baton, shovel, sledgehammer, chainsaw, nail bat; the
+  better versions are recolours or have extra detail: weighted bat with weight ring and grip tape, barbed wire wound
+  round the barbed bat, steel straps on the reinforced sledge), the item pack's three-tine pitchfork, and the rest drawn
+  pixel by pixel in Pixeltiers' palette and outline (machete, katana family, crowbar, lead pipe, Splintered Club, tire
+  iron, pipe wrench, rebar club with a concrete lump, bayonet with its muzzle ring, splitting maul, ice axe, riot
+  shield, Brute Force). `along(fn)` draws a diagonal weapon from a rule in "along the weapon / across it" terms. Icon
+  and hand picture are the same picture. Hockey stick, brass knuckles and garden rake keep their menu pictures; their
+  hand picture is now that picture. The riot shield is pushed straight out, upright (`WorldView._draw_shield_push`).
+  Fists still show nothing in the hand while punching (offered to Daniel).
+- Guns (`tools/gun_icons.py`): the menu picture is now the gun in your hand lying flat, never turned or shrunk (the
+  45-degree turn smeared them). Up to 16 wide fills the slot; 17-18 wide loses a pixel or two of barrel; longer guns,
+  and the flare gun, .357, Dead Man's Hand and Shock Trooper (Daniel: too big), sit in a 32 x 32 picture that menus
+  show at half size. The flare gun is Pixeltiers' orange flare pistol, in the menu and in the hand.
+- Bows, crossbows, slingshots, thrown weapons, boomerangs, speargun, nail guns, Molotov, pipe bomb (`tools/ranged_art.py`):
+  all 34 drawn new in Pixeltiers' palette at hand size, side on and pointing right; the menu picture is the same
+  picture (same size rule as the guns). Bows ready to shoot (the arrowhead just past the grip; the bow rule in
+  `run_melee` now checks that), compound bows with cams, crossbows with the bow turned toward you, Y slingshots with
+  the band pulled back, boomerangs shaped like Daniel's photo (one smooth bend, `BOOM_LINE`), a detailed throwing
+  hatchet and The Twins as a red pair. Each shooting weapon's grip and muzzle go in `held/index.json`.
+- Knives, axes, boomerangs and the bombs used to show nothing in the hand: they are now held and turned to your aim
+  like a gun (`World.HELD_MODES`). Bows are held at arm's length. Flying knives, axes and bombs are drawn at the right
+  size whatever their picture size.
+- Fishing rods (`tools/rod_art.py`, Daniel's pick): LimeZu's shop rod (Modern Interiors fishing shop) recoloured for
+  each rod as the menu picture, and the rod in the fishing animation (LimeZu Modern Farm) recoloured to match:
+  `characters/farm/tool_<anim>_<rod id>.png`, chosen by the rod you hold. Driftwood grey, Bamboo yellow, Fiberglass
+  green, Iron-Reel blue, Aurium teal with a gold reel.
+- Screenshot modes: `guns` takes WIDS (just those weapons, no crosshair); `swing` takes SWING_DIRS and SWING_ONE;
+  `packweapons` (WIDS in a pack); `farmposes` takes ROD. Full run 497 / 498 before the bow rule change.
+- Next: core tools (hoe, pickaxe, axe, watering can, scythe) look fantasy; options sent to Daniel.
+
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).
 1. Terrain with height: done Nov 22 (two passes, see above).

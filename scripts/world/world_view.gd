@@ -660,6 +660,21 @@ func _draw_melee(p: Dictionary, wid: String, stab: bool, behind: bool) -> void:
 	draw_rect(Rect2(hp, Vector2(3, 2)), skin)
 	draw_rect(Rect2(hp, Vector2(1, 1)), skin.lightened(0.15))
 
+## A shield is shoved straight out the way you face, held upright (Dec 2), not swung like a club.
+func _draw_shield_push(p: Dictionary, wid: String, behind: bool) -> void:
+	var sw: Dictionary = p.swing
+	var pr: float = clampf(float(sw.t) / maxf(float(sw.dur), 0.01), 0.0, 1.0)
+	# facing away the shield is beyond you, so drawn behind you; otherwise in front
+	if (p.dir == "up") != behind: return
+	var dv: Vector2 = {"up": Vector2(0, -1), "down": Vector2(0, 1), "left": Vector2(-1, 0), "right": Vector2(1, 0)}[p.dir]
+	var push: float = sin(minf(pr / 0.6, 1.0) * PI) * 6.0
+	var tex: Texture2D = Art.override("held/%s.png" % wid)
+	if tex == null: tex = Art.get_icon(wid)
+	var c: Vector2 = (p.pos + Vector2(0, -12) + dv * (5.0 + push)).round()
+	draw_set_transform(c, 0.0, Vector2(-1, 1) if p.dir == "left" else Vector2.ONE)
+	draw_texture(tex, -tex.get_size() / 2.0)
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+
 func _draw_weapon_at(tex: Texture2D, grip: Vector2, base: float, at: Vector2, ang: float, flip: bool, col: Color) -> void:
 	var t := Transform2D(ang, at.round())
 	if flip: t = t * Transform2D(0.0, Vector2(1, -1), 0.0, Vector2.ZERO)
@@ -679,6 +694,9 @@ func _draw_tool_swing(p: Dictionary, behind: bool) -> void:
 	if sw0.has("weapon") and Data.weapons.has(sw0.weapon):
 		var wid0: String = sw0.weapon
 		var wt0: String = str(Data.weapons[wid0].get("type", ""))
+		if wt0 == "Shield":
+			_draw_shield_push(p, wid0, behind)
+			return
 		if wt0 != "Fist" and not SWEEPERS.has(wid0):
 			_draw_melee(p, wid0, is_stab(wid0), behind)
 			return
@@ -1052,16 +1070,16 @@ func _draw_projectile(pr: Dictionary) -> void:
 			draw_rect(Rect2(pr.pos.round() - Vector2(1, 1), Vector2(2, 2)), Color("#b0b0b8"))
 		"knife", "axe", "boomerang":
 			var tex: Texture2D = Art.get_icon(pr.src)
-			draw_set_transform(pr.pos.round(), anim_t * 22.0, Vector2(0.6, 0.6))
-			draw_texture(tex, Vector2(-8, -8))
+			draw_set_transform(pr.pos.round(), anim_t * 22.0, Vector2(0.6, 0.6) * (16.0 / tex.get_width()))
+			draw_texture(tex, -tex.get_size() / 2.0)
 			draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 		"lob":
 			var t: float = 1.0 - pr.life / maxf(pr.get("max_life", 1.0), 0.01)
 			var up: float = sin(t * PI) * 18.0
 			draw_rect(Rect2(pr.pos.round() - Vector2(1, 1), Vector2(2, 2)), Color(0, 0, 0, 0.3))
 			var tex2: Texture2D = Art.get_icon(pr.src)
-			draw_set_transform((pr.pos - Vector2(0, up)).round(), anim_t * 10.0, Vector2(0.6, 0.6))
-			draw_texture(tex2, Vector2(-8, -8))
+			draw_set_transform((pr.pos - Vector2(0, up)).round(), anim_t * 10.0, Vector2(0.6, 0.6) * (16.0 / tex2.get_width()))
+			draw_texture(tex2, -tex2.get_size() / 2.0)
 			draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 		"acid":
 			draw_circle(pr.pos, 2.0, Color("#a8e040"))
@@ -1137,7 +1155,7 @@ func player_anim(p: Dictionary) -> Array:
 ## The gun or bow you're aiming, if any (the chainsaw keeps its four-way pose).
 func _aimed_gun(p: Dictionary):
 	var hs = Game.selected_stack()
-	if p.swing != null or hs == null or not Data.weapons.has(hs.id) or Data.weapons[hs.id].mode != "shoot" or Game.fishing != null:
+	if p.swing != null or hs == null or not Data.weapons.has(hs.id) or not str(Data.weapons[hs.id].mode) in ["shoot", "throw", "boomerang", "consumable"] or Game.fishing != null:
 		return null
 	return hs
 
@@ -1176,7 +1194,9 @@ func _draw_held_gun(p: Dictionary, hs: Dictionary) -> void:
 	var rec: float = float(p.get("recoil", 0.0))
 	var left: bool = cos(a) < -0.02
 	var av := Vector2.from_angle(a)
-	var hand: Vector2 = p.pos + Vector2(0, -11) + av * 4.0 - av * 2.5 * rec
+	# a bow is held out at arm's length, its string near you (Dec 2)
+	var arm: float = 8.0 if str(Data.weapons.get(hs.id, {}).get("type", "")) == "Bow" else 4.0
+	var hand: Vector2 = p.pos + Vector2(0, -11) + av * arm - av * 2.5 * rec
 	var ang: float = a + (0.25 * rec if left else -0.25 * rec)      # the muzzle climbs
 	var held := Art.override("held/%s.png" % hs.id)
 	var tex: Texture2D = held if held != null else Art.get_icon(hs.id)

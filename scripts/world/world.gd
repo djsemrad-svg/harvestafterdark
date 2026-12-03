@@ -18,7 +18,11 @@ func _input(ev: InputEvent) -> void:
 ## your body turns to face it. With the mouse in use you aim at the pointer; otherwise the way you face.
 func aiming_weapon() -> bool:
 	var hs = Game.selected_stack()
-	return hs != null and Data.weapons.has(hs.id) and Data.weapons[hs.id].mode == "shoot" and Game.player.swing == null and Game.fishing == null
+	return hs != null and Data.weapons.has(hs.id) and str(Data.weapons[hs.id].mode) in HELD_MODES and Game.player.swing == null and Game.fishing == null
+
+## Weapons held out and turned to your aim: guns, bows and slingshots, and (Dec 2) knives, axes, boomerangs and
+## bombs ready to throw, so you can see what you're holding.
+const HELD_MODES := ["shoot", "throw", "boomerang", "consumable"]
 
 func update_aim(dt: float) -> void:
 	var p: Dictionary = Game.player

@@ -2492,3 +2492,8 @@ runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "mine_ar
 
 # Dec 2: the fishing rods, LimeZu's shop rod and the fishing animation's rod recoloured for each rod (Daniel's pick)
 runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "rod_art.py"), init_globals={"SRC": SRC, "OUT": OUT, "save": save})
+
+# Dec 2: weapon pictures redone after Daniel's review: melee from Pixeltiers or drawn in its style; gun menu
+# pictures that are the gun in your hand, lying flat; bows, crossbows, thrown weapons and the rest drawn new
+for tool in ("melee_pt.py", "gun_icons.py", "ranged_art.py"):
+    runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), tool), init_globals={"SRC": SRC, "OUT": OUT, "save": save})

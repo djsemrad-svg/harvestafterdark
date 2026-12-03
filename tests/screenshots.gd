@@ -75,6 +75,17 @@ func _ready() -> void:
 		await shot("portrait_dialogue")
 		get_tree().quit()
 		return
+	if only == "packweapons":
+		# Dec 2: weapons in the pack, to see their menu pictures in real slots (list in WIDS)
+		main.ui.close_all()
+		for i in Game.state.inventory.size(): Game.state.inventory[i] = null
+		for wid in OS.get_environment("WIDS").split(","):
+			Game.add_item(wid, 1, {"silent": true})
+		main.ui.open("journal", {"tab": "inventory"})
+		await frames(6)
+		await shot("packweapons")
+		get_tree().quit()
+		return
 	if only == "pack":
 		main.ui.close_all()
 		Game.state.time = 600
@@ -580,6 +591,8 @@ func _ready() -> void:
 		Game.enemies.clear()
 		Townsfolk.folk = []
 		var ids: Array = JSON.parse_string(FileAccess.get_file_as_string("res://art/held/index.json")).keys()
+		if OS.get_environment("WIDS") != "": ids = Array(OS.get_environment("WIDS").split(","))      # Dec 2: just these
+		if OS.get_environment("WIDS") != "": main.world.mouse_inside = false      # no crosshair over the player
 		for wid in ids:
 			if not Data.items.has(wid): print("NO ITEM ", wid); continue
 			Game.state.inventory[0] = null
@@ -951,8 +964,10 @@ func _ready() -> void:
 		if OS.get_environment("SWING_ONLY") != "": swing_list = Array(OS.get_environment("SWING_ONLY").split(","))
 		var swing_tier := int(OS.get_environment("SWING_TIER")) if OS.get_environment("SWING_TIER") != "" else 0
 		for tool in swing_list:
-			for dir in ["down", "up", "left", "right"]:
-				for pr in [0.0, 0.2, 0.35, 0.5, 0.6, 0.8]:
+			var sdirs: Array = Array(OS.get_environment("SWING_DIRS").split(",")) if OS.get_environment("SWING_DIRS") != "" else ["down", "up", "left", "right"]
+			var sprs: Array = [0.5] if OS.get_environment("SWING_ONE") != "" else [0.0, 0.2, 0.35, 0.5, 0.6, 0.8]
+			for dir in sdirs:
+				for pr in sprs:
 					Game.player.dir = dir
 					var sw := {"t": pr * 1000.0, "dur": 1000.0, "tool": tool, "tier": swing_tier, "applied": true, "apply": func(): pass}
 					if Data.weapons.has(tool): sw.weapon = tool; sw.tool = "club"
