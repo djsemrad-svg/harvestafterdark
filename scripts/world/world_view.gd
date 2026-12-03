@@ -1310,7 +1310,9 @@ func _draw_player() -> void:
 			var fi := posmod(int(fpa[1]), n)
 			var d := int(MiChars.DIRS.get(p.dir, 3))
 			var tl: Vector2 = (p.pos + Vector2(-8, -31)).round()
-			var strip: Texture2D = Art.override("characters/farm/tool_%s.png" % fa)
+			# Dec 2: the rod recoloured for the rod you're holding (tools/rod_art.py), else the plain one
+			var strip: Texture2D = Art.override("characters/farm/tool_%s_%s.png" % [fa, world.rod_id()]) if world != null else null
+			if strip == null: strip = Art.override("characters/farm/tool_%s.png" % fa)
 			if strip != null:
 				draw_texture_rect_region(strip, Rect2(tl + Vector2(FP.fish_off[0], FP.fish_off[1]), Vector2(80, 80)), Rect2((d * n + fi) * 80, 0, 80, 80))
 			var fr: Dictionary = FP.anims[fa].frames[p.dir][fi]

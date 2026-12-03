@@ -272,6 +272,11 @@ func _ready() -> void:
 		# a real cast: stand two tiles from the water facing it, charge, let go, then the wait
 		var stand := Vector2i(wt.x - 2, wt.y)
 		Game.change_map("homestead", stand.x, stand.y, "right", {"silent": true})
+		var rod_pick: String = OS.get_environment("ROD")      # Dec 2: fish with a given rod (its own colours)
+		if rod_pick != "":
+			Game.add_item(rod_pick, 1, {"silent": true})
+			for i in Game.inv().size():
+				if Game.inv()[i] != null and Game.inv()[i].id == rod_pick: Game.state.selected = i
 		Game.player.dir = "right"
 		main.world.start_fishing_charge()
 		Game.fishing.power = 0.3

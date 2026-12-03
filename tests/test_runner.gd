@@ -6151,6 +6151,25 @@ func run_farmposes() -> void:
 	var FP: Dictionary = MiChars.farm_poses()
 	var tip_ok: bool = FP.has("fish_off") and FP.anims.fish_idle.frames.right[0].has("rod_tip") and Art.override("characters/farm/tool_fish_idle.png") != null
 	check("Picking something up plays the harvest pose; waiting for a bite plays the fishing pose with the pack's rod", pa[0] == "harvest" and pw[0] == "fish_idle" and tip_ok)
+	# Dec 2: each rod has its own colours, in the menu and in the fishing animation
+	var rods_ok := true
+	var seen := {}
+	for rid in ["fishing_rod", "fishing_rod_bamboo", "fishing_rod_fiberglass", "fishing_rod_ironreel", "fishing_rod_aurium"]:
+		var st: Texture2D = Art.override("characters/farm/tool_fish_idle_%s.png" % rid)
+		var ic: Texture2D = Art.override("icons/%s.png" % rid)
+		if st == null or ic == null:
+			rods_ok = false
+			continue
+		var key: String = str(hash(st.get_image().get_data())) + "|" + str(hash(ic.get_image().get_data()))
+		if seen.has(key): rods_ok = false
+		seen[key] = true
+	G.add_item("fishing_rod_aurium", 1, {"silent": true})
+	var slot := -1
+	for i in G.inv().size():
+		if G.inv()[i] != null and G.inv()[i].id == "fishing_rod_aurium": slot = i
+	if slot >= 0: G.state.selected = slot
+	var held_rod: String = W.rod_id()
+	check("Every fishing rod has its own recoloured LimeZu rod, in the menu and in the fishing animation", rods_ok and held_rod == "fishing_rod_aurium", "held=%s" % held_rod)
 
 
 func run_decorate() -> void:

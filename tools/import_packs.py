@@ -2489,3 +2489,6 @@ runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "sit_row
 
 # ---------------------------------------------------------------- the mine redone (Dec 2): walls, ROGN ores, props, the lift, town woodpiles
 runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "mine_art.py"), init_globals={"SRC": SRC, "OUT": OUT, "save": save})
+
+# Dec 2: the fishing rods, LimeZu's shop rod and the fishing animation's rod recoloured for each rod (Daniel's pick)
+runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "rod_art.py"), init_globals={"SRC": SRC, "OUT": OUT, "save": save})
