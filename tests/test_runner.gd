@@ -1580,6 +1580,7 @@ func run_toastrebuild() -> void:
 	G.toast("+2 Wood", "wood")
 	for i in 60: U.update_hud(0.1)
 	var stale: int = U.toasts.filter(func(t): return not is_instance_valid(t.node)).size()
+	check("Dialogic's next-line input exists from the start, so moving the mouse in menus logs no errors (Dec 3 freeze)", InputMap.has_action("dialogic_default_action") and InputMap.action_get_events("dialogic_default_action").size() >= 5)
 	check("HUD rebuild: old messages are forgotten, new ones still show and fade, nothing points at a freed message",
 		before > 0 and after == 0 and stale == 0 and U.toasts.is_empty(), "before=%d after=%d stale=%d left=%d" % [before, after, stale, U.toasts.size()])
 

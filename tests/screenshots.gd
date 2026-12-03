@@ -20,6 +20,43 @@ func _ready() -> void:
 	main.ui.flow = {"view": "mode"}; main.ui.render_title(); await shot("02_mode")
 	main.ui.flow = {"view": "create", "mode": "survivor", "slot": 1, "look": Data.default_look.duplicate(true), "name": "Dana"}; main.ui.render_title(); await shot("03_create")
 	Game.new_game({"mode": "survivor", "slot": 1, "name": "Dana", "look": Data.default_look.duplicate(true), "property_name": "Second Spring"})
+	if only == "menusoak":
+		# Dec 3: Daniel's freeze after a minute in the menus. Each menu is left open (and switched between tabs) for a
+		# while, printing node counts, orphans, memory and the slowest frame, to find whatever keeps growing.
+		main.ui.close_all()
+		var specs := [["journal", {"tab": "inventory"}], ["journal", {"tab": "quests"}], ["journal", {"tab": "map"}], ["journal", {"tab": "social"}],
+			["journal", {"tab": "skills"}], ["journal", {"tab": "collections"}], ["shop", {"shop": "general"}], ["craft", {"station": "hand"}], ["pause", {}]]
+		if OS.get_environment("SOAK_ONLY") != "": specs = specs.filter(func(x): return x[0] + ":" + str(x[1].values()[0] if not x[1].is_empty() else "") in OS.get_environment("SOAK_ONLY").split(","))
+		var secs := int(OS.get_environment("SOAK_SECS")) if OS.get_environment("SOAK_SECS") != "" else 30
+		for sp in specs:
+			main.ui.open(sp[0], sp[1])
+			var n0 := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+			var o0 := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+			var m0 := int(Performance.get_monitor(Performance.MEMORY_STATIC))
+			var worst := 0
+			for f in secs * 60:
+				var t0 := Time.get_ticks_usec()
+				await get_tree().process_frame
+				worst = maxi(worst, Time.get_ticks_usec() - t0)
+				if OS.get_environment("SOAK_NAV") != "" and f % 30 == 0:
+					main.ui.open(sp[0], sp[1])      # re-open, like clicking a tab again
+				if OS.get_environment("SOAK_MOUSE") != "":
+					# sweep the pointer over the window, with a left click now and then, like browsing slots
+					var vs: Vector2 = get_viewport().get_visible_rect().size
+					var mp := Vector2(fmod(f * 37.0, vs.x), fmod(f * 23.0, vs.y))
+					var mm := InputEventMouseMotion.new(); mm.position = mp; mm.global_position = mp
+					get_viewport().push_input(mm)
+					if f % 45 == 0 and OS.get_environment("SOAK_CLICK") != "":
+						for down in [true, false]:
+							var mb := InputEventMouseButton.new(); mb.button_index = MOUSE_BUTTON_LEFT; mb.pressed = down; mb.position = mp; mb.global_position = mp
+							get_viewport().push_input(mb)
+						if not main.ui.overlay_open(): main.ui.open(sp[0], sp[1])
+			print("SOAK %s %s nodes %d -> %d orphans %d -> %d mem %d -> %d KB worst frame %d ms" % [sp[0], str(sp[1]), n0,
+				int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), o0, int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)),
+				m0 / 1024, int(Performance.get_monitor(Performance.MEMORY_STATIC)) / 1024, worst / 1000])
+			main.ui.close_all()
+		get_tree().quit()
+		return
 	if only == "restore":
 		main.ui.close_all()
 		Game.state.time = 1100

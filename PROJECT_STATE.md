@@ -1321,6 +1321,16 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
   journal size check failed by chance, passed 2 of 2 on rerun). Not playtested: Daniel to judge the grab chances and
   the 48 hours (`Balance.bites`).
 
+### Dec 3: freeze after a minute in the menus (Daniel)
+- Cause: Dialogic checks its "next line" input action (`dialogic_default_action`) on every input event, but the game only
+  created that action when the first conversation started (`Talk._setup`). Until then every mouse move and click logged
+  "The InputMap action doesn't exist". Menus mean a lot of mouse movement, so in the editor (F5) thousands of errors
+  piled up in the Debugger within a minute and the editor and game bogged down until they froze or crashed.
+- Fix: `Talk.ensure_input()` makes the action, called first thing in `main._ready`. A mouse-and-click soak through the
+  inventory, shop and crafting windows went from about 3,600 errors to none. Node counts and memory stayed flat with
+  every menu left open, reopened and clicked through (screenshot mode `menusoak`, env SOAK_SECS, SOAK_ONLY, SOAK_NAV,
+  SOAK_MOUSE, SOAK_CLICK). Test in `run_toastrebuild`. Full run 508 / 508.
+
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).
 1. Terrain with height: done Nov 22 (two passes, see above).

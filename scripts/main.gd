@@ -6,6 +6,7 @@ var world: Node2D
 var ui: CanvasLayer
 
 func _ready() -> void:
+	Talk.ensure_input()      # Dec 3: before any input reaches Dialogic (see Talk.ensure_input)
 	world = preload("res://scripts/world/world.gd").new()
 	world.name = "World"
 	add_child(world)

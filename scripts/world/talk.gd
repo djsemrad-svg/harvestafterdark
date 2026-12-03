@@ -54,21 +54,28 @@ static func _setup(d) -> void:
 	# Dialogic finds characters and timelines by name through an index the editor normally keeps
 	DialogicResourceUtil.update_directory("dch")
 	DialogicResourceUtil.update_directory("dtl")
-	# the "next line" input: Enter, Space, E, a left click or a controller's A
-	if not InputMap.has_action("dialogic_default_action"):
-		InputMap.add_action("dialogic_default_action", 0.5)
-		for k in [KEY_ENTER, KEY_SPACE, KEY_E, KEY_KP_ENTER]:
-			var ev := InputEventKey.new()
-			ev.physical_keycode = k
-			InputMap.action_add_event("dialogic_default_action", ev)
-		var mb := InputEventMouseButton.new()
-		mb.button_index = MOUSE_BUTTON_LEFT
-		InputMap.action_add_event("dialogic_default_action", mb)
-		var jb := InputEventJoypadButton.new()
-		jb.button_index = JOY_BUTTON_A
-		InputMap.action_add_event("dialogic_default_action", jb)
+	ensure_input()
 	d.signal_event.connect(_on_signal)
 	d.timeline_ended.connect(_on_end)
+
+## The "next line" input: Enter, Space, E, a left click or a controller's A. Made when the game starts (Dec 3), not at
+## the first conversation: Dialogic checks this action on every input event, and until it existed each mouse move and
+## click logged an error. In the editor those errors pile up in the Debugger and the game freezes after about a minute
+## in the menus (Daniel's report).
+static func ensure_input() -> void:
+	if InputMap.has_action("dialogic_default_action"):
+		return
+	InputMap.add_action("dialogic_default_action", 0.5)
+	for k in [KEY_ENTER, KEY_SPACE, KEY_E, KEY_KP_ENTER]:
+		var ev := InputEventKey.new()
+		ev.physical_keycode = k
+		InputMap.action_add_event("dialogic_default_action", ev)
+	var mb := InputEventMouseButton.new()
+	mb.button_index = MOUSE_BUTTON_LEFT
+	InputMap.action_add_event("dialogic_default_action", mb)
+	var jb := InputEventJoypadButton.new()
+	jb.button_index = JOY_BUTTON_A
+	InputMap.action_add_event("dialogic_default_action", jb)
 
 static func _on_signal(arg) -> void:
 	var p := str(arg).split(":")
