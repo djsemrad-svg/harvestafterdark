@@ -4420,6 +4420,8 @@ func run_mine_look() -> void:
 	var lift_wall := 0
 	var lift_floors := 0
 	var bad_ladder := []
+	var blockers := {}
+	var carts := 0
 	for fl in [1, 3, 10, 14, 20, 30, 50, 70, 90]:
 		for visit in 3:
 			var m: GameMap = MapBuilder.mine_floor(fl, int(G.state.seed) + visit, int(G.state.day), visit)
@@ -4436,11 +4438,18 @@ func run_mine_look() -> void:
 					if seen.has(nb) or not m.tile_at(nb.x, nb.y).begins_with("mfloor") or m.solid_mask[nb.y * m.w + nb.x]: continue
 					var o = m.objects.get(GameMap.k(nb.x, nb.y))
 					if o != null and o.type in ["mine_lift", "part"]: continue
+					# Dec 3: solid things you can't break count as walls (an ore cart once boxed Daniel in)
+					if o != null and Data.obj_defs.get(o.type, {}).get("solid", false) and (Data.obj_defs[o.type].get("unbreakable", false) or Data.obj_defs[o.type].get("fixture", false)) and not o.type.begins_with("ladder") and not o.type.begins_with("stairs"):
+						blockers[o.type] = true
+						continue
 					seen[nb] = true
 					q.append(nb)
+			for kk2 in m.objects:
+				if m.objects[kk2].type == "mine_cart": carts += 1
 			for t in m.floor_tiles:
 				var o2 = m.objects.get(GameMap.k(t.x, t.y))
 				if o2 != null and o2.type in ["mine_lift", "part"]: continue
+				if o2 != null and blockers.has(o2.type): continue
 				if not m.solid_mask[t.y * m.w + t.x] and not seen.has(t): cut.append([fl, t]); break
 			var has_ladder := false
 			for kk in m.objects:
@@ -4465,7 +4474,8 @@ func run_mine_look() -> void:
 	close_all()
 	check("Mine look: wall pictures for every band, props and rails on the floors, the lift set against the rock, nothing cut off; the ladder stands against a back wall and lift floors have no ladder",
 		pics and cut.is_empty() and props > 20 and rails > 20 and lift_floors > 0 and lift_wall * 2 >= lift_floors and ridge != null and ridge.type == "mine_lift" and int(ridge.get("w", 1)) == 2 and bad_ladder.is_empty() and opened,
-		"pics=%s cut=%s props=%d rails=%d lifts=%d/%d ridge=%s ladder=%s opened=%s" % [pics, cut.slice(0, 3), props, rails, lift_wall, lift_floors, ridge, bad_ladder, opened])
+		"pics=%s cut=%s props=%d rails=%d lifts=%d/%d ridge=%s ladder=%s opened=%s blockers=%s" % [pics, cut.slice(0, 3), props, rails, lift_wall, lift_floors, ridge, bad_ladder, opened, blockers.keys()])
+	check("Mine: no ore carts (removed Dec 3), and no solid fixture walls off any floor from the way in", carts == 0 and cut.is_empty(), "carts=%d cut=%s" % [carts, cut.slice(0, 3)])
 
 ## The Curio Cabinet (Nov 22): relics, Mabel's shop, the cabinets and the metal and gem wall.
 func run_curio() -> void:

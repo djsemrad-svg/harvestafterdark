@@ -1331,6 +1331,20 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
   every menu left open, reopened and clicked through (screenshot mode `menusoak`, env SOAK_SECS, SOAK_ONLY, SOAK_NAV,
   SOAK_MOUSE, SOAK_CLICK). Test in `run_toastrebuild`. Full run 508 / 508.
 
+### Dec 3: inventory clicks, and the mine cart (Daniel)
+- Inventory: clicking an item and then another swapped them (the old click-to-move from before drag and drop). A click
+  now only selects the item to show its details (`UI._inv_click`); moving things is drag and drop.
+- Mine: an ore cart boxed Daniel in at the way into a floor. The cart was put on the rail line (and on some deeper
+  floors) with no check that it left a way past. Removed everywhere (`_mine_cart` is gone; the rails stay; the
+  `mine_cart` object definition is left for old saves).
+- The same kind of trap could come from other solid things that can't be broken: crystals (placed where rocks go),
+  loot boxes, chests, supply crates and the Foreman's sign. `MapBuilder._unwall` runs after every mine floor is built:
+  while some floor can't be reached from the way in (rocks don't count, a pickaxe gets through), a loot box, chest or
+  crate in the way moves to a spot against the rock face, and a crystal or sign in the way is taken out. The mine test
+  now counts solid fixtures as walls (it used to walk through them, which is how the cart slipped by); against the old
+  code it fails (carts on 10 floors, part of floor 30 walled off). `run_mine_look` passed 16 of 16 over 8 worlds.
+- Full run 509 / 509.
+
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).
 1. Terrain with height: done Nov 22 (two passes, see above).

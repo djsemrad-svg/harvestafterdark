@@ -588,6 +588,7 @@ static func mine_floor(floor_n: int, world_seed: int, day: int, visit: int) -> G
 			m.add_obj(ct.x, ct.y, "supply_crate", {"quality": clampf(floor_n / 20.0, 0.0, 1.0)})
 	DeepMine.shape_floor(m, r)
 	_mine_details(m, r, entry, deep)
+	_unwall(m, r)
 	var count := r.randi_range(band.enemy_count[0], band.enemy_count[1])
 	var free := m.floor_tiles.filter(func(t): return not m.objects.has(GameMap.k(t.x, t.y)) and abs(t.x - entry.x) + abs(t.y - entry.y) > 9)
 	for i in count:
@@ -647,7 +648,8 @@ static func _mine_block_ok(m: GameMap, cells: Array, entry: Vector2i) -> bool:
 ## - On the rock face: lanterns (they light the tunnel), timber props in the worked mine, lichen or seeps.
 ## - On the floor: pebbles, dirt, puddles, gravel, scraps of rail, and by depth band left tools and helmets (the
 ##   worked mine), mushrooms (caves), crystals (deep), bones now and then.
-## - A rail line along the longest straight run of floor in the worked mine (floors 1-20), with an ore cart on it.
+## - A rail line along the longest straight run of floor in the worked mine (floors 1-20). (The ore cart that stood on
+##   it, and on some deeper floors, was removed Dec 3: Daniel didn't like it, and it could box you in at the entrance.)
 ## - The miners' camp by the ladder on the worked floors: stacked planks or rebar, a toolbox, barrels, crates,
 ##   firewood, a standing lantern; a floodlight on floor 1.
 ## - Big boulders and a stone spire standing in open ground deeper down.
@@ -683,23 +685,9 @@ static func _mine_details(m: GameMap, r: RandomNumberGenerator, entry: Vector2i,
 	if worked:
 		_mine_rails(m, r, entry)
 		_mine_camp(m, r, entry)
-	elif r.randf() < 0.45:
-		_mine_cart(m, r, entry)
 	_mine_scenery(m, r, entry)
 
-static func _mine_cart(m: GameMap, r: RandomNumberGenerator, entry: Vector2i) -> void:
-	var open := m.floor_tiles.filter(func(t):
-		if absi(t.x - entry.x) + absi(t.y - entry.y) < 6: return false
-		for j in [-1, 0, 1]:
-			for i in [-1, 0, 1]:
-				if not m.tile_at(t.x + i, t.y + j).begins_with("mfloor") or m.objects.has(GameMap.k(t.x + i, t.y + j)): return false
-		return true)
-	if not open.is_empty():
-		var c: Vector2i = open[r.randi() % open.size()]
-		m.add_obj(c.x, c.y, "mine_cart")
-		m.decor.erase(GameMap.k(c.x, c.y))
-
-## The longest straight run of floor (at least 6 tiles, across or down) gets a track; an old cart stands on it.
+## The longest straight run of floor (at least 6 tiles, across or down) gets a track.
 static func _mine_rails(m: GameMap, r: RandomNumberGenerator, entry: Vector2i) -> void:
 	var best := []
 	for horiz in [true, false]:
@@ -716,17 +704,76 @@ static func _mine_rails(m: GameMap, r: RandomNumberGenerator, entry: Vector2i) -
 					if run.size() > best.size(): best = run.duplicate()
 					run = []
 	if best.size() < 6:
-		_mine_cart(m, r, entry)
 		return
 	var horiz: bool = best[0].y == best[1].y
 	for c in best:
 		m.decor[GameMap.k(c.x, c.y)] = "rail_h" if horiz else "rail_v"
-	if r.randf() < 0.7:
-		var c: Vector2i = best[r.randi_range(1, best.size() - 2)]
-		var o = m.objects.get(GameMap.k(c.x, c.y))
-		if o == null or o.type == "rock":
-			m.remove_obj(c.x, c.y)
-			m.add_obj(c.x, c.y, "mine_cart")
+
+## Dec 3 (Daniel was boxed in by an ore cart): nothing solid that can't be broken may wall any floor off from the
+## way in. Rocks don't count (a pickaxe gets through). A loot box, chest or crate in the way is moved to a spot
+## against the rock face; a crystal or sign in the way is taken out. Repeats until every floor tile can be reached.
+const MOVABLE_LOOT := ["mine_loot_box", "mine_big_chest", "mine_legendary_chest", "supply_crate"]
+
+static func _walls_you_in(o) -> bool:
+	if o == null: return false
+	var t: String = str(o.type)
+	if t.begins_with("ladder") or t.begins_with("stairs") or t in ["mine_lift", "part"]: return false
+	var d: Dictionary = Data.obj_defs.get(t, {})
+	return d.get("solid", false) and (d.get("unbreakable", false) or d.get("fixture", false))
+
+static func _mine_reach(m: GameMap, fixtures_block: bool) -> Dictionary:
+	var seen := {m.entry: true}
+	var q := [m.entry]
+	while not q.is_empty():
+		var c: Vector2i = q.pop_back()
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var nb: Vector2i = c + d
+			if seen.has(nb) or not m.tile_at(nb.x, nb.y).begins_with("mfloor") or m.solid_mask[nb.y * m.w + nb.x]: continue
+			var o = m.objects.get(GameMap.k(nb.x, nb.y))
+			if o != null and o.type in ["mine_lift", "part"]: continue
+			if fixtures_block and _walls_you_in(o): continue
+			seen[nb] = true
+			q.append(nb)
+	return seen
+
+static func _unwall(m: GameMap, r: RandomNumberGenerator) -> void:
+	for guard in 30:
+		var all := _mine_reach(m, false)
+		var got := _mine_reach(m, true)
+		if got.size() >= all.size():
+			return
+		var fixed := false
+		for kk in m.objects.keys():
+			var o = m.objects[kk]
+			if not _walls_you_in(o): continue
+			var t := Vector2i(int(o.x), int(o.y))
+			var by_got := false
+			var by_cut := false
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var nb: Vector2i = t + d
+				if got.has(nb): by_got = true
+				elif all.has(nb): by_cut = true
+			if not (by_got and by_cut):
+				continue
+			var keep: Dictionary = o.duplicate(true)
+			m.remove_obj(t.x, t.y)
+			if keep.type in MOVABLE_LOOT:
+				# a spot against the rock face, not by the way in, where it can't stand in anyone's way
+				var spots := []
+				for c in got.keys():
+					if c == m.entry or c == m.entry + Vector2i(0, 1) or m.objects.has(GameMap.k(c.x, c.y)): continue
+					var wl: bool = m.tile_at(c.x - 1, c.y).begins_with("mwall")
+					var wr: bool = m.tile_at(c.x + 1, c.y).begins_with("mwall")
+					if m.tile_at(c.x, c.y - 1).begins_with("mwall") and wl != wr: spots.append(c)
+				if not spots.is_empty():
+					var c2: Vector2i = spots[r.randi() % spots.size()]
+					var extra := keep.duplicate(true)
+					for f in ["type", "x", "y"]: extra.erase(f)
+					m.add_obj(c2.x, c2.y, str(keep.type), extra)
+			fixed = true
+			break
+		if not fixed:
+			return
 
 ## Standing props against the rock face. "w" is how many tiles the picture covers.
 static func _mine_prop(m: GameMap, c: Vector2i, n: String, entry: Vector2i, w := 1, light := 0) -> bool:
