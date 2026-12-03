@@ -3076,21 +3076,12 @@ func _flavor(t: String) -> bool:
 		if t.to_lower().contains(w): return true
 	return false
 
+## A click on a pack slot only selects it, to see its details (Dec 3, Daniel: clicking one item and then another used
+## to swap them). Moving things is drag and drop (`_dnd`, `drop_stack`).
 func _inv_click(i: int) -> void:
 	overlay.erase("eq")
-	var inv: Array = Game.state.inventory
-	if overlay.has("pick") and overlay.pick != i:
-		var tmp = inv[i]
-		inv[i] = inv[overlay.pick]
-		inv[overlay.pick] = tmp
-		overlay.erase("pick")
-		overlay.sel = i
-	elif overlay.get("pick", -1) == i:
-		overlay.erase("pick")
-	else:
-		overlay.sel = i
-		if inv[i] != null: overlay.pick = i
-		else: overlay.erase("pick")
+	overlay.erase("pick")
+	overlay.sel = i
 	render_overlay()
 
 func _tab_skills() -> Control:

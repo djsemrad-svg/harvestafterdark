@@ -399,17 +399,20 @@ func run_all() -> void:
 	G.add_item("wood", 30, {"silent": true}); G.add_item("bread_loaf", 2, {"silent": true})
 	U.open("journal", {"tab": "inventory"})
 	var b: int = idx("wood")
+	# Dec 3: clicking one item and then another only selects (shows details); dragging moves
 	U._inv_click(b); U._inv_click(0)
+	var not_swapped: bool = G.state.inventory[0].id == "hoe" and G.state.inventory[b].id == "wood" and int(U.overlay.get("sel", -1)) == 0
+	U.drop_stack(G.state.inventory, b, G.state.inventory, 0)
 	var swapped: bool = G.state.inventory[0].id == "wood"
-	U._inv_click(0); U._inv_click(b)
-	var back: bool = G.state.inventory[0].id == "hoe"
+	U.drop_stack(G.state.inventory, 0, G.state.inventory, b)
+	var back: bool = G.state.inventory[0].id == "hoe" and not_swapped
 	G.state.energy = 50.0
 	G.eat_item("bread_loaf")
 	var ate: bool = G.count_item("bread_loaf") == 1 and G.state.energy > 50
 	G.sort_inventory()
 	var sorted_ok: bool = G.state.inventory[0] != null
 	close_all()
-	check("Inventory: swap slots, sort, eat", swapped and back and ate and sorted_ok, "%s,%s,%s,%s" % [swapped, back, ate, sorted_ok])
+	check("Inventory: clicking two items only selects them (no swap); dragging swaps; sort, eat", swapped and back and ate and sorted_ok, "%s,%s,%s,%s" % [swapped, back, ate, sorted_ok])
 
 	# ---------- tools
 	start("adventure", 2)
