@@ -1890,6 +1890,26 @@ func _ready() -> void:
 			await shot("66_boulder_winter")
 		get_tree().quit()
 		return
+	if only == "riverposts":
+		# Dec 5: the raised banks on the town's south riverbank (Daniel: make them guard posts), each from below
+		main.ui.close_all()
+		main.ui.visible = false
+		Game.state.weather = "sun"
+		Game.state.time = int(OS.get_environment("RP_TIME")) if OS.get_environment("RP_TIME") != "" else 660
+		for i in 8: main.world.step(0.25)
+		var rs: Array = Game.state.get("terrain", {}).get("town", [])
+		print("RIVERPOSTS %d banks: %s" % [rs.size(), str(rs.map(func(q): return [int(q.x), int(q.y), int(q.w), int(q.h)]))])
+		for r in rs:
+			var cx := int(r.x) + int(r.w) / 2
+			var sy := int(r.y) + int(r.h) + 3
+			Game.change_map("town", cx, sy, "up", {"silent": true})
+			Game.player.pos = Vector2(cx * 16 + 8, sy * 16 + 40)
+			main.world.view.snap_camera()
+			Game.enemies.clear()
+			await frames(30)
+			await shot("riverpost_%d_%d" % [int(r.x), int(r.y)])
+		get_tree().quit()
+		return
 	if only == "terrain2":
 		# second terrain pass: town's banks, every waterfall, trails, and one cliff in winter
 		main.ui.close_all()

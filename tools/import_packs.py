@@ -2497,3 +2497,6 @@ runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "rod_art
 # pictures that are the gun in your hand, lying flat; bows, crossbows, thrown weapons and the rest drawn new
 for tool in ("melee_pt.py", "gun_icons.py", "ranged_art.py"):
     runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), tool), init_globals={"SRC": SRC, "OUT": OUT, "save": save})
+
+# Dec 5: the riverbank guard posts' fence and floodlight (copies of the wood fence and floodlight under fixture names)
+runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "river_posts_art.py"), init_globals={"SRC": SRC, "OUT": OUT, "save": save})

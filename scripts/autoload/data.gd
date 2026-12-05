@@ -389,6 +389,8 @@ var obj_defs := {
 	"supply_stack": {"solid": true, "fixture": true},
 	"firewood_pile": {"solid": true, "fixture": true, "generic": true, "text": "Split logs for the watch fire, stacked to keep dry."},
 	"watch_fire": {"solid": true, "fixture": true, "generic": true, "shape": "fire", "light": 70, "text": "A watch fire. Someone keeps it fed all night."},
+	"post_fence": {"solid": true, "fixture": true, "name": "Post Fence", "text": "A post fence round the guard post. Nobody leans on it twice."},
+	"post_floodlight": {"solid": true, "fixture": true, "light": 150, "name": "Floodlight", "text": "A floodlight on a generator trailer, aimed at the far bank. The guards swing it round at any noise."},
 	"van_wreck": {"solid": true, "fixture": true, "text": "An old camper, pushed off the road and left to weather. Someone has chalked SEARCHED on the door."},
 	"clinic_bed": {"solid": true, "fixture": true},
 	"med_cart": {"solid": true, "fixture": true},

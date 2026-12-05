@@ -1345,6 +1345,22 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
   code it fails (carts on 10 floors, part of floor 30 walled off). `run_mine_look` passed 16 of 16 over 8 worlds.
 - Full run 509 / 509.
 
+### Dec 5: guard posts on the town's riverbanks (Daniel: "the natural platforms by the river aren't really serving a purpose")
+- `scripts/world/river_posts.gd` (RiverPosts, run after `Terrain.setup` in `Game`): each of the town's hand-placed
+  banks (`Terrain.FIXED` "town", 1 to 3 fit per world) becomes a lookout over the river. Its top is cleared of town
+  dressing, then: a floodlight at one end (lights the water at night), a sandbag line along the river edge with a
+  watch fire and its woodpile, a supply stack and a barrel at the far end; a post fence down both sides and along the
+  back, open where the steps come up; a crate in a back corner. `_keep_open` makes sure every free tile on top can
+  be reached from the steps. Objects are marked `rpost` and put back fresh every load, so older saves get them.
+- New fixtures `post_fence` (joins like a fence, `WorldView.JOINED_FIXTURES`) and `post_floodlight`: the wood fence's
+  and floodlight's pictures under fixture names (`tools/river_posts_art.py`, chained from the importer), so they
+  can't be picked up with a tool.
+- Two guards per post (`Townsfolk`, marked `rpost`, out day and night): one walks the length of the platform with a
+  rifle, one stands behind the sandbags watching the river. Post props aren't used as anchors for the other townsfolk.
+  `RiverPosts.setup` clears `Townsfolk.map_id`, so the guards are rebuilt for the world just loaded.
+- Tests `run_riverposts` (3 checks over 3 worlds; 12 of 12 with REPEAT=4); screenshot mode `riverposts` (env RP_TIME).
+  Full run 512 / 512.
+
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).
 1. Terrain with height: done Nov 22 (two passes, see above).

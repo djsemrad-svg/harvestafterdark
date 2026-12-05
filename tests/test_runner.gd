@@ -1356,6 +1356,7 @@ func run_all() -> void:
 	run_lightshadows()
 	run_toastrebuild()
 	run_bites()
+	run_riverposts()
 	run_refugees()
 	run_bridges()
 	run_farmbld()
@@ -1571,6 +1572,65 @@ func run_bites() -> void:
 	var bite_dmg: float = 100.0 - float(G.state.health)
 	check("Adventure: a bite hits harder than a scratch and always starts bleeding", bite_dmg > scratch_dmg and G.conditions().has("bleed") and ov() != "death", "scratch=%.1f bite=%.1f" % [scratch_dmg, bite_dmg])
 	Balance.bites.grab_chance = gc0
+
+## Dec 5: the town's raised riverbanks are guard posts (RiverPosts).
+func run_riverposts() -> void:
+	var G = Game
+	terrain_on = true
+	var bad := []
+	var banks_seen := 0
+	var guards_ok := true
+	var dupes_ok := true
+	for k in 3:
+		start("adventure", 2)
+		var m: GameMap = G.maps.town
+		var banks: Array = RiverPosts.banks(m)
+		banks_seen += banks.size()
+		for r in banks:
+			var x0 := int(r.x); var y0 := int(r.y); var w := int(r.w); var h := int(r.h)
+			var kinds := {}
+			for y in range(y0, y0 + h):
+				for x in range(x0, x0 + w):
+					var o = m.objects.get(GameMap.k(x, y))
+					if o != null and o.get("rpost", false): kinds[str(o.type)] = int(kinds.get(str(o.type), 0)) + 1
+			for need in ["sandbags", "post_fence", "post_floodlight", "watch_fire", "firewood_pile"]:
+				if not kinds.has(need): bad.append([k, x0, "no " + need])
+			# the steps' top tile is open and every free tile on top can be reached from it
+			var up: Vector2i = RiverPosts.arrival(r)
+			if m.objects.has(GameMap.k(up.x, up.y)): bad.append([k, x0, "steps blocked"])
+			var seen := {up: true}
+			var q := [up]
+			while not q.is_empty():
+				var c: Vector2i = q.pop_back()
+				for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var nb: Vector2i = c + d
+					if seen.has(nb) or nb.x < x0 or nb.x >= x0 + w or nb.y < y0 or nb.y >= y0 + h: continue
+					if m.objects.has(GameMap.k(nb.x, nb.y)) or m.level(nb.x, nb.y) != int(r.get("lvl", 1)): continue
+					seen[nb] = true
+					q.append(nb)
+			for y in range(y0, y0 + h):
+				for x in range(x0, x0 + w):
+					if not m.objects.has(GameMap.k(x, y)) and m.level(x, y) == int(r.get("lvl", 1)) and not seen.has(Vector2i(x, y)):
+						bad.append([k, x0, "cut off", x, y])
+		# loading again puts them back fresh, never twice
+		var n0 := m.objects.values().filter(func(o): return o.get("rpost", false)).size()
+		RiverPosts.setup(G.maps)
+		RiverPosts.setup(G.maps)
+		if m.objects.values().filter(func(o): return o.get("rpost", false)).size() != n0: dupes_ok = false
+		# two guards per post, out at night too
+		if not banks.is_empty():
+			G.state.time = 1320
+			var r0: Dictionary = banks[0]
+			G.change_map("town", int(r0.stairs), int(r0.y) + int(r0.h) + 2, "up", {"silent": true})
+			Townsfolk.refresh(G.map)
+			var gs: Array = Townsfolk.folk.filter(func(f): return f.get("rpost", false) and Townsfolk.present(f))
+			if gs.size() < banks.size() * 2 or not gs.any(func(f): return f.role == "patrol") or not gs.all(func(f): return f.has("gun")):
+				guards_ok = false
+				print("GUARDS banks=%d folk=%d rpost=%d present=%d map=%s roles=%s" % [banks.size(), Townsfolk.folk.size(), Townsfolk.folk.filter(func(f): return f.get("rpost", false)).size(), gs.size(), G.map.id, str(Townsfolk.folk.filter(func(f): return f.get("rpost", false)).map(func(f): return [f.role, f.pos]))])
+	terrain_on = false
+	check("Riverbank guard posts: sandbags, fence, floodlight and watch fire on every town bank; the steps open and nothing cut off on top", banks_seen > 0 and bad.is_empty(), "banks=%d bad=%s" % [banks_seen, bad.slice(0, 4)])
+	check("Riverbank guard posts: two armed guards on each, one walking it, out at night; reloading never doubles the props", guards_ok and dupes_ok, "guards=%s dupes=%s" % [guards_ok, dupes_ok])
+	check("Riverbank guard posts: the fence and floodlight can't be picked up", Data.obj_defs.post_fence.get("fixture", false) and Data.obj_defs.post_floodlight.get("fixture", false) and not Data.obj_defs.post_fence.has("returns"))
 
 func run_toastrebuild() -> void:
 	var G = Game

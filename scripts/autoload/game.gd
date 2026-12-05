@@ -948,6 +948,7 @@ func build_persistent_maps() -> void:
 	_restore_dropped()
 	sync_gates()
 	Terrain.setup(maps)
+	RiverPosts.setup(maps)      # Dec 5: guard posts on the town's riverbanks (needs the terrain)
 	Festivals.setup(maps)
 	Refugees.setup(maps)
 	Relics.migrate()

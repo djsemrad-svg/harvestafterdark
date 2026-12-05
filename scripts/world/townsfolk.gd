@@ -90,6 +90,7 @@ static func refresh(m: GameMap) -> void:
 	var anchors := {"repair": [], "guard": [], "camp": [], "tend": [], "queue": [], "drill": [], "fire": []}
 	for kk in m.objects:
 		var o: Dictionary = m.objects[kk]
+		if o.get("rpost", false): continue      # the riverbank posts have their own guards
 		match str(o.type):
 			"sandbags", "barricade", "rubble", "fence": anchors.repair.append(o)
 			"district_gate": anchors.guard.append(o)
@@ -109,6 +110,23 @@ static func refresh(m: GameMap) -> void:
 			g.post = str(p[2])
 			g.gun = guns[r.randi() % guns.size()]
 			folk.append(g)
+		# Dec 5: two guards on each riverbank post, out day and night: one walks its length, one watches the river
+		for bank in RiverPosts.banks(m):
+			var sp: Array = RiverPosts.guard_spots(bank)
+			var pg := _make(r, "patrol", sp[0], "right")
+			pg.gun = guns[r.randi() % guns.size()]
+			pg.beat = [Vector2(sp[0].x * 16 + 8, sp[0].y * 16 + 14), Vector2(sp[1].x * 16 + 8, sp[1].y * 16 + 14)]
+			pg.hours = [0, 1440]
+			pg.rpost = true
+			folk.append(pg)
+			used[sp[0]] = true
+			if not m.objects.has(GameMap.k(sp[2].x, sp[2].y)):
+				var wg := _make(r, "guard", sp[2], "up")
+				wg.post = "up"
+				wg.gun = guns[(r.randi() + 1) % guns.size()]
+				wg.rpost = true
+				folk.append(wg)
+				used[sp[2]] = true
 	if camp:
 		_camp_folk(m, r, used)
 	if row:
