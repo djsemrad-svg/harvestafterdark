@@ -1360,6 +1360,24 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
   `RiverPosts.setup` clears `Townsfolk.map_id`, so the guards are rebuilt for the world just loaded.
 - Tests `run_riverposts` (3 checks over 3 worlds; 12 of 12 with REPEAT=4); screenshot mode `riverposts` (env RP_TIME).
   Full run 512 / 512.
+- Same day, round 2 (Daniel: "make them stone, just the ones by the river bank" and "each river platform has the
+  exact same layout"):
+  - Stone: the town's `Terrain.FIXED` entries are now "stone" with "steps" (a 6th field, `way`). Hand-placed rises may
+    sit one row nearer the map's bottom edge (`clear` rises need 1 foot row, not 2), so a 2-tile stone face fits.
+    `Terrain._stale_banks` replans the town's banks in older saves where the style no longer matches.
+  - Four layouts (`RiverPosts.LAYOUTS`): floodlight post (floodlight, watch fire, woodpile, supplies), gun nest
+    (mounted gun `post_gun` between sandbags, striped barricades, lamp, crates), radio post (`post_generator`,
+    `post_radio` with the watcher at the headset, lamp, barrels) and barricade line (barricades, a floodlight in the
+    middle, the watch fire at the back). The gun nest and barricade line use salvage walls on the sides. In each world
+    the banks get different layouts (a seeded shuffle) and each may be mirrored. The watcher's spot follows the layout
+    (`RiverPosts.watch`). Tall props (lamp posts) only go on the back row where the river edge in front is empty.
+  - New fixtures `post_gun`, `post_radio`, `post_generator`: the sentry turret, ham radio and generator pictures under
+    fixture names (`tools/river_posts_art.py`).
+  - `_keep_open` now removes a post prop that touches both the reached area and a cut-off tile, with a fallback.
+    Daily forage no longer spawns on post tops (`RiverPosts.on_top`), since a mushroom on the walkway could box a
+    corner in.
+  - `run_riverposts` now checks each layout's own props, that the banks are stone, and that each post in a town has
+    its own layout (4 checks; 40 of 40 with REPEAT=10).
 
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).

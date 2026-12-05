@@ -1898,7 +1898,7 @@ func _ready() -> void:
 		Game.state.time = int(OS.get_environment("RP_TIME")) if OS.get_environment("RP_TIME") != "" else 660
 		for i in 8: main.world.step(0.25)
 		var rs: Array = Game.state.get("terrain", {}).get("town", [])
-		print("RIVERPOSTS %d banks: %s" % [rs.size(), str(rs.map(func(q): return [int(q.x), int(q.y), int(q.w), int(q.h)]))])
+		print("RIVERPOSTS %d banks: %s why=%s" % [rs.size(), str(rs.map(func(q): return [int(q.x), int(q.y), int(q.w), int(q.h), str(q.get("style", ""))])), str(Terrain.why)])
 		for r in rs:
 			var cx := int(r.x) + int(r.w) / 2
 			var sy := int(r.y) + int(r.h) + 3
@@ -1907,7 +1907,7 @@ func _ready() -> void:
 			main.world.view.snap_camera()
 			Game.enemies.clear()
 			await frames(30)
-			await shot("riverpost_%d_%d" % [int(r.x), int(r.y)])
+			await shot("riverpost_%d_%s" % [int(r.x), str(RiverPosts.layout_of(r).kind)])
 		get_tree().quit()
 		return
 	if only == "terrain2":

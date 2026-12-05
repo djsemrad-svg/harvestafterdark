@@ -1581,11 +1581,13 @@ func run_riverposts() -> void:
 	var banks_seen := 0
 	var guards_ok := true
 	var dupes_ok := true
+	var varied := true
 	for k in 3:
 		start("adventure", 2)
 		var m: GameMap = G.maps.town
 		var banks: Array = RiverPosts.banks(m)
 		banks_seen += banks.size()
+		var layouts_here := {}
 		for r in banks:
 			var x0 := int(r.x); var y0 := int(r.y); var w := int(r.w); var h := int(r.h)
 			var kinds := {}
@@ -1593,8 +1595,13 @@ func run_riverposts() -> void:
 				for x in range(x0, x0 + w):
 					var o = m.objects.get(GameMap.k(x, y))
 					if o != null and o.get("rpost", false): kinds[str(o.type)] = int(kinds.get(str(o.type), 0)) + 1
-			for need in ["sandbags", "post_fence", "post_floodlight", "watch_fire", "firewood_pile"]:
-				if not kinds.has(need): bad.append([k, x0, "no " + need])
+			var lay: String = str(RiverPosts.layout_of(r).kind)
+			layouts_here[lay] = true
+			var sig: Array = {"floodlight": ["post_floodlight", "watch_fire"], "gun_nest": ["post_gun", "barricade"],
+				"radio": ["post_radio", "post_generator"], "barricades": ["barricade", "post_floodlight", "watch_fire"]}[lay]
+			for need in ["sandbags", "post_fence"] + sig:
+				if not kinds.has(need): bad.append([k, x0, lay, "no " + need])
+			if str(r.get("style", "")) != "stone": bad.append([k, x0, "not stone"])
 			# the steps' top tile is open and every free tile on top can be reached from it
 			var up: Vector2i = RiverPosts.arrival(r)
 			if m.objects.has(GameMap.k(up.x, up.y)): bad.append([k, x0, "steps blocked"])
@@ -1612,6 +1619,11 @@ func run_riverposts() -> void:
 				for x in range(x0, x0 + w):
 					if not m.objects.has(GameMap.k(x, y)) and m.level(x, y) == int(r.get("lvl", 1)) and not seen.has(Vector2i(x, y)):
 						bad.append([k, x0, "cut off", x, y])
+			for y in range(y0, y0 + h):
+				for x in range(x0, x0 + w):
+					var od = m.objects.get(GameMap.k(x, y))
+					if od != null and not od.get("rpost", false) and bad.any(func(b): return int(b[1]) == x0 and str(b[2]) == "cut off"): bad.append([k, x0, "other thing on top", str(od.type), x, y])
+		if layouts_here.size() < banks.size(): varied = false
 		# loading again puts them back fresh, never twice
 		var n0 := m.objects.values().filter(func(o): return o.get("rpost", false)).size()
 		RiverPosts.setup(G.maps)
@@ -1626,10 +1638,10 @@ func run_riverposts() -> void:
 			var gs: Array = Townsfolk.folk.filter(func(f): return f.get("rpost", false) and Townsfolk.present(f))
 			if gs.size() < banks.size() * 2 or not gs.any(func(f): return f.role == "patrol") or not gs.all(func(f): return f.has("gun")):
 				guards_ok = false
-				print("GUARDS banks=%d folk=%d rpost=%d present=%d map=%s roles=%s" % [banks.size(), Townsfolk.folk.size(), Townsfolk.folk.filter(func(f): return f.get("rpost", false)).size(), gs.size(), G.map.id, str(Townsfolk.folk.filter(func(f): return f.get("rpost", false)).map(func(f): return [f.role, f.pos]))])
 	terrain_on = false
 	check("Riverbank guard posts: sandbags, fence, floodlight and watch fire on every town bank; the steps open and nothing cut off on top", banks_seen > 0 and bad.is_empty(), "banks=%d bad=%s" % [banks_seen, bad.slice(0, 4)])
 	check("Riverbank guard posts: two armed guards on each, one walking it, out at night; reloading never doubles the props", guards_ok and dupes_ok, "guards=%s dupes=%s" % [guards_ok, dupes_ok])
+	check("Riverbank guard posts: each post in a town has its own layout (Dec 5)", varied)
 	check("Riverbank guard posts: the fence and floodlight can't be picked up", Data.obj_defs.post_fence.get("fixture", false) and Data.obj_defs.post_floodlight.get("fixture", false) and not Data.obj_defs.post_fence.has("returns"))
 
 func run_toastrebuild() -> void:

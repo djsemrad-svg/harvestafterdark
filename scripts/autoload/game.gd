@@ -2517,7 +2517,7 @@ func spawn_daily_content(first: bool) -> void:
 			tries += 1
 			var x := r.randi_range(1, m.w - 2)
 			var y := r.randi_range(1, m.h - 2)
-			if m.tile_at(x, y) != "grass" or not m.tile_free(x, y) or m.is_clear(x, y):
+			if m.tile_at(x, y) != "grass" or not m.tile_free(x, y) or m.is_clear(x, y) or RiverPosts.on_top(m, x, y):
 				continue
 			m.add_obj(x, y, "forage", {"item": pool[r.randi() % pool.size()]})
 			n -= 1

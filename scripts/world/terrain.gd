@@ -41,7 +41,9 @@ const SIZES := {"town": [4, 9, 3, 5], "mountain": [5, 11, 4, 8], "residential": 
 static var enabled := true      # the test runner turns terrain off except in the terrain tests
 ## Hand-placed rises tried before the random ones: [x, y, w, h, style] (town is too built up for random ones)
 ## Their trees and brush are cleared ("clear"), so the bank isn't walled in by the woods on the south bank.
-const FIXED := {"town": [[6, 74, 12, 3, "turf"], [24, 74, 12, 3, "turf"], [39, 74, 10, 3, "turf"]],      # east of the bridge is the refugee camp
+## Dec 5: the town's riverbank ones are grey stone with stone steps (a sixth field fixes the way up): they're the
+## guard posts (RiverPosts), and Daniel wanted them to look like guard walls.
+const FIXED := {"town": [[6, 74, 12, 3, "stone", "steps"], [24, 74, 12, 3, "stone", "steps"], [39, 74, 10, 3, "stone", "steps"]],      # east of the bridge is the refugee camp
 	"riverside": [[2, 1, 16, 5, "turf"], [25, 1, 17, 5, "turf"]]}      # the Row's garden terraces, either side of the path down
 ## How often the way up is a steep trail instead of steps, and how often a cliff gets a waterfall (one per map)
 const TRAIL := {"earth": 0.5, "turf": 0.5, "stone": 0.2, "boulder": 0.0}
@@ -65,10 +67,19 @@ static func setup(maps: Dictionary) -> void:
 			Game.state.terrain[id] = plan(m, id)
 		if id == "riverlands":      # the coast road east (Nov 29) runs where older plans may have put a rise
 			Game.state.terrain[id] = Game.state.terrain[id].filter(func(r): return not Rect2i(int(r.x), int(r.y), int(r.w), int(r.h) + 3).intersects(Rect2i(90, 34, 30, 14)))
+		if id == "town" and _stale_banks(Game.state.terrain[id]):
+			Game.state.terrain[id] = plan(m, id)      # Dec 5: the riverbank banks turned to stone guard posts; plan town again
 		if id == "town":      # the refugee camp's bank stays flat (older plans had banks there)
 			Game.state.terrain[id] = Game.state.terrain[id].filter(func(r): return not Rect2i(int(r.x), int(r.y), int(r.w), int(r.h) + 2).intersects(Refugees.CAMP))
 		for r in Game.state.terrain[id]:
 			apply(m, r)
+
+## A saved town plan with a hand-placed bank in an older style (the riverbanks were turf before Dec 5).
+static func _stale_banks(plans: Array) -> bool:
+	for fz in FIXED.get("town", []):
+		for r in plans:
+			if int(r.x) == int(fz[0]) and int(r.y) == int(fz[1]) and str(r.get("style", "")) != str(fz[4]): return true
+	return false
 
 static func reset(m: GameMap) -> void:
 	m.height = PackedByteArray()
@@ -172,7 +183,9 @@ static func plan(m: GameMap, id: String) -> Array:
 	var reach0 := _reach(m)
 	for fz in FIXED.get(id, []):
 		if kept.size() >= int(MAX_RISES.get(id, 3)): break
-		var got0 := _try(m, {"x": fz[0], "y": fz[1], "w": fz[2], "h": fz[3], "lvl": 1, "style": fz[4], "stairs": -1, "clear": true}, r, reach0)
+		var fc := {"x": fz[0], "y": fz[1], "w": fz[2], "h": fz[3], "lvl": 1, "style": fz[4], "stairs": -1, "clear": true}
+		if fz.size() > 5: fc.way = fz[5]
+		var got0 := _try(m, fc, r, reach0)
 		if not got0.is_empty():
 			kept.append(got0)
 			reach0 = _reach(m)
@@ -302,7 +315,9 @@ static func _try2(m: GameMap, c: Dictionary, r: RandomNumberGenerator, reach0: D
 	var x0 := int(c.x); var y0 := int(c.y); var x1 := x0 + int(c.w) - 1; var y1 := y0 + int(c.h) - 1
 	var f: int = FACE[c.style]
 	var lv := int(c.lvl)
-	if x0 < 0 or y0 < 0 or x1 >= m.w or y1 + f + 2 >= m.h or c.w < 4 or c.h < 3: return _no("bounds")
+	# hand-placed rises only need one row under the face (Dec 5: the town's stone riverbanks sit a row from the map's foot)
+	var foot := 1 if c.get("clear", false) else 2
+	if x0 < 0 or y0 < 0 or x1 >= m.w or y1 + f + foot >= m.h or c.w < 4 or c.h < 3: return _no("bounds")
 	if m.id == "town" and Rect2i(x0 - 1, y0, int(c.w) + 2, int(c.h) + f + 2).intersects(Refugees.CAMP): return _no("refugee camp")
 	for y in range(y0 - 1, y1 + f + 2):
 		for x in range(x0 - 1, x1 + 2):
@@ -339,7 +354,7 @@ static func _try2(m: GameMap, c: Dictionary, r: RandomNumberGenerator, reach0: D
 	opts.sort_custom(func(a, b): return absi(a - (x0 + x1) / 2) < absi(b - (x0 + x1) / 2))
 	var c2 := c.duplicate()
 	c2.stairs = opts[mini(opts.size() - 1, r.randi() % 3)]
-	c2["way"] = "trail" if r.randf() < float(TRAIL.get(c.style, 0.0)) else "steps"
+	c2["way"] = str(c.way) if c.has("way") else ("trail" if r.randf() < float(TRAIL.get(c.style, 0.0)) else "steps")
 	c2["fall"] = -1
 	if c.style in ["earth", "stone"] and lv == 1 and int(c.h) >= 4 and r.randf() < FALL_CHANCE and not m.rises.any(func(q): return int(q.get("fall", -1)) >= 0):
 		var falls := []
