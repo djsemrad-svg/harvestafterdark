@@ -1412,6 +1412,30 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
   brother Duncan, Elias holding off his own turn, a winter siege, the last dose, the Supper as the ending).
   Not built yet; waiting on Daniel's answers and his own storyboard.
 
+### Dec 6: LimeZu Modern Zoo (Daniel: "see if they can add more visual flair"; then "do whatever you think is best")
+- Pack copied to `<packs>/Modern_Zoo/` (its READ_ME holds spam text, not LimeZu's notes; told Daniel). Pictures cut by
+  `tools/zoo_art.py` (chained last in the importer), dulled a little like the other LimeZu packs. Left out: zoo
+  animals, ticket booths, balloons, signs (one reads "Zoo = Slavery"), thatched huts and pavilions, the food truck,
+  the big trees (green only; changing every tree is a bigger decision) and the rope bridge (needs a ravine).
+- `scripts/world/zoo_dress.gd` (ZooDress, run on every load after RiverPosts): Dry Creek's barricades, sandbags and
+  tyre stacks become a log palisade (`palisade`, joined; an end beside a gap draws as a lashed gate post; one-tile
+  holes the old wall had are filled). Outhouses at Maple Park, the Riverlands campsite and Dry Creek; mossy rock caves
+  and slabs on the Ridge and in the Riverlands woods; rusted jeeps by the Ranger Station and in Halvorsen's lot; hay
+  feeders and loose hay beside Reyes Ranch; about 35 more dead trees (residential, industrial, Halvorsen,
+  Riverlands, Dry Creek). Dead trees everywhere use the pack's bleached trees (`objects/dead_tree_<v>.png`).
+  A thing goes only where its whole footprint is open ground (wild plants cleared, also where the picture rises
+  above it), never on steps, raised ground, warps or town paths, and only if it doesn't split the open ground
+  round it (`_parts`, a local check). Placements are planned once per world and kept in `state.zoo` (VERSION 1), so
+  nothing moves between loads; older saves get them on their next load.
+- Log Wall (`log_wall`): a hand recipe (8 wood for 2; Foraging 2), a barrier with 75 hit points, repaired with wood.
+- Wild animals (`Wildlife`): foxes trot about at dusk and at night and sleep curled up by trees in the day (8-frame
+  walk, sleep loop), raccoons at night (more in town and the districts), skunks at dusk and night, the odd badger
+  (Riverlands, Ridge, farm), beavers and otters by water. They amble and bolt when you come close (`_amble`).
+  Fix: flipped critters were drawn a picture-width off their shadows (now flipped with a transform).
+- Screenshot modes `zoo` (before and after at nine spots; set SHOT_SEED for the same world, ZOO_SPOT for one) and
+  `zoowild`. `Game.new_game` takes an optional `seed` (screenshots only). Test `run_zoo` (5 checks; 15 of 15 over 9
+  worlds). Full run 522 / 522.
+
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).
 1. Terrain with height: done Nov 22 (two passes, see above).

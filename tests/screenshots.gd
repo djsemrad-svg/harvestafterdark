@@ -19,7 +19,7 @@ func _ready() -> void:
 	await shot("01_title")
 	main.ui.flow = {"view": "mode"}; main.ui.render_title(); await shot("02_mode")
 	main.ui.flow = {"view": "create", "mode": "survivor", "slot": 1, "look": Data.default_look.duplicate(true), "name": "Dana"}; main.ui.render_title(); await shot("03_create")
-	Game.new_game({"mode": "survivor", "slot": 1, "name": "Dana", "look": Data.default_look.duplicate(true), "property_name": "Second Spring"})
+	Game.new_game({"mode": "survivor", "slot": 1, "name": "Dana", "look": Data.default_look.duplicate(true), "property_name": "Second Spring", "seed": int(OS.get_environment("SHOT_SEED")) if OS.get_environment("SHOT_SEED") != "" else randi() % 2147483647})
 	if only == "growth":
 		# Dec 5: objects kept growing with nothing open (about 20 a second). Which containers grow?
 		main.ui.close_all()
@@ -72,6 +72,63 @@ func _ready() -> void:
 		var nk := 0
 		for k in Art._tex.keys():
 			if not tex0.has(k) and nk < 25: print("GROW new tex ", k); nk += 1
+		get_tree().quit()
+		return
+	if only == "zoo":
+		# Dec 6: before and after views of the places dressed with the Modern Zoo pack (same spots, same time)
+		main.ui.close_all()
+		Game.state.weather = "sun"
+		Game.state.day = 40      # summer
+		var after := Data.obj_defs.has("log_wall")
+		var spots := [["dry_creek", 24, 15, "drycreek_gate"], ["dry_creek", 33, 21, "drycreek_east"], ["residential", 50, 33, "park_camp"],
+			["residential", 49, 15, "cemetery"], ["riverlands", 11, 31, "campsite"], ["town", 41, 7, "ranch"], ["halvorsen", 27, 12, "halvorsen_lot"],
+			["mountain", 31, 16, "ridge"], ["homestead", 30, 24, "farm_wall"]]
+		var only_spot := OS.get_environment("ZOO_SPOT")
+		for sp in spots:
+			if only_spot != "" and only_spot != sp[3]: continue
+			var t := MapScale.t(sp[0], sp[1], sp[2]) if MapScale.SCALED.has(sp[0]) else Vector2i(sp[1], sp[2])
+			Game.change_map(sp[0], t.x, t.y, "down", {"silent": true})
+			Game.state.time = 720
+			Game.enemies.clear()
+			if sp[0] == "homestead":
+				# a little walled pen beside the player: wood fence before, the new log wall after
+				var m: GameMap = Game.map
+				for yy in range(-4, 0):
+					for xx in range(-3, 4):
+						var kx := t.x + xx; var ky := t.y + yy
+						m.remove_obj(kx, ky)
+						if yy == -4 or yy == -1 or xx == -3 or xx == 3:
+							if not (yy == -1 and xx == 0): m.add_obj(kx, ky, "log_wall" if after else "fence")
+			Wildlife.critters = []
+			await frames(30)
+			Wildlife.critters = []
+			await frames(2)
+			await shot("zoo_" + sp[3])
+		get_tree().quit()
+		return
+	if only == "zoowild":
+		# Dec 6: the new wild animals, set out round the player by the Riverlands water, then a fox asleep by day
+		main.ui.close_all()
+		Game.state.weather = "sun"; Game.state.day = 40; Game.state.time = 1140
+		var t := MapScale.t("riverlands", 40, 24)
+		Game.change_map("riverlands", t.x, t.y, "down", {"silent": true})
+		Game.enemies.clear()
+		await frames(20)
+		var pp: Vector2 = Game.player.pos
+		var set_out := func(kind: String, off: Vector2, state: String, face: int) -> void:
+			Wildlife.critters.append({"kind": kind, "t": 0.0, "frame": 0, "vel": Vector2.ZERO, "state": state, "face": face, "pos": pp + off})
+		Wildlife.critters = []
+		set_out.call("fox", Vector2(-90, -30), "idle", 1)
+		set_out.call("fox", Vector2(30, -70), "sleep", 1)
+		set_out.call("raccoon", Vector2(60, -40), "idle", -1)
+		set_out.call("skunk", Vector2(100, 10), "idle", -1)
+		set_out.call("badger", Vector2(-20, -60), "idle", 1)
+		set_out.call("beaver", Vector2(70, 60), "idle", -1)
+		set_out.call("otter", Vector2(130, 70), "idle", -1)
+		Wildlife.spawn_t = 999.0
+		for c in Wildlife.critters: c.t = 0.0
+		await frames(3)
+		await shot("zoo_wildlife")
 		get_tree().quit()
 		return
 	if only == "lagfix":

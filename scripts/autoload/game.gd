@@ -117,7 +117,7 @@ func new_game_state(opts: Dictionary) -> Dictionary:
 	var mode: String = opts.mode
 	var st := {
 		"version": Balance.SAVE_VERSION, "mode": mode, "slot": opts.slot, "created": Time.get_unix_time_from_system(), "saved_at": 0,
-		"seed": randi() % 2147483647,
+		"seed": int(opts.get("seed", randi() % 2147483647)),      # a fixed seed only from tests (before and after screenshots)
 		"character": {"name": opts.name, "look": opts.look.duplicate(true)},
 		"property_name": opts.property_name,
 		"day": 1, "time": Balance.time.day_start,
@@ -964,6 +964,7 @@ func build_persistent_maps() -> void:
 	sync_gates()
 	Terrain.setup(maps)
 	RiverPosts.setup(maps)      # Dec 5: guard posts on the town's riverbanks (needs the terrain)
+	ZooDress.setup(maps)        # Dec 6: Modern Zoo pieces about the world (needs the terrain)
 	Festivals.setup(maps)
 	Refugees.setup(maps)
 	Relics.migrate()

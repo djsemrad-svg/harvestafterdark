@@ -2171,7 +2171,7 @@ func _draw_defense(o: Dictionary, season: String, frame: int, nb: int) -> Array:
 	var f := frame % 4
 	if dmg == 3:
 		# broken: a low heap of whatever it was made of
-		var heap = {"fence": "#8a6a40", "wood_gate": "#8a6a40", "sandbag_wall": "#c8b484", "stone_wall": "#8a8a90", "barbed_fence": "#7a5a3a", "electric_fence": "#7a7a84", "reinforced_wall": "#a8a8a0"}.get(t, "#8a6a40")
+		var heap = {"log_wall": "#7a5a3a", "fence": "#8a6a40", "wood_gate": "#8a6a40", "sandbag_wall": "#c8b484", "stone_wall": "#8a8a90", "barbed_fence": "#7a5a3a", "electric_fence": "#7a7a84", "reinforced_wall": "#a8a8a0"}.get(t, "#8a6a40")
 		R(x, 2, 11, 12, 4, heap); R(x, 4, 10, 6, 1, shade(heap, 0.15)); R(x, 2, 14, 12, 1, shade(heap, -0.3))
 		R(x, 1, 12, 3, 1, shade(heap, -0.15)); R(x, 11, 9, 2, 3, shade(heap, -0.1))
 		if t in ["barbed_fence", "electric_fence"]:

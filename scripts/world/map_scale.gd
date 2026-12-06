@@ -17,7 +17,7 @@ const NATURE := {"tree": 0.45, "pine": 0.45, "weeds": 0.8, "twig": 0.4, "rock": 
 	"boulder": 0.25, "big_stump": 0.0}
 ## Things built in lines that should stay joined.
 const LINES := ["district_gate", "chain_fence", "rail_fence", "sandbags", "rubble", "jersey_barrier", "fence", "barricade", "spiked_barricade",
-	"stone_wall", "concrete_wall", "reinforced_wall", "sandbag_wall", "barbed_fence", "electric_fence", "cell_bars", "stall_rail"]
+	"stone_wall", "concrete_wall", "reinforced_wall", "sandbag_wall", "barbed_fence", "electric_fence", "cell_bars", "stall_rail", "log_wall", "palisade"]
 
 static var _bmeta = null
 

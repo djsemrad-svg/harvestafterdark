@@ -801,7 +801,7 @@ func run_all() -> void:
 	err = G.load_game("adventure", 3)
 	var again := JSON.stringify(Game.normalize({"inv": G.state.inventory, "tools": G.state.tools, "skills": G.state.skills, "npcs": G.state.npcs, "quests": G.state.quests, "mine": G.state.mine, "money": G.state.money, "day": G.state.day}))
 	var crop = G.maps.homestead.soil.get("33,33")
-	check("Save preserves progression (world, inventory, tools, quests, skills, NPCs)", err == "" and snap == again and crop != null and int(crop.crop.g) == 3 and G.maps.homestead.get_obj(G.maps.homestead.dt(30, 12).x, G.maps.homestead.dt(30, 12).y) == null and G.count_item("emerald") == 1, err if err != "" else ("match=%s" % (snap == again)))
+	check("Save preserves progression (world, inventory, tools, quests, skills, NPCs)", err == "" and snap == again and crop != null and int(crop.crop.g) == 3 and G.maps.homestead.get_obj(G.maps.homestead.dt(30, 12).x, G.maps.homestead.dt(30, 12).y) == null and G.count_item("emerald") == 1, err if err != "" else ("match=%s crop=%s obj=%s emerald=%d" % [snap == again, str(crop), str(G.maps.homestead.get_obj(G.maps.homestead.dt(30, 12).x, G.maps.homestead.dt(30, 12).y)), G.count_item("emerald")]))
 	U.close_all()
 
 	var p := G.slot_path("survivor", 3)
@@ -1321,6 +1321,7 @@ func run_all() -> void:
 	run_inventory_dnd()
 	run_portraits()
 	run_wildlife()
+	run_zoo()
 
 	# ---------- title screens render
 	G.quit_to_title()
@@ -3896,6 +3897,93 @@ func run_weather_fx() -> void:
 	var with_hoe: bool = hold_gun.call("hoe")
 	check("Aim: a crosshair shows while a gun is held, not with a tool", with_gun and not with_hoe, "gun=%s hoe=%s" % [with_gun, with_hoe])
 	check("Tools in hand: every direction has a wind-up and a strike", ok_dirs.size() == 4 and V.SWEEP_KEYS.size() == 4, str(ok_dirs))
+
+## Dec 6: Modern Zoo pieces (ZooDress, Wildlife, the log wall)
+func run_zoo() -> void:
+	var G = Game
+	var bad := []
+	var placed := {}
+	var holes := 0
+	var cut := []
+	for k in 3:
+		start("survivor", 1)
+		# the same things come back in the same places on every load
+		var snap := {}
+		for id in ["residential", "riverlands", "mountain", "halvorsen", "dry_creek", "town"]:
+			var mm: GameMap = G.maps[id]
+			for kk in mm.objects:
+				var o = mm.objects[kk]
+				if o.get("zoo", false):
+					snap["%s|%s|%d|%d" % [id, o.type, int(o.x), int(o.y)]] = true
+					placed[o.type] = int(placed.get(o.type, 0)) + 1
+		G.write_save()
+		G.load_game(G.state.mode, G.state.slot)
+		var snap2 := {}
+		for id in ["residential", "riverlands", "mountain", "halvorsen", "dry_creek", "town"]:
+			var mm2: GameMap = G.maps[id]
+			for kk in mm2.objects:
+				var o2 = mm2.objects[kk]
+				if o2.get("zoo", false): snap2["%s|%s|%d|%d" % [id, o2.type, int(o2.x), int(o2.y)]] = true
+		if snap.keys().size() != snap2.keys().size() or not snap.keys().all(func(x): return snap2.has(x)): bad.append([k, "moved on load", snap.size(), snap2.size()])
+		# Dry Creek: logs only, no barricades left, no one-tile holes
+		var dc: GameMap = G.maps.dry_creek
+		for kk in dc.objects:
+			if ZooDress.WALL.has(str(dc.objects[kk].type)): bad.append([k, "barricade left"])
+		for y in range(1, dc.h - 1):
+			for x in range(1, dc.w - 1):
+				if dc.objects.has(GameMap.k(x, y)) or dc.is_solid(x, y): continue
+				var l := func(xx, yy): return dc.objects.has(GameMap.k(xx, yy)) and str(dc.objects[GameMap.k(xx, yy)].type) == "palisade"
+				if (l.call(x - 1, y) and l.call(x + 1, y)) or (l.call(x, y - 1) and l.call(x, y + 1)): holes += 1
+		# every map: each way in still reaches every other, and every placed thing can be walked up to
+		for id in ["residential", "riverlands", "mountain", "halvorsen", "dry_creek", "industrial", "town"]:
+			var m: GameMap = G.maps[id]
+			if m.warps.is_empty(): continue
+			var seen := reach(m, Vector2i(int(m.warps[0].x), int(m.warps[0].y)))
+			for wp in m.warps:
+				var ok := false
+				for dy in int(wp.get("h", 1)):
+					for dx in int(wp.get("w", 1)):
+						if seen.has(Vector2i(int(wp.x) + dx, int(wp.y) + dy)): ok = true
+				if not ok: cut.append([k, id, "warp", wp.to])
+			for kk in m.objects:
+				var o3 = m.objects[kk]
+				if o3.get("zoo", false) and o3.type != "dead_tree" and Data.obj_defs.get(o3.type, {}).get("solid", false) and not reachable(seen, o3): cut.append([k, id, o3.type, o3.x, o3.y])
+	check("Modern Zoo: outhouses, caves, slabs, jeeps, ranch hay and dead trees are placed, the same on every load",
+		bad.is_empty() and int(placed.get("outhouse", 0)) >= 6 and int(placed.get("rock_cave", 0)) >= 3 and int(placed.get("jeep_wreck", 0)) + int(placed.get("jeep_wreck_end", 0)) >= 3 and int(placed.get("dead_tree", 0)) >= 60 and placed.has("hay_feeder"),
+		"%s placed=%s" % [str(bad.slice(0, 4)), str(placed)])
+	check("Modern Zoo: Dry Creek's wall is logs with no gaps but its gates, and nothing placed cuts a way off", holes == 0 and cut.is_empty(), "holes=%d cut=%s" % [holes, str(cut.slice(0, 5))])
+	# the pictures
+	var missing := []
+	for n in ["objects/palisade_c0.png", "objects/palisade_c1.png", "objects/log_wall_c5.png", "objects/dead_tree_3.png", "objects/rock_cave_1.png", "objects/rock_slabs.png",
+		"objects/outhouse_1.png", "objects/hay_feeder_1.png", "objects/hay_trough.png", "objects/hay_heap_2.png", "objects/jeep_wreck.png", "objects/jeep_wreck_end_1.png",
+		"critters/fox_7.png", "critters/fox_s7.png", "critters/raccoon_1.png", "critters/skunk_1.png", "critters/badger_1.png", "critters/beaver_1.png", "critters/otter_1.png"]:
+		if Art.override(n) == null: missing.append(n)
+	check("Modern Zoo: every picture is there", missing.is_empty(), str(missing))
+	# the log wall: crafted by hand, a barrier that joins and wears like the others
+	var r: Dictionary = {}
+	for rr in Data.recipes:
+		if rr.out == "log_wall": r = rr
+	var d: Dictionary = Data.obj_defs.get("log_wall", {})
+	check("Modern Zoo: the Log Wall is a hand recipe (wood) and a barrier with its own hit points and repair", not r.is_empty() and r.station == "hand" and d.get("barrier", false) and int(d.max_hp) > 30 and Data.items.has("log_wall"), str(r))
+	# the wild animals: a fox asleep by day wakes and runs; a raccoon bolts; beavers only by water
+	close_all()
+	at("homestead", 30, 24, "down")
+	var pp: Vector2 = G.player.pos
+	Wildlife.update(0.01)      # takes note of the map first (a new map clears the animals)
+	Wildlife.spawn_t = 999.0
+	Wildlife.critters = [{"kind": "fox", "pos": pp + Vector2(30, 0), "t": 0.0, "frame": 0, "state": "sleep", "face": 1, "vel": Vector2.ZERO},
+		{"kind": "raccoon", "pos": pp + Vector2(-60, 0), "t": 0.0, "frame": 0, "state": "idle", "face": 1, "vel": Vector2.ZERO}]
+	var fox: Dictionary = Wildlife.critters[0]
+	var rac: Dictionary = Wildlife.critters[1]
+	Wildlife.update(0.1)
+	var fox_awake: bool = fox.state == "run"
+	G.player.pos = pp + Vector2(-40, 0)
+	for i in 5: Wildlife.update(0.1)
+	G.state.time = 1300
+	var night: Dictionary = Wildlife.table(G.map)
+	G.state.time = 720
+	check("Modern Zoo: wild animals: a sleeping fox wakes and runs, a raccoon bolts, foxes and raccoons come out at night",
+		fox_awake and rac.state == "run" and rac.pos.x < pp.x - 60 and night.has("fox") and night.has("raccoon"), "fox=%s rac=%s night=%s" % [fox.state, rac.state, str(night.keys())])
 
 func run_wildlife() -> void:
 	var G = Game

@@ -790,7 +790,7 @@ func _draw_folk_gun(f: Dictionary) -> void:
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 
 ## Fences placed by the map makers that join up like the ones you build.
-const JOINED_FIXTURES := ["rail_fence", "salvage_wall", "post_fence"]
+const JOINED_FIXTURES := ["rail_fence", "salvage_wall", "post_fence", "palisade"]
 
 ## Objects with frames: [frame count, seconds a frame]
 const ANIMATED := {"camp_bonfire": [6, 0.12], "camp_cookpot": [6, 0.12], "laundry_line": [6, 0.2], "laundry_line_2": [6, 0.2],
@@ -907,10 +907,17 @@ func _draw_critter(c: Dictionary, air: bool) -> void:
 	elif c.kind != "butterfly": _shadow(c.pos, tex.get_width() * 0.7)
 	var w := float(tex.get_width()); var h := float(tex.get_height())
 	# rabbits, rats and squirrels are drawn facing right; pigeons and crows facing left; flyers either way
-	var flip: bool = (int(c.face) < 0) if c.kind in ["rabbit", "rat", "squirrel"] else (int(c.face) > 0 and c.kind in ["pigeon", "crow"] and c.state != "fly")
+	var flip: bool = (int(c.face) < 0) if c.kind in ["rabbit", "rat", "squirrel"] + Wildlife.AMBLE else (int(c.face) > 0 and c.kind in ["pigeon", "crow"] and c.state != "fly")
 	var tl: Vector2 = (c.pos - Vector2(w / 2, h + alt)).round()
 	var tint: Color = c.get("tint", Color.WHITE)
-	draw_texture_rect(tex, Rect2(tl + (Vector2(w, 0) if flip else Vector2.ZERO), Vector2(-w if flip else w, h)), false, tint)
+	# Dec 6: flipped with a transform (a rect with a negative width was drawn a whole picture-width to the right,
+	# off its own shadow; it showed with the wider foxes and raccoons)
+	if flip:
+		draw_set_transform(tl + Vector2(w, 0), 0, Vector2(-1, 1))
+		draw_texture(tex, Vector2.ZERO, tint)
+		draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	else:
+		draw_texture(tex, tl, tint)
 
 func _shadow(at: Vector2, w: float) -> void:
 	draw_rect(Rect2(round(at.x - w / 2), round(at.y - 1), w, 2), Color(0, 0, 0, 0.22))

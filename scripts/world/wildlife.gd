@@ -4,6 +4,8 @@ extends RefCounted
 ## pecking that fly off when you come close, squirrels by the trees, rabbits that bolt, rats in the
 ## districts, butterflies by day and fireflies on summer nights. They do nothing else and aren't saved.
 ## Pictures: art/critters/<kind>_<frame>.png (flyer, pigeon, crow, squirrel, rabbit, rat, butterfly).
+## Dec 6 (Modern Zoo): foxes (trotting at dusk and by night, curled up asleep by day), raccoons and skunks after
+## dark, the odd badger, and beavers and otters by the water. They amble about and bolt when you come close.
 
 const CAP := 7                 # at most this many at once
 const VIEW := Vector2(260, 160) # half the area around the player they live in (a bit past the screen)
@@ -20,9 +22,13 @@ static func table(m: GameMap) -> Dictionary:
 	var night := tm < 360 or tm >= 1200
 	var rain: bool = str(Game.state.get("weather", "sun")) in ["rain", "storm"]
 	var t := {}
+	var dusk := tm >= 1080 and tm < 1260
 	if night:
 		if season == "summer" and not rain: t.firefly = 6
 		if m.mood == "cold": t.rat = 2
+		t.raccoon = 3 if (m.mood == "cold" or m.id == "town") else 1
+		t.fox = 2
+		if m.mood != "cold" and season != "winter": t.skunk = 2
 		return t
 	if m.mood == "cold":          # districts and other dangerous ground: scavengers
 		t = {"crow": 4, "rat": 3, "flyer": 3}
@@ -30,9 +36,33 @@ static func table(m: GameMap) -> Dictionary:
 		t = {"flyer": 4, "pigeon": 2, "squirrel": 3, "rabbit": 2}
 		if season in ["spring", "summer"] and not rain: t.butterfly = 3
 		if season == "winter": t.erase("squirrel"); t.crow = 2
+	if dusk: t.fox = 2; t.skunk = 1
+	elif m.mood != "cold": t.fox = 1      # by day a fox is asleep somewhere sheltered
+	if m.id in ["riverlands", "mountain", "homestead"] and season != "winter": t.badger = 1
+	if _has_water(m) and season != "winter": t.beaver = 2; t.otter = 2
 	if rain:
 		t.erase("flyer")
 	return t
+
+static var _water_maps := {}
+static func _has_water(m: GameMap) -> bool:
+	if not _water_maps.has(m.id):
+		var found := false
+		for y in range(0, m.h, 3):
+			for x in range(0, m.w, 3):
+				if str(m.tile_at(x, y)) == "water": found = true; break
+			if found: break
+		_water_maps[m.id] = found
+	return _water_maps[m.id]
+
+## Ground next to water (within 2 tiles), in view.
+static func _shore_spot(m: GameMap, pp: Vector2) -> Vector2:
+	for i in 40:
+		var p := pp + Vector2(randf_range(-VIEW.x, VIEW.x) * 0.8, randf_range(-VIEW.y, VIEW.y) * 0.8)
+		if p.distance_to(pp) < 90 or not _walkable(m, p) or m.objects.has(GameMap.k(int(p.x / 16), int(p.y / 16))): continue
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2)]:
+			if str(m.tile_at(int(p.x / 16) + d.x, int(p.y / 16) + d.y)) == "water": return p
+	return Vector2.ZERO
 
 static func update(dt: float) -> void:
 	var m: GameMap = Game.map
@@ -86,6 +116,20 @@ static func _spawn(m: GameMap, pp: Vector2) -> void:
 			var tree := _tree_near(m, pp)
 			if tree == Vector2.ZERO: return
 			c.pos = tree + Vector2(randf_range(-6, 6), 4); c.tree = tree
+		"beaver", "otter":
+			var sh := _shore_spot(m, pp)
+			if sh == Vector2.ZERO: return
+			c.pos = sh
+		"fox", "raccoon", "skunk", "badger":
+			var at3 := _ground_spot(m, pp, 100.0)
+			if at3 == Vector2.ZERO: return
+			c.pos = at3
+			var tm2 := int(Game.state.time)
+			if kind == "fox" and tm2 >= 360 and tm2 < 1080:
+				# daytime: curled up asleep at the foot of a tree if there's one, until you come close
+				var tr := _tree_near(m, pp)
+				if tr != Vector2.ZERO: c.pos = tr + Vector2(randf_range(-10, 10), 6)
+				c.state = "sleep"
 		_:
 			var at2 := _ground_spot(m, pp, 80.0)
 			if at2 == Vector2.ZERO: return
@@ -161,6 +205,8 @@ static func _move(m: GameMap, c: Dictionary, pp: Vector2, dt: float) -> void:
 				c.face = 1 if c.vel.x > 0 else -1
 				if c.pos.distance_to(c.tree) > 26 or float(c.t) > 6.0:
 					c.gone = true
+		"fox", "raccoon", "skunk", "badger", "beaver", "otter":
+			_amble(m, c, pp, near, dt)
 		"butterfly":
 			c.pos = c.home + Vector2(sin(c.t * 0.9) * 22, cos(c.t * 1.3) * 12)
 			c.alt = 10.0 + sin(c.t * 4.0) * 3.0
@@ -171,6 +217,46 @@ static func _move(m: GameMap, c: Dictionary, pp: Vector2, dt: float) -> void:
 			c.alt = 12.0 + sin(c.t * 1.7) * 4.0
 			if float(c.t) > 30.0: c.gone = true
 
+## Dec 6: the bigger wild animals. They stand about, now and then walk a few steps; come close and they bolt
+## away from you and are gone. A sleeping fox wakes first.
+const AMBLE := ["fox", "raccoon", "skunk", "badger", "beaver", "otter"]
+const BOLT_SPEED := {"fox": 95.0, "raccoon": 70.0, "skunk": 55.0, "badger": 60.0, "beaver": 50.0, "otter": 80.0}
+
+static func _amble(m: GameMap, c: Dictionary, pp: Vector2, near: bool, dt: float) -> void:
+	var close: bool = c.pos.distance_to(pp) < SCARE * 1.6
+	match str(c.state):
+		"sleep":
+			c.frame = int(c.t / 0.3) % 8
+			if close:
+				c.state = "run"
+				c.vel = (c.pos - pp).normalized() * float(BOLT_SPEED[c.kind])
+		"idle":
+			c.frame = 0
+			if close:
+				c.state = "run"
+				c.vel = (c.pos - pp).normalized() * float(BOLT_SPEED[c.kind])
+			elif randf() < dt * 0.35:
+				c.state = "walk"
+				c.vel = Vector2(randf_range(-1, 1), randf_range(-0.35, 0.35)).normalized() * 16.0
+				c.walk_t = randf_range(1.0, 2.5)
+		"walk":
+			if close:
+				c.state = "run"
+				c.vel = (c.pos - pp).normalized() * float(BOLT_SPEED[c.kind])
+			else:
+				var np: Vector2 = c.pos + c.vel * dt
+				if _walkable(m, np): c.pos = np
+				else: c.walk_t = 0.0
+				c.walk_t = float(c.walk_t) - dt
+				if float(c.walk_t) <= 0: c.state = "idle"
+		"run":
+			c.pos += c.vel * dt
+			if c.pos.distance_to(pp) > VIEW.x: c.gone = true
+	if c.vel.x != 0: c.face = 1 if c.vel.x > 0 else -1
+	if c.state in ["walk", "run"]:
+		c.frame = (int(c.t / (0.07 if c.state == "run" else 0.11)) % 8) if c.kind == "fox" else int(c.t / (0.12 if c.state == "run" else 0.22)) % 2
+	if float(c.t) > 60.0 and c.state != "sleep": c.gone = true
+
 ## Ground animals are drawn in among everything else; anything in the air on top, with a shadow below.
 static func is_airborne(c: Dictionary) -> bool:
 	return c.kind in ["flyer", "butterfly", "firefly"] or (c.kind in ["pigeon", "crow"] and c.state == "fly")
@@ -178,4 +264,5 @@ static func is_airborne(c: Dictionary) -> bool:
 static func texture(c: Dictionary) -> Texture2D:
 	var k: String = c.kind
 	if k in ["pigeon", "crow"] and c.state == "fly": k = "flyer"
+	if k == "fox" and c.state == "sleep": return Art.override("critters/fox_s%d.png" % int(c.frame))
 	return Art.override("critters/%s_%d.png" % [k, int(c.frame)])

@@ -372,6 +372,11 @@ static func register(d) -> void:
 		od2.fixture = true
 		od2.district_art = true
 		d.obj_defs[t] = od2
+	for t in ZooDress.PROPS:      # Dec 6: Modern Zoo pieces (ZooDress)
+		var od3: Dictionary = ZooDress.PROPS[t].duplicate()
+		od3.fixture = true
+		od3.district_art = true
+		d.obj_defs[t] = od3
 	# bushes grow wild in the districts: any tool clears one, for a little fiber
 	d.obj_defs["bush"] = {"solid": true, "hp": 2, "tool": "any", "drops": [["fiber", 1, 2]], "xp": ["foraging", 1], "name": "Bush"}
 	d.obj_defs["district_gate"] = {"solid": true, "fixture": true, "unbreakable": true, "district_art": true}

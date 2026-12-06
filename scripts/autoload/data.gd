@@ -209,6 +209,7 @@ var recipes := [
 	{"id": "r_gate", "group": "Barriers", "out": "wood_gate", "qty": 1, "station": "hand", "inputs": [["wood", 10]], "unlock": {"type": "start"}},
 	{"id": "r_sandbag", "group": "Barriers", "out": "sandbag_wall", "qty": 2, "station": "hand", "inputs": [["cloth", 1], ["stone", 6]], "unlock": {"type": "start"}},
 	{"id": "r_barbed", "group": "Barriers", "out": "barbed_fence", "qty": 4, "station": "hand", "inputs": [["wood", 2], ["scrap", 3]], "unlock": {"type": "skill", "skill": "survival", "level": 2}},
+	{"id": "r_logwall", "group": "Barriers", "out": "log_wall", "qty": 2, "station": "hand", "inputs": [["wood", 8]], "unlock": {"type": "skill", "skill": "foraging", "level": 2}},      # Dec 6: Modern Zoo logs
 	{"id": "r_stonewall", "group": "Barriers", "out": "stone_wall", "qty": 2, "station": "hand", "inputs": [["stone", 10]], "unlock": {"type": "skill", "skill": "mining", "level": 2}},
 	{"id": "r_electric", "group": "Barriers", "out": "electric_fence", "qty": 4, "station": "hand", "inputs": [["scrap", 4], ["copper_bar", 1]], "unlock": {"type": "skill", "skill": "survival", "level": 4}, "note": "Needs power."},
 	{"id": "r_reinforced", "group": "Barriers", "out": "reinforced_wall", "qty": 2, "station": "hand", "inputs": [["scrap", 8], ["iron_bar", 1]], "unlock": {"type": "skill", "skill": "survival", "level": 5}},
@@ -333,6 +334,7 @@ var obj_defs := {
 	"wood_gate": {"solid": true, "returns": "wood_gate", "barrier": true, "gate": true, "max_hp": 30, "repair": [["wood", 2]], "name": "Wood Gate"},
 	"sandbag_wall": {"solid": true, "returns": "sandbag_wall", "barrier": true, "max_hp": 55, "repair": [["stone", 2]], "name": "Sandbag Wall"},
 	"stone_wall": {"solid": true, "returns": "stone_wall", "barrier": true, "max_hp": 90, "repair": [["stone", 3]], "name": "Stone Wall"},
+	"log_wall": {"solid": true, "returns": "log_wall", "barrier": true, "max_hp": 75, "repair": [["wood", 3]], "name": "Log Wall"},
 	"barbed_fence": {"solid": true, "returns": "barbed_fence", "barrier": true, "max_hp": 60, "barbed": 15, "repair": [["scrap", 1]], "name": "Barbed Wire Fence"},
 	"electric_fence": {"solid": true, "returns": "electric_fence", "barrier": true, "max_hp": 80, "electric": 30, "power": 0.25, "repair": [["scrap", 2]], "name": "Electric Fence"},
 	"reinforced_wall": {"solid": true, "returns": "reinforced_wall", "barrier": true, "max_hp": 200, "repair": [["scrap", 3]], "name": "Reinforced Barrier"},
@@ -1036,6 +1038,7 @@ func _init() -> void:
 		"wood_gate": ["Wood Gate", "defense", 6, "Opens and closes. The infected can't work latches."],
 		"sandbag_wall": ["Sandbag Wall", "defense", 10, "Heavy and stubborn. Stops the infected for a while."],
 		"stone_wall": ["Stone Wall", "defense", 12, "Sturdy dry-stone wall."],
+		"log_wall": ["Log Wall", "defense", 14, "Logs sunk upright in the ground, two to a length of wall. Tall, solid, and nothing sees through it."],
 		"barbed_fence": ["Barbed Wire Fence", "defense", 10, "Hurts anything that tries to push through."],
 		"electric_fence": ["Electric Fence", "defense", 30, "Shocks attackers when powered by a generator or solar panel."],
 		"reinforced_wall": ["Reinforced Barrier", "defense", 60, "Concrete and steel plate, salvaged from an old checkpoint."],
