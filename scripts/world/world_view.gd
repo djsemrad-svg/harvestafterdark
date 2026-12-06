@@ -128,6 +128,7 @@ func current_map() -> GameMap:
 	return title_map
 
 var _dt := 0.016
+var _drawn_open := false      # the world has been drawn once since a window opened
 
 func _process(dt: float) -> void:
 	anim_t += dt
@@ -150,6 +151,11 @@ func _process(dt: float) -> void:
 	update_lighting(m)
 	update_grade(m, dt)
 	update_weather(dt)
+	# Dec 5: while a window is open the world stands still (World.step stops), so the last picture is kept instead of
+	# drawing every tile and object again each frame behind the menu
+	if Game.screen == "game" and Game.overlay_open() and _drawn_open:
+		return
+	_drawn_open = Game.screen == "game" and Game.overlay_open()
 	queue_redraw()
 	overlay.queue_redraw()
 	weather_node.queue_redraw()
@@ -205,6 +211,7 @@ func _cliff(m: GameMap, x: int, y: int, v: int, pos: Vector2, season: String) ->
 
 # ---------------------------------------------------------------- world drawing
 func _draw() -> void:
+	var _t := Time.get_ticks_usec()
 	var m := current_map()
 	var e := env()
 	var season: String = e.season
@@ -255,8 +262,10 @@ func _draw() -> void:
 				_soil_extras(s, pos)
 			if not m.height.is_empty():
 				_terrain(m, x, y, pos, season)
+	_t = Prof.add("ground", _t)
 	for w in wd:
 		_water_detail(m, w.x, w.y, Vector2(w.x * 16, w.y * 16), season)
+	_t = Prof.add("water", _t)
 	for dd in m.dress_flat:      # Dresser (Dec 2): rugs on the floor, pictures on the back wall
 		var dtx: Texture2D = Art.override("decor/%s.png" % dd.n)
 		if dtx == null: continue
@@ -316,12 +325,14 @@ func _draw() -> void:
 		sorted.append([(int(Game.player.sit.y) + 1) * 16 + 0.5 if Game.player.has("sit") and Game.player.sit.dir != "up" else Game.player.pos.y, 6, Game.player])
 	# ties (things on the same row, like a stand of trees) are broken left to right, so overlapping
 	# neighbours always draw in the same order instead of swapping as the camera moves
+	_t = Prof.add("gather", _t)
 	sorted.sort_custom(func(a, b):
 		if a[0] != b[0]: return a[0] < b[0]
 		var ta := _tie(a)
 		var tb := _tie(b)
 		if ta != tb: return ta < tb
 		return a[1] < b[1])
+	_t = Prof.add("sort", _t)
 	for it in sorted:
 		match it[1]:
 			0: _draw_obj(it[2], m, e)
@@ -371,6 +382,7 @@ func _draw() -> void:
 					var mk := tl + Vector2(tex.get_width() / 2 - 2, -6 + bob)
 					draw_rect(Rect2(mk, Vector2(5, 5)), Color("#fff8e8"))
 					draw_rect(Rect2(mk + Vector2(1, 1), Vector2(3, 3)), Color("#7ab0e0") if Data.animals[a.type].product != "wool" else Color("#f0ece0"))
+	_t = Prof.add("things", _t)
 	if Decorate.on and Game.screen == "game":
 		_draw_decorate(m, e)
 	for cr in Wildlife.critters if Game.screen == "game" else []:
@@ -410,10 +422,12 @@ func _draw() -> void:
 				var tiles: Array = world.area_tiles(t, world.charge_level()) if Game.charge != null else [t]
 				for tt in tiles:
 					draw_rect(Rect2(tt.x * 16 + 0.5, tt.y * 16 + 0.5, 15, 15), Color(1, 1, 1, 0.55), false, 1.0)
+	Prof.add("rest", _t)
 
 ## Rivers get rocks with a little white water round them; ponds and lakes get lily pads, reeds along the
 ## banks and one sunken log. Only pictures: nothing here gets in the way of fishing or swimming.
 var _logs := {}
+
 func _water_detail(m: GameMap, x: int, y: int, pos: Vector2, season: String) -> void:
 	if m.fish_zone == "ocean":
 		_sea_detail(m, x, y, pos)

@@ -402,7 +402,7 @@ static func button(text: String, cb: Callable, kind := "", min_w := 0.0) -> Butt
 	if textured and modern() and GLYPH_BUTTONS.has(text) and ui_tex("ib_" + GLYPH_BUTTONS[text][0]) != null:
 		return icon_button(GLYPH_BUTTONS[text][0], cb, GLYPH_BUTTONS[text][1])
 	var b := Button.new()
-	b.text = text
+	b.text = {"✕": "X", "◀": "<", "▶": ">"}.get(text, text)      # Dec 5: the fonts have none of these symbols
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size.x = min_w
 	if textured and kind in ["big", "danger"]:
@@ -601,7 +601,7 @@ static func hearts(n: int) -> String:
 	var empty := img("heart_small", 6, "#00000038")
 	for i in Balance.friendship.max_hearts:
 		if full != "": s += full if i < n else empty
-		else: s += "[color=#e0405a]♥[/color]" if i < n else "[color=#c8a888]♥[/color]"
+		else: s += "[color=#e0405a]*[/color]" if i < n else "[color=#c8a888]*[/color]"
 	return s
 
 ## A mood face from the interface pack: good, ok, bad or sad (Dec 1).
@@ -611,7 +611,7 @@ static func mood(kind: String, h := 7) -> String:
 ## A tick or a cross picture for yes / no in lists.
 static func yes_no(on: bool) -> String:
 	var t := img("check_small", 6) if on else ""
-	return t if t != "" else ("✔" if on else "[color=#00000060]–[/color]")
+	return t if t != "" else ("Yes" if on else "[color=#00000060]-[/color]")
 
 ## A HUD bar from the PostApocalypse pack: an icon, then a framed track with a coloured fill.
 class HudBar extends Control:

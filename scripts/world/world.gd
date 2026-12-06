@@ -1609,8 +1609,7 @@ func interact_animal(a: Dictionary) -> void:
 	var r = Game.animals_rt.get(int(a.uid))
 	if Game.pet_animal(a):
 		Sfx.play("pickup")
-		if r != null:
-			Game.floaters.append({"text": "♥", "pos": r.pos + Vector2(-2, -20), "t": 1.0, "color": Color("#f05a7a")})
+		# (Dec 5: the floating "♥" text is gone: the font has no heart, and Game.pet_animal already shows a heart bubble)
 		Game.toast("You pet %s. %s" % [a.name, {"happy": "They look delighted.", "content": "They nuzzle your hand.", "shy": "They're warming up to you.", "hungry": "They seem hungry."}[Game.animal_mood(a)]])
 	else:
 		var age: int = int(Game.state.day) - int(a.born)

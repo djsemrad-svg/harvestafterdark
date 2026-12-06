@@ -196,7 +196,22 @@ const CRAFT_REACH := 12.0     # tiles: chests, fridges and lockboxes this close 
 
 ## The contents of every chest, fridge and lockbox crafting can draw from: on this map within CRAFT_REACH tiles of
 ## you; in the farmhouse, every one in the house and the cellar.
+## Dec 5: the crafting list asks for every material of every recipe, and each ask walked every object on the map
+## (thousands in town); the crafting tab took a third of a second to open. The chests found are kept for the rest
+## of the frame. They are the chests' own lists, so counts stay right after crafting.
+var _stores_at := -1
+var _stores_for: Variant = null
+var _stores := []
+
 func craft_stores() -> Array:
+	if _stores_at == Engine.get_process_frames() and _stores_for == [map, Vector2i(Vector2(player.get("pos", Vector2.ZERO)) / 16.0)]:
+		return _stores
+	_stores_at = Engine.get_process_frames()
+	_stores_for = [map, Vector2i(Vector2(player.get("pos", Vector2.ZERO)) / 16.0)]
+	_stores = _craft_stores()
+	return _stores
+
+func _craft_stores() -> Array:
 	var out := []
 	if map == null: return out
 	var here: Vector2 = Vector2(player.get("pos", Vector2.ZERO)) / 16.0

@@ -37,9 +37,9 @@ func _ready() -> void:
 		if a.begins_with("--only="): only = a.substr(7)
 	if only != "":
 		for i in int(OS.get_environment("REPEAT") if OS.get_environment("REPEAT") != "" else "1"):
-			call("run_" + only)     # one section, for quick checks
+			await call("run_" + only)     # one section, for quick checks
 	else:
-		run_all()
+		await run_all()
 	var passed := 0
 	for r in results:
 		if r.pass: passed += 1
@@ -1355,6 +1355,7 @@ func run_all() -> void:
 	run_knockback()
 	run_lightshadows()
 	run_toastrebuild()
+	await run_menuperf()
 	run_bites()
 	run_riverposts()
 	run_refugees()
@@ -1658,6 +1659,71 @@ func run_toastrebuild() -> void:
 	check("Dialogic's next-line input exists from the start, so moving the mouse in menus logs no errors (Dec 3 freeze)", InputMap.has_action("dialogic_default_action") and InputMap.action_get_events("dialogic_default_action").size() >= 5)
 	check("HUD rebuild: old messages are forgotten, new ones still show and fade, nothing points at a freed message",
 		before > 0 and after == 0 and stale == 0 and U.toasts.is_empty(), "before=%d after=%d stale=%d left=%d" % [before, after, stale, U.toasts.size()])
+
+## Dec 5 (Daniel: "the game still lags a ton and sometimes crashes when using the menus"). Screenshot modes
+## menubench, uiparts and growth measure the same things with timings.
+func run_menuperf() -> void:
+	var G = Game
+	start("adventure", 2)
+	var U = G.ui
+	# people pictures: a running frame counter no longer makes a new picture every step
+	var look: Dictionary = G.state.character.look
+	var n0: int = Art._tex.size()
+	for f in 300:
+		Art.get_char(look, "down", f, "idle")
+		Art.get_char(look, "left", f, "walk")
+		Art.get_char(look, "down", f, "walk6")
+	var grew: int = Art._tex.size() - n0
+	check("Menu lag: standing still and walking reuse the same few person pictures instead of making new ones forever", grew <= 6 + 4 + 6, "grew=%d" % grew)
+	# no text needs a symbol the game's fonts don't have (each one sent Godot looking through the computer's fonts)
+	var miss := []
+	var fonts := []
+	for fp in ["res://art/fonts/ui.ttf", "res://art/fonts/pixelify.ttf", "res://art/fonts/clear.ttf", "res://art/fonts/clear_bold.ttf"]:
+		var ff = load(fp)
+		if ff is FontFile: fonts.append(ff)
+	var fallback_off := fonts.size() == 4 and fonts.all(func(ff): return not ff.allow_system_fallback)
+	var dirs := ["res://scripts/ui", "res://scripts/world", "res://scripts/autoload"]
+	var rx := RegEx.new()
+	rx.compile("\"(?:[^\"\\\\]|\\\\.)*\"")
+	for d in dirs:
+		for fn in DirAccess.get_files_at(d):
+			if not fn.ends_with(".gd"): continue
+			for line in FileAccess.get_file_as_string(d + "/" + fn).split("\n"):
+				if line.strip_edges().begins_with("#"): continue
+				for mt in rx.search_all(line):
+					var str_lit: String = mt.get_string()
+					for i in str_lit.length():
+						var cu := str_lit.unicode_at(i)
+						if cu > 126 and fonts.any(func(ff): return not ff.has_char(cu)):
+							var who := "%s:%s" % [fn, str_lit.substr(i, 1)]
+							if not miss.has(who) and not str_lit in ["\"✕\"", "\"◀\"", "\"▶\""]: miss.append(who)      # K.button turns these into icons or < > X
+	check("Menu lag: the fonts never search the computer's own fonts, and no game text uses a symbol they lack", fallback_off and miss.is_empty(), "fallback_off=%s missing=%s" % [fallback_off, str(miss.slice(0, 8))])
+	# the crafting tab shows one group at a time and stays small
+	U.open("journal", {"tab": "crafting"})
+	var craft_nodes := _count_nodes(U.overlay_root)
+	U.close_all()
+	# chests near you are found once per frame, not once per material
+	var a1: Array = G.craft_stores()
+	var a2: Array = G.craft_stores()
+	check("Menu lag: the crafting tab is a few hundred controls (was over 2,000), and nearby chests are looked up once a frame", craft_nodes < 900 and is_same(a1, a2), "nodes=%d" % craft_nodes)
+	# opening and closing every window leaves nothing behind
+	var specs := [["journal", {"tab": "inventory"}], ["journal", {"tab": "quests"}], ["journal", {"tab": "map"}], ["journal", {"tab": "social"}],
+		["journal", {"tab": "skills"}], ["journal", {"tab": "collections"}], ["journal", {"tab": "calendar"}], ["journal", {"tab": "crafting"}],
+		["shop", {"shop": "general"}], ["craft", {"station": "hand"}], ["pause", {}]]
+	for sp in specs: U.open(sp[0], sp[1]); U.close_all()
+	await get_tree().process_frame
+	var o1 := int(Performance.get_monitor(Performance.OBJECT_COUNT))
+	for k in 3:
+		for sp in specs: U.open(sp[0], sp[1]); U.close_all()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var o2 := int(Performance.get_monitor(Performance.OBJECT_COUNT))
+	check("Menu lag: opening and closing every window three more times leaves nothing behind", o2 - o1 < 40, "objects %d -> %d" % [o1, o2])
+
+func _count_nodes(n: Node) -> int:
+	var c := 1
+	for ch in n.get_children(): c += _count_nodes(ch)
+	return c
 
 func foe(type: String, offset: Vector2, state := "stun") -> Dictionary:
 	var e: Dictionary = W.spawn_enemy(type, 0, 0)

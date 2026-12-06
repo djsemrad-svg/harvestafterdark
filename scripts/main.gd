@@ -46,6 +46,14 @@ func _unhandled_input(e: InputEvent) -> void:
 
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.1)   # avoid huge jumps after a hitch
+	if Prof.on:
+		var t0 := Time.get_ticks_usec()
+		world.step(dt)
+		var t1 := Time.get_ticks_usec()
+		ui.update_hud(dt)
+		Prof.t["step"] = Prof.t.get("step", 0) + (t1 - t0)
+		Prof.t["hud"] = Prof.t.get("hud", 0) + (Time.get_ticks_usec() - t1)
+		return
 	world.step(dt)
 	ui.update_hud(dt)
 

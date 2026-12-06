@@ -20,6 +20,182 @@ func _ready() -> void:
 	main.ui.flow = {"view": "mode"}; main.ui.render_title(); await shot("02_mode")
 	main.ui.flow = {"view": "create", "mode": "survivor", "slot": 1, "look": Data.default_look.duplicate(true), "name": "Dana"}; main.ui.render_title(); await shot("03_create")
 	Game.new_game({"mode": "survivor", "slot": 1, "name": "Dana", "look": Data.default_look.duplicate(true), "property_name": "Second Spring"})
+	if only == "growth":
+		# Dec 5: objects kept growing with nothing open (about 20 a second). Which containers grow?
+		main.ui.close_all()
+		var targets := {}
+		for al in ["Game", "Art", "Data", "Balance", "Sfx", "Soundscape", "MiChars", "Catalog", "Arsenal", "UIKit"]:
+			var nn = get_node_or_null("/root/" + al)
+			if nn != null: targets[al] = nn
+		targets["main"] = main; targets["world"] = main.world; targets["view"] = main.world.view; targets["ui"] = main.ui
+		var scripts := {}
+		for cn in ProjectSettings.get_global_class_list():
+			var sc = load(cn.path)
+			if sc is Script: scripts[cn["class"]] = sc
+		var measure := func() -> Dictionary:
+			var out := {}
+			for tk in targets:
+				for pr in targets[tk].get_property_list():
+					if pr.usage & PROPERTY_USAGE_SCRIPT_VARIABLE == 0: continue
+					var v = targets[tk].get(pr.name)
+					if v is Dictionary or v is Array: out[tk + "." + pr.name] = v.size()
+			for cn in scripts:
+				var sc: Script = scripts[cn]
+				for pr in sc.get_script_property_list():
+					var v = sc.get(pr.name) if pr.usage & PROPERTY_USAGE_SCRIPT_VARIABLE else null
+					if v is Dictionary or v is Array: out[cn + "." + pr.name] = v.size()
+				var cm: Dictionary = sc.get_script_constant_map()
+				for k in cm:
+					if cm[k] is Dictionary or cm[k] is Array: out[cn + "." + k] = cm[k].size()
+			return out
+		if OS.get_environment("GROW_MAP") != "":
+			Game.state.time = int(OS.get_environment("GROW_TIME")) if OS.get_environment("GROW_TIME") != "" else 660
+			Game.change_map(OS.get_environment("GROW_MAP"), 40, 30, "down", {"silent": true})
+		var walker := func(f: int) -> void:
+			# wander the player about, so walking frames, neighbours and townsfolk all get drawn
+			if OS.get_environment("GROW_WALK") == "": return
+			var dirs := [Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0), Vector2(0, -1)]
+			Game.player.pos += dirs[(f / 120) % 4] * 1.2
+		for f in 600:
+			walker.call(f)
+			await get_tree().process_frame
+		var a: Dictionary = measure.call()
+		var tex0: Array = Art._tex.keys()
+		var o0 := int(Performance.get_monitor(Performance.OBJECT_COUNT))
+		for f in 60 * int(OS.get_environment("GROW_SECS") if OS.get_environment("GROW_SECS") != "" else "20"):
+			walker.call(f)
+			await get_tree().process_frame
+		var b: Dictionary = measure.call()
+		print("GROW objects %d -> %d" % [o0, int(Performance.get_monitor(Performance.OBJECT_COUNT))])
+		for k in b:
+			if b[k] != a.get(k, 0): print("GROW ", k, " ", a.get(k, 0), " -> ", b[k])
+		var nk := 0
+		for k in Art._tex.keys():
+			if not tex0.has(k) and nk < 25: print("GROW new tex ", k); nk += 1
+		get_tree().quit()
+		return
+	if only == "lagfix":
+		# Dec 5: the windows changed by the lag fixes: skills (drawn level pips), crafting (one group at a time),
+		# a finished quest line (tick picture), the forge upgrade arrow
+		main.ui.close_all()
+		Game.add_xp("farming", 400)
+		for tb in ["skills", "crafting", "quests"]:
+			main.ui.open("journal", {"tab": tb}); await frames(4); await shot("lag_" + tb)
+		main.ui.open("journal", {"tab": "crafting", "rgroup": "Barriers"}); await frames(4); await shot("lag_crafting_barriers")
+		main.ui.open("craft", {"station": "workbench"}); await frames(4); await shot("lag_workbench")
+		main.ui.close_all()
+		get_tree().quit()
+		return
+	if only == "uiparts":
+		# Dec 5: which part of a window is slow to build: making the controls, or laying them out
+		main.ui.close_all()
+		main.ui.overlay = {"type": "journal", "tab": "skills"}
+		for fn in ["_tab_skills", "_tab_collections", "_tab_crafting", "_tab_quests", "_tab_inventory"]:
+			var t0 := Time.get_ticks_usec()
+			var c: Control = main.ui.call(fn)
+			var t1 := Time.get_ticks_usec()
+			main.ui.overlay_root.add_child(c)
+			var t2 := Time.get_ticks_usec()
+			c.get_combined_minimum_size()
+			var t3 := Time.get_ticks_usec()
+			await get_tree().process_frame
+			var t4 := Time.get_ticks_usec()
+			print("PART %-18s make %6.1f  add %6.1f  minsize %6.1f  next frame %6.1f ms" % [fn, (t1 - t0) / 1000.0, (t2 - t1) / 1000.0, (t3 - t2) / 1000.0, (t4 - t3) / 1000.0])
+			c.queue_free()
+			await get_tree().process_frame
+		var tl := Time.get_ticks_usec()
+		for i in 50: var l: Control = UIKit.label("Gain by: chopping trees and clearing stumps. Some longer text here to wrap.", 6, UIKit.INK_SOFT, true); l.free()
+		var tr := Time.get_ticks_usec()
+		for i in 50: var r: Control = UIKit.rich("[b]Name[/b]  [color=#3f7a2c]Level 3[/color]", 7); r.free()
+		var te := Time.get_ticks_usec()
+		for i in 50: var b: Control = UIKit.button("Make", func(): pass, "small"); b.free()
+		var tb := Time.get_ticks_usec()
+		for i in 50: var rb: Control = UIKit.row_box(); rb.free()
+		var tq := Time.get_ticks_usec()
+		var kinds := {"label": func(): return UIKit.label("Gain by: chopping trees and clearing stumps. Some longer text here to wrap.", 6, UIKit.INK_SOFT, true),
+			"label_nowrap": func(): return UIKit.label("Gain by: chopping trees", 6, UIKit.INK_SOFT),
+			"rich": func(): return UIKit.rich("[b]Name[/b]  [color=#3f7a2c]Level 3[/color]", 7),
+			"button": func(): return UIKit.button("Make", func(): pass, "small"),
+			"row_box": func(): return UIKit.row_box(),
+			"rich_squares": func(): return UIKit.rich("[color=#c8402a]■[/color][color=#c8a888]■[/color][color=#c8a888]■[/color]", 7),
+			"rich_dot": func(): return UIKit.rich("Station · desc", 6),
+			"label_dot": func(): return UIKit.label("Station · desc", 6)}
+		for kn in kinds:
+			var holder := VBoxContainer.new()
+			holder.custom_minimum_size.x = 200
+			var items := []
+			for i in 50: items.append(kinds[kn].call())
+			var ta := Time.get_ticks_usec()
+			for it in items: holder.add_child(it)
+			main.ui.overlay_root.add_child(holder)
+			var tb2 := Time.get_ticks_usec()
+			print("PART add 50 %-13s %6.1f ms" % [kn, (tb2 - ta) / 1000.0])
+			holder.queue_free()
+			await get_tree().process_frame
+		print("PART 50 labels %.1f, 50 rich %.1f, 50 buttons %.1f, 50 row boxes %.1f ms" % [(tr - tl) / 1000.0, (te - tr) / 1000.0, (tb - te) / 1000.0, (tq - tb) / 1000.0])
+		get_tree().quit()
+		return
+	if only == "menubench":
+		# Dec 5: Daniel: "the game still lags a ton and sometimes crashes when using the menus". For each window: how
+		# long building it takes (open, like a click), the average and worst frame while it sits open with the pointer
+		# moving, and what's left behind after closing.
+		main.ui.close_all()
+		if OS.get_environment("BENCH_MAP") != "":
+			Game.state.time = int(OS.get_environment("BENCH_TIME")) if OS.get_environment("BENCH_TIME") != "" else 660
+			var bxy: PackedStringArray = (OS.get_environment("BENCH_XY") if OS.get_environment("BENCH_XY") != "" else "40,30").split(",")
+			Game.change_map(OS.get_environment("BENCH_MAP"), int(bxy[0]), int(bxy[1]), "down", {"silent": true})
+			for f in 120: await get_tree().process_frame
+		if OS.get_environment("BENCH_RICH") != "":
+			for id in ["wood", "stone", "potato", "river_chub", "bandage", "iron_bar", "copper_bar", "coal", "fiber", "cloth", "rope", "nails"]:
+				Game.add_item(id, 20, {"silent": true})
+		var specs := [["none", {}], ["journal", {"tab": "inventory"}], ["journal", {"tab": "quests"}], ["journal", {"tab": "map"}],
+			["journal", {"tab": "social"}], ["journal", {"tab": "skills"}], ["journal", {"tab": "collections"}], ["journal", {"tab": "calendar"}],
+			["journal", {"tab": "crafting"}], ["journal", {"tab": "settings"}], ["shop", {"shop": "general"}], ["craft", {"station": "hand"}],
+			["forge", {}], ["pause", {}]]
+		if OS.get_environment("BENCH_ONLY") != "": specs = specs.filter(func(x): return x[0] + ":" + str(x[1].values()[0] if not x[1].is_empty() else "") in OS.get_environment("BENCH_ONLY").split(","))
+		var passes := int(OS.get_environment("BENCH_PASSES")) if OS.get_environment("BENCH_PASSES") != "" else 1
+		var all_specs := []
+		for pi in passes: all_specs.append_array(specs)
+		for sp in all_specs:
+			var n0 := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+			var ob0 := int(Performance.get_monitor(Performance.OBJECT_COUNT))
+			var build := 0
+			var reps := 10
+			for i in reps:
+				var t0 := Time.get_ticks_usec()
+				if sp[0] != "none": main.ui.open(sp[0], sp[1])
+				build += Time.get_ticks_usec() - t0
+				await get_tree().process_frame
+			var nodes_open := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+			var tot := 0
+			var worst := 0
+			var proc := 0.0
+			var nf := 120
+			Prof.on = true
+			Prof.t = {}
+			var vs: Vector2 = get_viewport().get_visible_rect().size
+			for f in nf:
+				var mp := Vector2(vs.x * 0.3 + fmod(f * 7.0, vs.x * 0.4), vs.y * 0.3 + fmod(f * 5.0, vs.y * 0.4))
+				var mm := InputEventMouseMotion.new(); mm.position = mp; mm.global_position = mp; mm.relative = Vector2(7, 5)
+				get_viewport().push_input(mm)
+				var t1 := Time.get_ticks_usec()
+				await get_tree().process_frame
+				var dtu := Time.get_ticks_usec() - t1
+				tot += dtu; worst = maxi(worst, dtu)
+				proc += Performance.get_monitor(Performance.TIME_PROCESS)
+			Prof.on = false
+			var ps := ""
+			for pk in Prof.t: ps += " %s %.1f" % [pk, Prof.t[pk] / 1000.0 / nf]
+			print("PROF ", sp[0], ":", str(sp[1].values()[0] if not sp[1].is_empty() else ""), ps)
+			main.ui.close_all()
+			await get_tree().process_frame
+			await get_tree().process_frame
+			print("BENCH %-22s build %6.1f ms  open frame avg %5.1f worst %5.1f ms  scripts %5.1f ms  nodes %d open %d after %d  objects %d -> %d  orphans %d" % [
+				sp[0] + ":" + str(sp[1].values()[0] if not sp[1].is_empty() else ""), build / 1000.0 / reps, tot / 1000.0 / nf, worst / 1000.0, proc * 1000.0 / nf,
+				n0, nodes_open, int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), ob0, int(Performance.get_monitor(Performance.OBJECT_COUNT)),
+				int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))])
+		get_tree().quit()
+		return
 	if only == "menusoak":
 		# Dec 3: Daniel's freeze after a minute in the menus. Each menu is left open (and switched between tabs) for a
 		# while, printing node counts, orphans, memory and the slowest frame, to find whatever keeps growing.

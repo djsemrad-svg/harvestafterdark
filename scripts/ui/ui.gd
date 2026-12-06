@@ -1332,7 +1332,7 @@ func _ov_dialogue() -> Control:
 	if Keys.pad and K.ui_tex("pad_a") != null:
 		tv.add_child(K.rich("[color=#5c3a1c]%s %s[/color]" % [K.img("pad_a", 8), "next" if overlay.idx < overlay.lines.size() - 1 else "close"], 6))
 	else:
-		tv.add_child(K.label("Click or press Enter ▼" if overlay.idx < overlay.lines.size() - 1 else "Click or press Enter to close", 6, K.INK_SOFT))
+		tv.add_child(K.label("Click or press Enter for more" if overlay.idx < overlay.lines.size() - 1 else "Click or press Enter to close", 6, K.INK_SOFT))
 	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(tv)
 	var spk: Dictionary = overlay.get("speaker", {})
@@ -2662,11 +2662,11 @@ func _ov_forge() -> Control:
 				elif up.is_empty():
 					text = "[b]%s %s[/b]\nFully upgraded." % [Data.tool_tiers[cur].name, Data.tool_defs[t].name]
 				else:
-					rh.add_child(K.label("➜", 8))
+					rh.add_child(K.label(">", 8))
 					rh.add_child(K.icon(Art.get_icon(t, up.tier), 16))
 					var ok_b: bool = Game.count_item(up.bar) >= up.bars
 					var ok_m: bool = int(st.money) >= up.cost
-					text = "[b]%s → %s %s[/b]\n[font_size=5]Now: %s Upgraded: %s[/font_size]\n[color=%s]%d %ss (have %d)[/color] · [color=%s]%d gold[/color] · %d days" % [
+					text = "[b]%s to %s %s[/b]\n[font_size=5]Now: %s Upgraded: %s[/font_size]\n[color=%s]%d %ss (have %d)[/color] · [color=%s]%d gold[/color] · %d days" % [
 						Data.tool_tiers[cur].name, Data.tool_tiers[up.tier].name, Data.tool_defs[t].name, Game.tool_effect_text(t, cur), Game.tool_effect_text(t, up.tier),
 						"#3f7a2c" if ok_b else "#b3392e", up.bars, Data.items[up.bar].name, Game.count_item(up.bar), "#3f7a2c" if ok_m else "#b3392e", up.cost, up.days]
 				var rl := K.rich(text, 6)
@@ -2711,12 +2711,58 @@ const STATION_NAMES := {"stove": "Stove, Campfire or Cookstove", "hand": "By han
 	"workbench": "Workbench", "anvil": "Anvil", "electronics_bench": "Electronics Bench", "chem_station": "Chemistry Station", "sewing_table": "Sewing Table",
 	"brick_furnace": "Brick Furnace", "loom": "Loom", "ferment_barrel": "Fermentation Barrel", "grain_mill": "Grain Mill"}
 
-func _recipes(station: String, show_all: bool) -> VBoxContainer:
+## Dec 5: long recipe lists (the journal's Crafting tab held every recipe in the game, over 2,000 controls, and took a
+## third of a second to build on every click) show one group at a time, picked from a column on the left like the
+## shop's categories. Short lists (most stations) show everything as before.
+const RECIPE_GROUP_MIN := 14
+
+func _recipe_groups(station: String, show_all: bool) -> Array:
+	var out := []
+	var n := 0
+	for r in Data.recipes:
+		if not show_all and r.station != station: continue
+		if show_all and r.station == "stove": continue
+		n += 1
+		if not out.has(str(r.get("group", ""))): out.append(str(r.get("group", "")))
+	return out if n > RECIPE_GROUP_MIN and out.size() > 1 else []
+
+func _recipes_view(station: String, show_all: bool, h: float) -> Control:
+	var groups := _recipe_groups(station, show_all)
+	if groups.is_empty(): return K.scroll(_recipes(station, show_all), h)
+	var g: String = overlay.get("rgroup", "")
+	if not groups.has(g):
+		# start on the first group with something you can make now, else something unlocked
+		g = groups[0]
+		var best := 0
+		for r in Data.recipes:
+			if (not show_all and r.station != station) or (show_all and r.station == "stove") or not recipe_unlocked(r): continue
+			var score := (3 if craft_max(r) > 0 else 2) if r.station == station else 1
+			if score > best: best = score; g = str(r.get("group", ""))
+			if best == 3: break
+		overlay.rgroup = g
+	var outer := K.hbox(3)
+	var ch := K.vbox(1)
+	for gg in groups:
+		var gn: String = gg
+		var b := K.button(SHOP_CAT_SHORT.get(gn, gn) if gn != "" else "Other", func():
+			overlay.rgroup = gn
+			overlay.erase("err")
+			render_overlay(), "small", 64)
+		if gn == g: b.modulate = Color(1.25, 1.2, 0.85)
+		ch.add_child(b)
+	outer.add_child(K.scroll(ch, h) if groups.size() > 10 else ch)
+	var rs := K.scroll(_recipes(station, show_all, g), h)
+	rs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	outer.add_child(rs)
+	return outer
+
+func _recipes(station: String, show_all: bool, only_group: Variant = null) -> VBoxContainer:
 	var v := K.vbox(2)
 	var last_group := ""
 	for r in Data.recipes:
 		if not show_all and r.station != station: continue
 		if show_all and r.station == "stove": continue
+		if only_group != null and str(r.get("group", "")) != str(only_group): continue
 		if r.get("group", "") != last_group:
 			last_group = r.get("group", "")
 			v.add_child(K.label(last_group, 8, K.WOOD_DARK))
@@ -2756,7 +2802,7 @@ func _recipes(station: String, show_all: bool) -> VBoxContainer:
 			bx.add_child(bh)
 			rh.add_child(bx)
 		else:
-			rh.add_child(K.label("At the " + ("stove" if r.station == "stove" else "ammo bench"), 6, K.INK_SOFT))
+			rh.add_child(K.label("At the " + ("stove" if r.station == "stove" else str(STATION_NAMES.get(r.station, "ammo bench"))), 6, K.INK_SOFT))
 		row.add_child(rh)
 		v.add_child(row)
 	return v
@@ -2766,7 +2812,8 @@ func craft_max(r: Dictionary) -> int:
 	var n := 999
 	for p in r.inputs:
 		n = mini(n, Game.count_near(p[0]) / maxi(1, int(p[1])))
-	while n > 0 and not Game.can_fit(r.out, int(r.qty) * n): n -= 1
+	if n > 0 and not Game.can_fit(r.out, int(r.qty) * n):
+		n = _room_for(r.out, int(r.qty) * n) / maxi(1, int(r.qty))      # Dec 5: a quick search, not one step at a time
 	return n
 
 ## Make a recipe up to `times` times (Nov 30: materials come from your pack, then chests nearby).
@@ -2819,7 +2866,7 @@ func _ov_anvil() -> Control:
 
 func _ov_craft() -> Control:
 	var pw := _window({"stove": "Cooking"}.get(overlay.station, STATION_NAMES.get(overlay.station, "Crafting")), 380)
-	pw[1].add_child(K.scroll(_recipes(overlay.station, false), 170))
+	pw[1].add_child(_recipes_view(overlay.station, false, 170))
 	if overlay.get("err", "") != "": pw[1].add_child(K.label(overlay.err, 7, K.DANGER))
 	pw[1].add_child(_close_btn())
 	return pw[0]
@@ -3102,10 +3149,15 @@ func _tab_skills() -> Control:
 			var xp: int = int(Game.state.skills[id].xp)
 			var nxt: int = t[min(lvl + 1, t.size() - 1)]
 			v.add_child(K.rich("[b]%s[/b]  [color=#3f7a2c]Level %d[/color]" % [s.name, lvl], 7))
-			var pips := ""
+			# level pips as little squares (Dec 5: the font has no "■", and looking for one in the computer's own
+			# fonts took over a tenth of a second each time the tab opened)
+			var pips := K.hbox(1)
 			for i in Balance.skills.max_level:
-				pips += "[color=#c8402a]■[/color]" if i < lvl else "[color=#c8a888]■[/color]"
-			v.add_child(K.rich(pips, 7))
+				var pip := ColorRect.new()
+				pip.custom_minimum_size = Vector2(5, 5)
+				pip.color = Color("#c8402a") if i < lvl else Color("#c8a888")
+				pips.add_child(pip)
+			v.add_child(pips)
 			v.add_child(K.label("%d XP%s · Gain by: %s" % [xp, (" · %d to next level" % (nxt - xp)) if lvl < Balance.skills.max_level else " · max level", s.gain], 6, K.INK_SOFT, true))
 			v.add_child(K.label(s.perk, 6, null, true))
 			if id == "mining":
@@ -3324,9 +3376,9 @@ func _tab_quests() -> Control:
 	v.add_child(K.label("Completed", 8, K.WOOD_DARK))
 	if q.done.is_empty(): v.add_child(K.label("Nothing yet.", 6, K.INK_SOFT))
 	for id in q.done:
-		v.add_child(K.label("✔ " + Game.quest_def(id).title, 6, K.MOSS))
+		v.add_child(K.rich(K.yes_no(true) + " [color=#%s]%s[/color]" % [K.MOSS.to_html(false), Game.quest_def(id).title], 6))
 	for id in cs.done:
-		v.add_child(K.label("✔ Contract: " + Contracts.get_def(id).title, 6, K.MOSS))
+		v.add_child(K.rich(K.yes_no(true) + " [color=#%s]Contract: %s[/color]" % [K.MOSS.to_html(false), Contracts.get_def(id).title], 6))
 	return K.scroll(v, 186)
 
 func _tab_social() -> Control:
@@ -3390,13 +3442,16 @@ func _animals_box() -> Control:
 func _tab_crafting() -> Control:
 	var v := K.vbox(2)
 	v.add_child(K.label("Hand recipes can be made anywhere. Ammunition is made at an Ammo Bench; cooking at the stove in your house. New recipes unlock as your skills grow.", 6, K.INK_SOFT, true))
-	v.add_child(_recipes("hand", true))
+	v.add_child(_recipes_view("hand", true, 160))
 	if overlay.get("err", "") != "": v.add_child(K.label(overlay.err, 7, K.DANGER))
-	return K.scroll(v, 186)
+	return v
 
 func _tab_collections() -> Control:
 	var v := K.vbox(3)
 	var found: Dictionary = Game.state.collections.found
+	# Dec 5: two shared slot frames instead of a new one for each of the hundreds of cells
+	var cell_on: StyleBox = K.tinted("slot", 4, 1, Color.WHITE, Color.WHITE) if K.textured else K.sb(Color("#f0c88a"), Color("#c0803e"), 1, 1, Color(0, 0, 0, 0), 0, 1)
+	var cell_off: StyleBox = K.tinted("slot", 4, 1, Color(0.5, 0.5, 0.5), Color.WHITE) if K.textured else K.sb(Color("#8a7a6a"), Color("#c0803e"), 1, 1, Color(0, 0, 0, 0), 0, 1)
 	for col in Data.collections:
 		var ids := Game.collection_items(col)
 		var n := ids.filter(func(i): return found.has(i)).size()
@@ -3404,7 +3459,7 @@ func _tab_collections() -> Control:
 		var flow_c := HFlowContainer.new()
 		for id in ids:
 			var cell := PanelContainer.new()
-			cell.add_theme_stylebox_override("panel", (K.tinted("slot", 4, 1, Color.WHITE if found.has(id) else Color(0.5, 0.5, 0.5), Color.WHITE)) if K.textured else K.sb(Color("#f0c88a") if found.has(id) else Color("#8a7a6a"), Color("#c0803e"), 1, 1, Color(0, 0, 0, 0), 0, 1))
+			cell.add_theme_stylebox_override("panel", cell_on if found.has(id) else cell_off)
 			cell.custom_minimum_size = Vector2(18, 18)
 			cell.mouse_filter = Control.MOUSE_FILTER_PASS
 			if found.has(id):
@@ -3448,7 +3503,7 @@ func _tab_collections() -> Control:
 	var sf := HFlowContainer.new()
 	for id in ship_ids:
 		var cell := PanelContainer.new()
-		cell.add_theme_stylebox_override("panel", (K.tinted("slot", 4, 1, Color.WHITE if shipped.has(id) else Color(0.5, 0.5, 0.5), Color.WHITE)) if K.textured else K.sb(Color("#f0c88a") if shipped.has(id) else Color("#8a7a6a"), Color("#c0803e"), 1, 1, Color(0, 0, 0, 0), 0, 1))
+		cell.add_theme_stylebox_override("panel", cell_on if shipped.has(id) else cell_off)
 		cell.custom_minimum_size = Vector2(18, 18)
 		cell.mouse_filter = Control.MOUSE_FILTER_PASS
 		var ic := K.icon(Art.get_icon(id), 16)

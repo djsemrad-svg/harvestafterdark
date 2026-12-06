@@ -57,6 +57,7 @@ func set_detail(on: bool) -> void:
 		return
 	detail = on
 	_tex.clear()
+	_char_n = 0
 	_obj.clear()
 var light_texture: GradientTexture2D
 
@@ -162,10 +163,23 @@ static func text_px_width(text: String) -> int:
 func to_tex(im: Image) -> ImageTexture:
 	return ImageTexture.create_from_image(im)
 
+## Dec 5: people pictures are kept until there are more than CHAR_CAP of them, then the people pictures are let go
+## and rebuilt as needed. Townsfolk get new looks every day, so without a cap this grew day after day.
+const CHAR_CAP := 4000
+var _char_n := 0
+
 func cached(k: String, maker: Callable) -> ImageTexture:
 	if not _tex.has(k):
+		if k.begins_with("ch|"):
+			_char_n += 1
+			if _char_n > CHAR_CAP: _drop_people()
 		_tex[k] = to_tex(maker.call())
 	return _tex[k]
+
+func _drop_people() -> void:
+	for kk in _tex.keys():
+		if str(kk).begins_with("ch|"): _tex.erase(kk)
+	_char_n = 1
 
 # ---------------------------------------------------------------- tiles
 func tile_solid(t: String) -> bool:
@@ -1667,7 +1681,21 @@ func grow_body(im: Image, sc: float, lying := false) -> Image:
 	return out
 
 func get_char(look: Dictionary, dir: String, frame: int, anim := "walk") -> ImageTexture:
+	frame = char_frame(look, frame, anim)
 	return cached("ch|%s|%s|%d|%s" % [look_key(look), dir, frame, anim], func(): return shade_pass(char_image(look, dir, frame, anim), 0.7) if detail else char_image(look, dir, frame, anim))
+
+## Dec 5 (Daniel: "the game still lags a ton and sometimes crashes"): callers pass running counters (standing still
+## passes anim_t / 0.16, which goes up forever), and the picture cache was keyed on the raw number. Every new
+## number built a new person picture (several sheets layered and shaded) and kept it for good: about 6 a second for
+## you standing still, more for every standing neighbour. That was steady extra work and memory that grew until the
+## game ran out. The number is folded onto the frames the animation really has first, so each picture is built once.
+func char_frame(look: Dictionary, frame: int, anim: String) -> int:
+	if look.get("crawl", false): return posmod(frame, 4)
+	if MiChars.FARM_ANIMS.has(anim):
+		var P := MiChars.farm_poses()
+		if P.has("anims") and P.anims.has(anim): return posmod(frame, maxi(1, int(P.anims[anim].n)))
+	if MiChars.ANIMS.has(anim): return posmod(frame, int(MiChars.ANIMS[anim][1]))
+	return posmod(frame, 4)
 
 ## Head and shoulders, used in dialogue boxes, shops and the social tab.
 func get_portrait(look: Dictionary, frame := 0) -> ImageTexture:

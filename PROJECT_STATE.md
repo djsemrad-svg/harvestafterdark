@@ -1379,6 +1379,39 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
   - `run_riverposts` now checks each layout's own props, that the banks are stone, and that each post in a town has
     its own layout (4 checks; 40 of 40 with REPEAT=10).
 
+### Dec 5: menu lag and crashes (Daniel: "the game still lags a ton and sometimes crashes when using the menus")
+- Measured with new screenshot modes: `menubench` (each window's build time, frame time while open, nodes and objects
+  left after closing; env BENCH_ONLY, BENCH_PASSES, BENCH_MAP, BENCH_TIME, BENCH_XY, BENCH_RICH; prints `PROF` lines
+  from `Prof`, a tiny section timer in `scripts/world/prof.gd` used by `main._process` and `WorldView._draw`),
+  `uiparts` (making vs adding controls; cost of single symbols), `growth` (which stored lists grow while playing;
+  env GROW_SECS, GROW_MAP, GROW_TIME, GROW_WALK) and `lagfix` (screenshots of the changed windows).
+- Found and fixed:
+  - A leak that grew forever: `Art.get_char` cached people pictures by the raw frame counter (standing still passes
+    `anim_t / 0.16`), so every step built a new picture and kept it: about 6 a second for the player, more for each
+    standing neighbour. `Art.char_frame` folds the number onto the animation's real frames first. People pictures are
+    also capped (`Art.CHAR_CAP` 4000, then let go and rebuilt), since townsfolk get new looks every day.
+  - Missing symbols: the fonts have no ■ ▶ ▼ ◀ ♥ ✔ ✕ ➜ →, and for each one Godot searched the computer's own fonts
+    (about 7 ms a symbol; the Skills tab took 140 ms). All five fonts now have `allow_system_fallback=false` in their
+    import settings, and the text uses drawn pips, the tick picture, words or < > X instead.
+  - The Crafting tab held every recipe (over 2,000 controls, about 350 ms per click). Long recipe lists now show one
+    group at a time with a column of groups on the left (`UI._recipes_view`, `RECIPE_GROUP_MIN` 14), starting on a
+    group with something you can make. `Game.craft_stores` keeps the chests it found for the rest of the frame (it
+    walked every object on the map for every material). `craft_max` finds room with a quick search.
+  - Collections share two slot frames instead of making one per cell.
+  - While a window is open the world isn't drawn again each frame (it stands still anyway).
+  - Recipes made at another bench said "At the ammo bench"; they now name the right station.
+- Results here (software drawing, so frame times are slow overall): Crafting 350 ms to 12 ms, Skills 170 ms to 16 ms,
+  objects flat after opening every window three more times; a click-through soak of every menu logged no errors.
+- Test `run_menuperf` (4 checks). The test runner now awaits sections, so a section may wait for frames.
+- Full run 517 / 517.
+
+### Dec 5: Year 1 story draft
+- Daniel asked what would make the game good enough to sell. Agreed order: menu lag (above), then the Year 1 story
+  list, then sound effects, then night defense. The story list is a Claude Doc for his review:
+  https://claude.ai/artifact/V3z7GSk9mjM6SDwRmS6b4s (opening radio call, five choices, Dutch Calloway as Wren's
+  brother Duncan, Elias holding off his own turn, a winter siege, the last dose, the Supper as the ending).
+  Not built yet; waiting on Daniel's answers and his own storyboard.
+
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).
 1. Terrain with height: done Nov 22 (two passes, see above).
