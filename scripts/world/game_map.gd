@@ -140,6 +140,41 @@ func add_structure(s: Dictionary) -> void:
 		wp.merge(s.warp, true)
 		warps.append(wp)
 	clear.append(Rect2i(s.x - 1, s.y - 1, s.w + 2, s.h + 3))
+	_open_around(s)
+
+## Dec 7 (Daniel: "I can't walk behind or on the sides of some of the buildings. It stops me like an invisible
+## wall"): the back rows of a building with a picture are where its roof hangs over the ground behind it, so they
+## can be walked through (the roof turns see-through over you, `WorldView._draw_building`), and footprint columns
+## the picture doesn't reach at the sides are open ground.
+const BACK_ROWS_MIN := 2
+const BACK_ROWS_MAX := 4
+static func back_rows(s: Dictionary) -> int:
+	return clampi(roundi(int(s.h) * 0.3), BACK_ROWS_MIN, BACK_ROWS_MAX)
+
+func _open_around(s: Dictionary) -> void:
+	if s.get("solid_all", false): return
+	var tex: Texture2D = Art.building_override(s)
+	if tex == null: return
+	var img := tex.get_image()
+	if img == null: return
+	if img.is_compressed(): img.decompress()
+	var tw := img.get_width(); var th := img.get_height()
+	var bx: int = int(s.art_x) if s.has("art_x") else int(s.x) * 16 + (int(s.w) * 16 - tw) / 2
+	var top: int = (int(s.y) + int(s.h)) * 16 + int(s.get("art_drop", 0)) - th
+	var back := back_rows(s)
+	for j in range(int(s.y), int(s.y) + int(s.h)):
+		for i in range(int(s.x), int(s.x) + int(s.w)):
+			if not in_bounds(i, j) or (i == int(s.door_x) and j == int(s.door_y)): continue
+			var open := j < int(s.y) + back
+			if not open:
+				# how much of this tile's width the picture covers, looking across the middle of the tile
+				var cover := 0
+				for px in range(i * 16, i * 16 + 16):
+					var ix := px - bx
+					var iy := j * 16 + 8 - top
+					if ix >= 0 and ix < tw and iy >= 0 and iy < th and img.get_pixel(ix, iy).a > 0.3: cover += 1
+				open = cover < 6
+			if open: solid_mask[j * w + i] = 0
 
 func structure_at(x: int, y: int):
 	for s in structures:

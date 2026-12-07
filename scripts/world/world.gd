@@ -526,6 +526,11 @@ func break_object(o: Dictionary) -> void:
 	if o.type == "geode_rock":
 		var n := 2 if DeepMine.has_perk("geologist") and rng.randf() < 0.3 else 1
 		for i in n: spawn_drop(Stones.roll_tier(rng, Stones.depth_of(m)), 1, c)
+	# Dec 7: an Unusual Stone can turn up in any rock in the mine (no more rocks that always hold one)
+	if m.mine and o.type in ["rock", "ore_rock"] and not Data.items.get(str(o.get("ore", "")), {}).get("cat", "") in ["gem", "mineral"]:
+		var MB: Dictionary = Balance.mining
+		var sc: float = minf(float(MB.stone_chance_max), float(MB.stone_chance) + float(MB.stone_chance_per_floor) * int(m.floor_n))
+		if rng.randf() < sc: spawn_drop(Stones.roll_tier(rng, Stones.depth_of(m)), 1, c)
 	if o.type == "rock" and m.mine:
 		if rng.randf() < 0.008:
 			spawn_drop(Relics.dig_pick(rng), 1, c)
@@ -1409,6 +1414,7 @@ func kill_enemy(e: Dictionary) -> void:
 		return
 	if e.type == "boss_foreman":
 		DeepMine.foreman_down(e.pos, self)
+	if d.get("burst", false): MineFolk.burst(e, self)      # Dec 7: a Bloater bursts
 	for dr in d.drops:
 		var ch: float = float(dr[1]) * (float(Balance.loot.kill_common_mult) if dr[0] in ["cloth", "scrap"] else 1.0)
 		if Game.rng.randf() < ch:
@@ -1492,11 +1498,12 @@ func update_bleeding(dt: float) -> void:
 func spawn_map_enemies() -> void:
 	var m: GameMap = Game.map
 	if m.mine:
+		if m.has_meta("camp_note") and str(m.get_meta("camp_note")) != "": Game.toast(str(m.get_meta("camp_note")), "", "warn")      # Dec 7
 		for s in m.spawns:
 			var en := spawn_enemy(s.type, s.x, s.y, {"hp_mult": float(s.get("power", 1.0))})
 			if s.has("power"):      # deeper bands: tougher, and tinted so they look different
 				en.dmg_mult = float(s.power)
-				en.tint = str(s.tint)
+				if s.has("tint"): en.tint = str(s.tint)
 	if m.id == "mountain" and int(Game.state.time) >= 1200:
 		spawn_night_infected()
 	if not m.foes.is_empty():

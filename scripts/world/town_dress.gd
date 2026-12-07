@@ -53,7 +53,7 @@ static func dress(m: GameMap) -> void:
 	if m.id != "town":
 		return
 	_npc_spots()
-	m.layout = "town_v4"      # v2 front walks and thinner planting (Nov 21); v3 flower boxes on the square (Nov 22); v4 woodpiles by the watch fires (Dec 2)
+	m.layout = "town_v5"      # v2 front walks and thinner planting (Nov 21); v3 flower boxes on the square (Nov 22); v4 woodpiles by the watch fires (Dec 2); v5 lawns on the square (Dec 7)
 	var r := RandomNumberGenerator.new()
 	r.seed = 0x7a11d5
 	_walls(m)
@@ -67,6 +67,7 @@ static func dress(m: GameMap) -> void:
 		_yard(m, st, r)
 	_square(m)
 	_survival(m)
+	_lawns(m, r)
 	_gardens(m, r)
 	_sprinkle(m, r)
 
@@ -115,6 +116,7 @@ static func _home(m: GameMap, kind: String, dx: int, by: int, text: String, idx 
 		st.idx = idx
 		st.warp = {"to": "thome_%d" % idx, "tx": 6, "ty": 9, "dir": "up", "hours": [OPEN, CLOSE], "closed_text": text}
 	m.add_structure(st)
+	if MapScale.PORCHES.has(kind): MapScale.porch(m, st)
 	return st
 
 ## The inside of every home in town, built from the district house layouts but lived in: nothing to search
@@ -150,7 +152,7 @@ static func resident(idx: int) -> Array:
 	return RESIDENTS[idx] if idx >= 0 and idx < RESIDENTS.size() else ["Someone", ["Hello."]]
 
 static func _yard(m: GameMap, st: Dictionary, r: RandomNumberGenerator) -> void:
-	var x := int(st.x); var w := int(st.w); var dx := int(st.door_x); var by := int(st.door_y)
+	var x := int(st.x); var w := int(st.w); var dx := int(st.door_x); var by := int(st.get("step_y", int(st.door_y) + 1)) - 1
 	# the yard: a mailbox by the path, flowers along the front, sometimes a shed round the side
 	if not _prop(m, dx + 3, by + 1, "mailbox"): _prop(m, dx - 2, by + 1, "mailbox")
 	var fl := "flower_bed" if r.randf() < 0.5 else "flower_patch"
@@ -182,6 +184,63 @@ static func _square(m: GameMap) -> void:
 		_prop(m, dx - 3, dy + 1, "planter")      # flower boxes (Serene Village) beside the topiaries
 		_prop(m, dx + 4, dy + 1, "planter")
 
+## Dec 7 (Daniel: "lets add some more greenery/detail to the town again. there is so much stone"): little lawns set
+## into the wide paved squares, each with a shade tree, a shrub and flowers, rounded at the corners. Only where a
+## lawn and a tile of paving all round it fit with nothing else there, so walkways and stalls stay open.
+static func _lawns(m: GameMap, r: RandomNumberGenerator) -> void:
+	var cands := []
+	for y in range(3, m.h - 9):
+		for x in range(3, m.w - 9):
+			cands.append(Vector2i(x, y))
+	# the same lawns every time (r is seeded), in a shuffled order so they don't all crowd one corner
+	for i in range(cands.size() - 1, 0, -1):
+		var j := r.randi_range(0, i)
+		var t = cands[i]; cands[i] = cands[j]; cands[j] = t
+	var placed := []
+	# big lawns first (5 x 4), then smaller ones (4 x 3) in the gaps, each with a paved tile all round it
+	for sz: Vector2i in [Vector2i(5, 4), Vector2i(4, 3)]:
+		for c: Vector2i in cands:
+			if placed.size() >= 18: break
+			if placed.any(func(p): return c.x < p.x + p.z + 2 and p.x < c.x + sz.x + 2 and c.y < p.y + p.w + 2 and p.y < c.y + sz.y + 2): continue
+			if not _pave_free(m, c.x, c.y, sz.x, sz.y) or not _ring_open(m, c.x - 1, c.y - 1, sz.x + 2, sz.y + 2): continue
+			for yy in range(c.y, c.y + sz.y):
+				for xx in range(c.x, c.x + sz.x):
+					var corner: bool = (xx == c.x or xx == c.x + sz.x - 1) and (yy == c.y or yy == c.y + sz.y - 1)
+					if not corner: m.set_tile(xx, yy, "grass")
+			var mid := Vector2i(c.x + sz.x / 2, c.y + sz.y - 2)
+			for tp in [Vector2i(0, 0), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, -1), Vector2i(1, -1)]:
+				var tt: Vector2i = mid + tp
+				if tt.y <= c.y: continue
+				if m.get_obj(tt.x, tt.y) == null and m.get_obj(tt.x, tt.y - 1) == null and not _spots.has(tt):
+					m.add_obj(tt.x, tt.y, "tree", {"v": r.randi() % 4})
+					break
+			_prop(m, c.x + 1, c.y + sz.y - 2, "shrub") if r.randf() < 0.5 else _prop(m, c.x + sz.x - 2, c.y + sz.y - 2, "shrub")
+			_prop(m, c.x + 1, c.y + 1 if sz.y > 3 else c.y, "flower_patch")
+			_prop(m, c.x + sz.x - 2, c.y, "flower_patch")
+			placed.append(Vector4i(c.x, c.y, sz.x, sz.y))
+	m.set_meta("lawns", placed.size())
+
+static func _ring_open(m: GameMap, x: int, y: int, w: int, h: int) -> bool:
+	for yy in range(y, y + h):
+		for xx in range(x, x + w):
+			if yy != y and yy != y + h - 1 and xx != x and xx != x + w - 1: continue
+			if not m.in_bounds(xx, yy) or str(m.tile_at(xx, yy)) != "pave" or _structure_at(m, xx, yy) != null: return false
+			# keep clear of the big pieces (the statue, the fountain, stalls): a lawn crowding them looks cramped
+			var o = m.objects.get(GameMap.k(xx, yy))
+			if o != null and (str(o.type) == "part" or int(o.get("w", 1)) > 1 or int(o.get("h", 1)) > 1): return false
+	return true
+
+## Paving that can be grassed over: no building, doorstep or doorway. Lamp posts, benches and the like can stay
+## (they stand on the lawn); the tree goes in only where the middle is clear.
+static func _pave_free(m: GameMap, x: int, y: int, w: int, h: int) -> bool:
+	for yy in range(y, y + h):
+		for xx in range(x, x + w):
+			if not m.in_bounds(xx, yy) or str(m.tile_at(xx, yy)) != "pave": return false
+			if _structure_at(m, xx, yy) != null or _door_step(m, xx, yy): return false
+			for wp in m.warps:
+				if absi(xx - int(wp.x)) < 3 and absi(yy - int(wp.y)) < 3: return false
+	return true
+
 ## ---------------------------------------------------------------- a town surviving together
 ## Watch fires and notices at the gates, a ration depot on the square (Townsfolk queue at it), communal
 ## garden beds (Townsfolk tend them) and a militia drill yard with targets (Townsfolk drill there).
@@ -199,9 +258,12 @@ static func _survival(m: GameMap) -> void:
 		if fp.x >= 0:      # Dec 2: a stack of firewood beside every fire
 			for side in [Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, -2), Vector2i(2, 1)]:
 				if _prop(m, fp.x + side.x, fp.y + side.y, "firewood_pile", 1, 1, true): break
-	for n in NOTICES:
+	for ni in NOTICES.size():
+		var n: Array = NOTICES[ni]
 		var at := _prop_near(m, int(n[0]), int(n[1]), "notice_board", 1, 1, true)
-		if at.x >= 0: m.get_obj(at.x, at.y).text = str(n[2])
+		if at.x >= 0:
+			m.get_obj(at.x, at.y).text = str(n[2])
+			m.get_obj(at.x, at.y).v = ni % 4      # Dec 7: each board a different LimeZu signboard
 	# the ration depot, on the square south-west of the crossroads
 	var st := _prop_near(m, 44, 43, "ration_stall", 4, 1, true, 3)
 	if st.x >= 0:
@@ -308,7 +370,7 @@ const WALK_ON := ["grass", "dirt", "pave", "road", "bridge"]
 static func _walks(m: GameMap) -> void:
 	for st in m.structures:
 		if not st.has("door_x"): continue
-		var start := Vector2i(int(st.door_x), int(st.door_y) + 1)
+		var start := Vector2i(int(st.door_x), int(st.get("step_y", int(st.door_y) + 1)))
 		var path := _walk_path(m, start)
 		for c in path:
 			for t in [c, c + Vector2i(1, 0)]:
@@ -421,7 +483,7 @@ static func _npc_spots() -> void:
 ## The two tiles out from a door (and the tile either side) stay open.
 static func _door_step(m: GameMap, x: int, y: int) -> bool:
 	for st in m.structures:
-		var dx := int(st.door_x); var dy := int(st.door_y)
+		var dx := int(st.door_x); var dy := int(st.get("step_y", int(st.door_y) + 1)) - 1
 		if x >= dx - 1 and x <= dx + 2 and y > dy and y <= dy + 2:
 			return true
 	return false

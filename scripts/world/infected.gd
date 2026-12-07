@@ -13,7 +13,9 @@ func _init(world) -> void:
 static func make_look(type: String, rng: RandomNumberGenerator) -> Dictionary:
 	var d: Dictionary = Data.enemies[type]
 	if d.get("human", false):
-		return Raiders.make_look(type, rng)
+		var hl: Dictionary = Raiders.make_look(type, rng)
+		if d.get("grimy", false): hl.grimy = true      # Dec 7: the mine's survivors
+		return hl
 	var L: Dictionary = d.get("looks", {})
 	var look: Dictionary = d.get("look", {}).duplicate(true)
 	if look.is_empty():

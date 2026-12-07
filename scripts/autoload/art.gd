@@ -1054,7 +1054,7 @@ func obj_override(o: Dictionary, season: String) -> Dictionary:
 			names = ["trees/%s_%s.png" % [pn, season], "trees/pine_%s.png" % season, "trees/pine.png"]
 		"rock":
 			var pal_name: String = str(o.get("palette", "field"))
-			if pal_name != "field": names = ["objects/rock_%s_%d.png" % [pal_name, v % 2]]
+			if pal_name != "field": names = ["objects/rock_%s_%d.png" % [pal_name, v % 6], "objects/rock_%s_%d.png" % [pal_name, v % 2], "objects/rock_upper_%d.png" % (v % 2)]
 			else: names = ["objects/rock.png" if v % 2 == 0 else "objects/rock2.png", "objects/rock.png"]
 		"ore_rock": names = ["objects/ore_rock_%s.png" % str(o.get("ore", "")), "objects/ore_rock.png"]
 		"geode_rock": names = ["objects/geode_rock.png"]

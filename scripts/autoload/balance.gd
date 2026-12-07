@@ -245,7 +245,12 @@ var mining := {
 	"depth_hp_step": 0.5,
 	"rock_hp": 3.0, "ore_hp": 4.0, "gem_hp": 5.0, "geode_hp": 4.0,          # a lift on floor 1 and every 10th floor
 	"max_floor_phase1": 100,   # the bottom of the mine (floors 21-100 added Nov 21)
-	"loot_boxes": [1, 3],      # small loot boxes per floor, on your first visit to that floor each day
+	"loot_boxes": [0, 1],      # small loot boxes per floor, on your first visit to that floor each day (Dec 7: was 1-3)
+	# Dec 7 (Daniel: gems and Unusual Stones far too easy to find): no more rocks that always hold a stone; any rock
+	# can give one instead (this chance on floor 1, rising a little with depth, at most stone_chance_max), and gem
+	# rocks are a third as common as the bands list them
+	"stone_chance": 0.012, "stone_chance_per_floor": 0.0003, "stone_chance_max": 0.035, "gem_mult": 0.2, "geodes": false,
+	"supply_crate": [0.06, 0.004, 0.3],      # chance of an old supply crate: base + per floor, at most
 }
 
 var friendship := {

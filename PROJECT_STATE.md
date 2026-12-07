@@ -1587,6 +1587,45 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
 - Test `run_charextras` (every pose of the new pieces draws; with CHAR_GRID=<png> it saves a picture sheet of them).
   Full run 549 / 549.
 
+
+### Dec 7 evening: kids at play, people in the mine, rarer finds, mine dressing, signboards (Daniel's 14:03 list)
+- Kids at play (`Townsfolk` role "play", `_play_group`): one group of four kids on an open patch in town by day
+  (8 am to 6:30 pm). Every 16 to 24 s they switch game: tag (the "it" kid chases, "Tag! You're it!"), pretend
+  zombies (one shuffles at them saying "Braaains!", some hold toy guns and go "Pew! Pew!", a caught kid becomes the
+  zombie), ball (two throw a ball in an arc, `WorldView._draw_play_ball`, two watch), toy soldiers (a line marching a
+  square, then "Ready... aim... fire!"). Toy guns: `art/held/toy_gun.png`, `toy_gun_blue.png`, held lower for kids.
+- People in the mine (`scripts/world/mine_folk.gd`, `MineFolk`): survivor camps from floor 3 (13% of floors to 20,
+  8% deeper), never on floor 1 or boss floors. A camp is a 5 x 6 clearing: fire or cookpot (lit), tent or bedrolls,
+  washing on a line, bottles and rope, a backpack or tire, and a supply crate stash. 2 to 4 people: Scavengers
+  (melee) and the odd Scav Gunner with a cheap pistol. Past floor 20, 12% of floors are a survivor hold: 2 or 3
+  camps with Veterans, Riflemen and a Scav Boss (shotgun), and far fewer infected. A toast names it on arrival.
+- New infected: Miner (a dead worker, drops coal and ore) and Bloater (big, slow, bursts into acid when killed).
+- Rarer finds (`Balance.mining`): no more rocks that always hold an Unusual Stone; any mine rock or plain ore rock
+  has a small chance (1.2%, up 0.03% a floor, max 3.5%). Gem rocks at 0.2 of before. Loot boxes 0 or 1 a floor.
+  Yellow hard hats are rare in the dressing now (picks, shovels and bottles instead); old supply crates now and then.
+- Mine dressing (`tools/mine_extras_art.py`): six rock looks per palette, LimeZu mounds, puddles, rope, bottles,
+  pipes, boards, barrels, logs, tires. The glowing blue crystals are light fixtures, not gems.
+- Town notice boards use the LimeZu camping signboards (`objects/notice_board_0-3.png`, a different one per board).
+- Town ledger on the square: LimeZu's museum lectern with an open book (Museum single 132).
+- Later the same afternoon (Daniel's follow-ups):
+  - Music (`Soundscape`): fight music no longer starts for one infected noticing you. It needs a boss, a pack (2
+    attackers, 3 in the mine) or being chased for a while (4 s, 10 s in the mine), and holds 12 s after the last
+    attacker. Leaving a playlist remembers the track and where it was; coming back within 3 minutes carries on
+    from there (`_resume`). Daniel's looped tracks now play 4 to 5.5 minutes before the quiet gap (`LOOPED`).
+    Before this, every fight flip picked a new random track, which is what made the mine switch 4 or 5 times.
+  - Splintered Club: redrawn by hand (`tools/club_art.py`): a broken table leg with a rag grip, a crack, a bent
+    nail and splintered end, in the Weapons_v14 bat's palette (`art/icons/club.png`, `art/held/club.png`). No
+    pack had a club.
+  - Lawns on the town squares (`TownDress._lawns`, layout `town_v5`): 5 x 4 and 4 x 3 patches of grass set into
+    the paving with a tree, a shrub and wildflowers, only where paving runs all round (6 in town now).
+  - Walking behind buildings (`GameMap._open_around`): the back 2 to 4 rows of a building with a picture (about 30%
+    of its height) are open ground under the overhanging roof, and side columns the picture covers less than 6
+    px of are open too. When you're behind one, a round hole opens in it around you (`WorldView._draw_building`,
+    radius 30 px, opening over about a fifth of a second); tall objects you're behind (trees, posts) fade to 45%.
+  - Porches (`MapScale.PORCHES`, `MapScale.porch`): house_a, house_b, home_v3, home_v5. The gap in the railing
+    (the door's column and one either side, bottom two rows) is walkable and the door warp is 2 rows up, in the
+    wall at the back of the porch. On the porch you're drawn in front of the house.
+- Tests: `run_dec7c` (9 checks); the fight-music check in `run_audio` rewritten for the new rules.
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).
 1. Terrain with height: done Nov 22 (two passes, see above).

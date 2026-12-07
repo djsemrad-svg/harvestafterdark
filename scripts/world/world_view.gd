@@ -304,7 +304,13 @@ func _draw() -> void:
 	for st in m.structures:
 		if st.x * 16 > c.x + vs.x or (st.x + st.w) * 16 < c.x or st.y * 16 > c.y + vs.y or (st.y + st.h) * 16 < c.y - 10:
 			continue
-		sorted.append([(st.y + st.h) * 16 - 1, 2, st])
+		var sk: float = (st.y + st.h) * 16 - 1
+		# Dec 7: on a porch (inside the footprint, in front of the back rows) you stand in front of the house
+		if Game.map == m and st.get("porch", false):
+			var pt: Vector2i = Vector2i(int(Game.player.pos.x / 16), int(Game.player.pos.y / 16))
+			if pt.x >= st.x and pt.x < st.x + st.w and pt.y >= st.y + GameMap.back_rows(st) and pt.y < st.y + st.h:
+				sk = Game.player.pos.y - 0.5
+		sorted.append([sk, 2, st])
 	if Game.screen == "game" and Game.map == m:
 		for id in Game.npcs:
 			var n: Dictionary = Game.npcs[id]
@@ -343,7 +349,7 @@ func _draw() -> void:
 				var bst: Dictionary = it[2]
 				var bx: float = float(bst.art_x) if bst.has("art_x") and Art.building_override(bst) != null else bst.x * 16 + (bst.w * 16 - bt.get_width()) / 2
 				var drop: int = int(bst.get("art_drop", 0)) if bst.has("art_x") and Art.building_override(bst) != null else 0
-				draw_texture(bt, Vector2(bx, (bst.y + bst.h) * 16 - bt.get_height() + drop))
+				_draw_building(bst, bt, Vector2(bx, (bst.y + bst.h) * 16 - bt.get_height() + drop), m)
 				if Livestock.ANIMAL_COL.has(bst.kind) and Art.building_override(bst) != null:
 					var at: Vector2i = Game.animal_door_tile(bst)
 					draw_texture(Art.animal_hatch(bst.kind, bool(bst.get("door_open", false))), Vector2(at.x * 16 + 2, at.y * 16 + 4))
@@ -370,6 +376,7 @@ func _draw() -> void:
 				_draw_char(f.look, f.pos, f.dir, int(fa[1]), 1.0, str(fa[0]))
 				if f.has("gun") and f.dir != "up": _draw_folk_gun(f)
 				_draw_emote(f, 32)
+				if f.get("group") is Dictionary and is_same(f.group.kids[0], f) and str(f.group.game) == "ball": _draw_play_ball(f.group)
 			7:
 				var a: Dictionary = it[2][0]
 				var r: Dictionary = it[2][1]
@@ -785,6 +792,7 @@ func _draw_folk_gun(f: Dictionary) -> void:
 	if tex == null: return
 	var flip: bool = f.dir == "left"
 	var hand: Vector2 = f.pos + {"down": Vector2(0, -10), "up": Vector2(1, -12), "left": Vector2(-3, -11), "right": Vector2(3, -11)}[f.dir]
+	if f.get("look", {}).get("child", false): hand.y += 4      # Dec 7: kids are shorter
 	var ang: float = {"down": -0.9, "up": -0.9, "left": 0.55, "right": -0.55}[f.dir]
 	draw_set_transform(hand.round(), ang, Vector2(-1, 1) if flip else Vector2.ONE)
 	draw_texture(tex, Vector2(-roundf(tex.get_width() / 2.0), -roundf(tex.get_height() / 2.0)))
@@ -829,7 +837,8 @@ func _draw_obj(o: Dictionary, m: GameMap, e: Dictionary) -> void:
 		o.shake -= get_process_delta_time()
 		if o.shake <= 0:
 			o.erase("shake")
-	draw_texture(sp.tex, Vector2(int(o.x) * 16 + sp.ox + sx, int(o.y) * 16 + sp.oy))
+	var opos := Vector2(int(o.x) * 16 + sp.ox + sx, int(o.y) * 16 + sp.oy)
+	draw_texture(sp.tex, opos, _see_through(Rect2(opos, sp.tex.get_size()), (int(o.y) + int(o.get("h", 1))) * 16, m))
 	var dtop = m.dress_top.get(GameMap.k(int(o.x), int(o.y)))
 	if dtop != null:      # Dresser (Dec 2): something set down on a table, counter or desk
 		var tt: Texture2D = Art.override("decor/%s.png" % dtop.n)
@@ -1960,3 +1969,59 @@ func _fall_spray(m: GameMap, x0: int, y0: int, x1: int, y1: int) -> void:
 			var ph2 := fmod(t * (0.9 + h2 * 0.6) + h2 * 4.0, 1.0)
 			var lift := sin(ph2 * PI) * (6.0 + h2 * 5.0)
 			draw_rect(Rect2(Vector2(base.x + 2 + int(h2 * 12) + int(ph2 * 3), base.y + 1 - lift), Vector2(1, 1)), Color(0.92, 0.97, 1.0, 0.85 * (1.0 - ph2 * 0.5)))
+
+## Dec 7: the kids' ball, in an arc between the two throwing it, with its shadow on the ground.
+func _draw_play_ball(g: Dictionary) -> void:
+	var bl: Dictionary = g.ball
+	if bl.is_empty(): return
+	var a: Vector2 = g.kids[int(bl.from)].pos
+	var b: Vector2 = g.kids[int(bl.to)].pos
+	var u: float = clampf(float(bl.u), 0.0, 1.0)
+	var ground: Vector2 = a.lerp(b, u)
+	var p: Vector2 = ground + Vector2(0, -10.0 - sin(u * PI) * 16.0)
+	draw_circle(ground + Vector2(0, -1), 2.0, Color(0, 0, 0, 0.25))
+	draw_circle(p.round(), 2.0, Color("#3a72c8"))
+	draw_rect(Rect2(p.round() + Vector2(-1, -1), Vector2(1, 1)), Color("#cfe2ff"))
+
+## ---------------------------------------------------------------- seeing yourself behind things (Dec 7)
+## Daniel: "if its because you'll lose visual of the player character ... temporarily making the obstacle see
+## through". A building you walk behind gets a round hole in its roof around you that opens out over a moment
+## (and closes again after), like LimeZu's zoo huts; a tall tree or post you're behind fades.
+const CUT_R := 30.0
+var _cuts := {}         # building -> the hole's radius now
+
+## Is the player standing behind something drawn in this rectangle, whose base is at base_y?
+func _behind(r: Rect2, base_y: float, m: GameMap) -> bool:
+	if Game.screen != "game" or Game.map != m or Game.state.is_empty(): return false
+	var pp: Vector2 = Game.player.pos
+	return pp.y < base_y - 2 and r.grow(-2).intersects(Rect2(pp + Vector2(-5, -24), Vector2(10, 22)))
+
+func _see_through(r: Rect2, base_y: float, m: GameMap) -> Color:
+	if r.size.y < 34 or r.size.x < 20: return Color.WHITE
+	return Color(1, 1, 1, 0.45) if _behind(r, base_y, m) else Color.WHITE
+
+func _draw_building(st: Dictionary, bt: Texture2D, at: Vector2, m: GameMap) -> void:
+	var key := "%s|%d|%d" % [m.id, int(st.x), int(st.y)]
+	var size := bt.get_size()
+	var base_y: float = (st.y + st.h) * 16
+	var want := CUT_R if _behind(Rect2(at, size), base_y - (int(st.h) - GameMap.back_rows(st)) * 16 + 16, m) else 0.0
+	var r: float = move_toward(float(_cuts.get(key, 0.0)), want, get_process_delta_time() * CUT_R * 5.0)
+	if r <= 0.5:
+		_cuts.erase(key)
+		draw_texture(bt, at)
+		return
+	_cuts[key] = r
+	var c: Vector2 = (Game.player.pos + Vector2(0, -12) - at).round()
+	var y0 := clampi(int(c.y - r), 0, int(size.y)); var y1 := clampi(int(c.y + r) + 1, 0, int(size.y))
+	if y0 > 0: draw_texture_rect_region(bt, Rect2(at, Vector2(size.x, y0)), Rect2(0, 0, size.x, y0))
+	if y1 < int(size.y): draw_texture_rect_region(bt, Rect2(at + Vector2(0, y1), Vector2(size.x, size.y - y1)), Rect2(0, y1, size.x, size.y - y1))
+	# the rows the hole crosses, two pixels at a time: what's left and right of it
+	var yy := y0
+	while yy < y1:
+		var hgt := mini(2, y1 - yy)
+		var dy: float = float(yy) + hgt * 0.5 - c.y
+		var half: float = sqrt(maxf(0.0, r * r - dy * dy))
+		var lx := clampf(round(c.x - half), 0, size.x); var rx := clampf(round(c.x + half), 0, size.x)
+		if lx > 0: draw_texture_rect_region(bt, Rect2(at + Vector2(0, yy), Vector2(lx, hgt)), Rect2(0, yy, lx, hgt))
+		if rx < size.x: draw_texture_rect_region(bt, Rect2(at + Vector2(rx, yy), Vector2(size.x - rx, hgt)), Rect2(rx, yy, size.x - rx, hgt))
+		yy += hgt

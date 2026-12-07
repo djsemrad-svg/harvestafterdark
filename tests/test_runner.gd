@@ -619,7 +619,7 @@ func run_all() -> void:
 			use("pickaxe")
 		ladder = mm.get_obj(hx, hy)
 		if ladder != null: W.interact_object(ladder)
-	check("Mine: floors contain stone, ore, geodes; ladder leads deeper; deepest tracked", rocks > 50 and ores > 5 and geodes > 1 and ladder != null and ladder.type == "ladder_down" and G.map.floor_n == 2 and int(G.state.mine.deepest) == 2, "rocks=%d ores=%d geodes=%d floor=%d" % [rocks, ores, geodes, G.map.floor_n])
+	check("Mine: floors contain stone and ore (no stone-only geode rocks since Dec 7); ladder leads deeper; deepest tracked", rocks > 50 and ores > 5 and geodes == 0 and ladder != null and ladder.type == "ladder_down" and G.map.floor_n == 2 and int(G.state.mine.deepest) == 2, "rocks=%d ores=%d geodes=%d floor=%d" % [rocks, ores, geodes, G.map.floor_n])
 
 	G.change_map("mine", 0, 0, "down", {"floor": 3})
 	G.change_map("mine", 0, 0, "down", {"floor": 10})
@@ -1331,6 +1331,7 @@ func run_all() -> void:
 	await run_dec7b()
 	run_music2()
 	run_charextras()
+	run_dec7c()
 
 	# ---------- title screens render
 	G.quit_to_title()
@@ -3990,6 +3991,117 @@ func run_audio2() -> void:
 		fair.has("ocean_shore") and rough.has("sea_storm") and not rough.has("sea") and gen_night.has("power_hum") and bank.has("river_bank"),
 		"fair=%s rough=%s gen=%s bank=%s" % [fair.keys(), rough.keys(), gen_night.keys(), bank.keys()])
 
+## Dec 7 evening: kids at play, survivors and new infected in the mine, rarer finds, mine dressing
+func run_dec7c() -> void:
+	var G = Game
+	start("adventure", 2)
+	# kids at play in town
+	G.state.time = 600
+	at("town", 26, 17)
+	Townsfolk.refresh(G.map)
+	var ok_group: bool = not Townsfolk.groups.is_empty() and Townsfolk.groups[0].kids.size() == 4
+	var moved := false
+	var games := {}
+	if ok_group:
+		var g: Dictionary = Townsfolk.groups[0]
+		var p0: Vector2 = g.kids[1].pos
+		for i in 900:
+			Townsfolk.update(0.05)
+			games[str(g.game)] = true
+			if i == 300: g.t = 0.0
+			if i == 600: g.t = 0.0
+		moved = g.kids[1].pos.distance_to(p0) > 4.0 or g.kids[2].pos.distance_to(p0) > 4.0
+	check("Kids (Dec 7): four play together in town, running about and switching games (tag, zombies, ball, toy soldiers)",
+		ok_group and moved and games.size() >= 2 and ResourceLoader.exists("res://art/held/toy_gun.png"), "games=%s moved=%s" % [games.keys(), moved])
+	# the mine
+	var camps := 0
+	var holds := 0
+	var geodes := 0
+	var gems := 0
+	var rocks := 0
+	var looks := {}
+	var humans := 0
+	var boxes := 0
+	var new_infected := {}
+	for fl in range(3, 64):
+		var m: GameMap = MapBuilder.mine_floor(fl, int(G.state.seed), int(G.state.day), 0)
+		var note := str(m.get_meta("camp_note", ""))
+		if note != "": camps += 1
+		if "made this floor" in note: holds += 1
+		for k in m.objects:
+			var o: Dictionary = m.objects[k]
+			if o.type == "geode_rock": geodes += 1
+			if o.type == "rock": rocks += 1; looks[int(o.get("v", 0)) % 6] = true
+			if o.type == "ore_rock" and Data.items.get(str(o.ore), {}).get("cat", "") in ["gem", "mineral"]: gems += 1
+			if o.type in ["mine_loot_box"]: boxes += 1
+		for sp in m.spawns:
+			if Data.enemies[str(sp.type)].get("human", false): humans += 1
+			if str(sp.type) in ["miner", "bloater"]: new_infected[str(sp.type)] = true
+	check("Mine (Dec 7): no rocks that always hold a stone, rocks in six looks, gem rocks rare, few loot boxes",
+		geodes == 0 and looks.size() == 6 and gems < rocks / 40 and boxes <= 61, "geodes=%d gems=%d rocks=%d looks=%d boxes=%d" % [geodes, gems, rocks, looks.size(), boxes])
+	check("Mine (Dec 7): survivors camp on some floors (and hold some deep ones); Miners and Bloaters among the infected",
+		camps >= 2 and humans >= 4 and new_infected.has("miner") and new_infected.has("bloater"), "camps=%d holds=%d humans=%d new=%s" % [camps, holds, humans, new_infected.keys()])
+	# a Bloater bursts into acid; scavengers are people
+	G.change_map("mine", 0, 0, "down", {"floor": 12, "silent": true})
+	G.enemies.clear()
+	var fires0: int = G.fires.size()
+	var bl: Dictionary = W.spawn_enemy("bloater", int(G.player.pos.x / 16) + 3, int(G.player.pos.y / 16))
+	W.kill_enemy(bl)
+	var acid: bool = G.fires.size() > fires0 and str(G.fires[G.fires.size() - 1].kind) == "acid"
+	var sc: Dictionary = W.spawn_enemy("scav_shooter", int(G.player.pos.x / 16) + 4, int(G.player.pos.y / 16))
+	check("Mine (Dec 7): a Bloater bursts into acid; mine survivors are people (grimy, no bites)", acid and sc.look.get("grimy", false) and Data.enemies.scav_shooter.human, "acid=%s" % acid)
+	G.enemies.clear()
+	# any rock can give an Unusual Stone, rarely
+	var got := 0
+	var rr: RandomNumberGenerator = G.rng
+	for i in 400:
+		var rk: Dictionary = G.map.add_obj(1, 1, "rock", {"palette": "lower"})
+		var before: int = G.map.drops.size()
+		W.break_object(rk)
+		for d in G.map.drops.slice(before):
+			if str(d.id).contains("unusual_stone"): got += 1
+		G.map.drops.clear()
+	check("Unusual Stones (Dec 7): any mine rock can give one, rarely (about 1 in 60 up here)", got >= 1 and got <= 20, "%d in 400 rocks" % got)
+	check("Town notice boards use the LimeZu signboards", ResourceLoader.exists("res://art/objects/notice_board_0.png"))
+	# Dec 7: walking behind buildings, porches, lawns on the square
+	at("town", 26, 17)
+	var m: GameMap = G.map
+	var behind_ok := 0
+	var front_solid := 0
+	var porch_ok := 0
+	var porches := 0
+	for st in m.structures:
+		if Art.building_override(st) == null: continue
+		if not m.is_solid(int(st.x) + int(st.w) / 2, int(st.y)): behind_ok += 1
+		if m.is_solid(int(st.x) + int(st.w) / 2, int(st.y) + int(st.h) - 1) or int(st.x) + int(st.w) / 2 == int(st.door_x): front_solid += 1
+		if st.get("porch", false):
+			porches += 1
+			var dx: int = int(st.door_x); var bot: int = int(st.y) + int(st.h) - 1
+			var door_wp = null
+			for wp in m.warps:
+				if wp.get("door", false) and int(wp.x) == dx and int(wp.y) == int(st.door_y): door_wp = wp
+			if (door_wp != null or not st.has("warp")) and int(st.door_y) == bot - 2 and not m.is_solid(dx, bot) and not m.is_solid(dx, bot - 1) and not m.is_solid(dx - 1, bot): porch_ok += 1
+	var lawns := 0
+	for k in m.objects:
+		var o: Dictionary = m.objects[k]
+		if o.type == "tree" and str(m.tile_at(int(o.x), int(o.y))) == "grass" and (str(m.tile_at(int(o.x), int(o.y) - 3)) == "pave" or str(m.tile_at(int(o.x), int(o.y) - 2)) == "pave"): lawns += 1
+	check("Buildings (Dec 7): you can walk along their backs (the roof opens over you), fronts stay solid; porch houses let you walk up to the door",
+		behind_ok >= 15 and front_solid >= 15 and porches >= 3 and porch_ok == porches, "behind=%d front=%d porches=%d/%d" % [behind_ok, front_solid, porch_ok, porches])
+	check("Town square (Dec 7): little lawns with trees set into the paving", int(m.get_meta("lawns", 0)) >= 4 and lawns >= 3, "%d lawns, %d with trees" % [int(m.get_meta("lawns", 0)), lawns])
+	# walk into a porch house from the bottom of its steps
+	var ph = null
+	for st in m.structures:
+		if st.get("porch", false) and st.has("warp"): ph = st; break
+	var entered := false
+	if ph != null:
+		G.player.pos = Vector2(int(ph.door_x) * 16 + 8, (int(ph.y) + int(ph.h)) * 16 + 10)
+		W.test_input = Vector2(0, -1)
+		for i in 120:
+			W.update_player(0.05)
+			if G.map.id != "town": entered = true; break
+		W.test_input = Vector2.ZERO
+	check("Porch (Dec 7): walking up the porch steps takes you in at the front door", ph != null and entered, "entered=%s at %s" % [entered, G.player.pos])
+
 ## Dec 7: LimeZu character pieces (farmer outfits, Exteriors extras, kids)
 func run_charextras() -> void:
 	var G = Game
@@ -4778,7 +4890,7 @@ func run_walkability() -> void:
 	var no_walk := []
 	for st in tm.structures:
 		if not st.has("door_x"): continue
-		var dx := int(st.door_x); var dy := int(st.door_y) + 1
+		var dx := int(st.door_x); var dy := int(st.get("step_y", int(st.door_y) + 1))      # Dec 7: porches step down further out
 		if not str(tm.tile_at(dx, dy)) in ["pave", "road", "sand"]:
 			no_walk.append(str(st.get("kind", "?")))
 	# 2. people block the player
@@ -5028,6 +5140,8 @@ func run_mine_depths() -> void:
 		if str(m.tile_at(m.entry.x, m.entry.y)) != want: tiles_ok = false
 	# loot: boxes appear once a day per floor, the big chest pays once ever
 	G.state.mine.box_days = {}
+	var lb0 = Balance.mining.get("loot_boxes")
+	Balance.mining.loot_boxes = [1, 1]      # Dec 7: boxes are 0 or 1 a floor now; make sure there is one to check
 	var m20: GameMap = MapBuilder.mine_floor(20, int(G.state.seed), int(G.state.day), 1)
 	var boxes := 0
 	var chest = null
@@ -5055,6 +5169,7 @@ func run_mine_depths() -> void:
 	var tough: bool = m100.spawns.size() > 0 and float(m100.spawns[0].get("power", 1.0)) >= 3.0
 	G.change_map("mine", 0, 0, "down", {"floor": 1})
 	var lift1: bool = G.state.mine.lifts.has(1)
+	Balance.mining.loot_boxes = lb0
 	check("Mine depths: every floor has a way down, loot boxes daily, chests once, a legendary chest on 100, lifts on 1 and every 10th, banded stone and tougher infected",
 		no_way.is_empty() and tiles_ok and boxes >= 1 and boxes2 == 0 and chest != null and paid and not chest_again and legend and tough and lift1,
 		"no_way=%s tiles=%s boxes=%d again=%d chest=%s paid=%s chest_again=%s legend=%s tough=%s lift1=%s" % [no_way, tiles_ok, boxes, boxes2, chest != null, paid, chest_again, legend, tough, lift1])
@@ -5632,20 +5747,39 @@ func run_audio() -> void:
 	var district: String = S.pick_list()
 	check("Music fits the place and time: farm by day, night music at night, district music in the districts",
 		str(farm_day).begins_with("farm") and farm_night == "night" and district == "district", "%s %s %s" % [farm_day, farm_night, district])
-	# an infected coming for you brings in the fight music, and it stays a moment after
+	# Dec 7: one infected noticing you doesn't start the fight music; a pack does, and it holds after the last one
+	S.enabled = true
+	S.stop_all()
+	S._process(0.1)
+	var before_track: String = S._track
 	var e: Dictionary = W.spawn_enemy("shambler", int(G.player.pos.x / 16) + 3, int(G.player.pos.y / 16))
 	e.state = "chase"
-	S.enabled = true
+	S._process(0.5)
+	var one: String = S.last_list
+	var e2: Dictionary = W.spawn_enemy("shambler", int(G.player.pos.x / 16) - 3, int(G.player.pos.y / 16))
+	e2.state = "chase"
 	S._process(0.1)
 	var fight: String = S.last_list
 	G.enemies.clear()
-	S._process(1.0)
-	var held: String = S.last_list
 	S._process(5.0)
+	var held: String = S.last_list
+	S._process(8.0)
 	var after: String = S.last_list
+	var resumed: bool = S._track == before_track
+	# in the mine, two chasing you isn't enough
+	G.change_map("mine", 0, 0, "down", {"floor": 5, "silent": true}); G.enemies.clear()
+	S._process(0.1)
+	for k in 2:
+		var e3: Dictionary = W.spawn_enemy("shambler", int(G.player.pos.x / 16) + 2 - k * 4, int(G.player.pos.y / 16))
+		e3.state = "chase"; e3.pos = G.player.pos + Vector2(32 - k * 64, 0)
+	S._process(0.5)
+	var mine2: String = S.last_list
+	G.enemies.clear()
 	S.enabled = false
 	S.stop_all()
-	check("A fight fades in combat music, which holds a few seconds after the last attacker", fight == "combat" and held == "combat" and after == "district", "%s %s %s" % [fight, held, after])
+	check("Fight music (Dec 7): not for one infected, yes for a pack, holds 12 s after, then the same track carries on; in the mine 2 isn't a fight",
+		one == "district" and fight == "combat" and held == "combat" and after == "district" and resumed and mine2 == "mine",
+		"%s %s %s %s resumed=%s mine=%s" % [one, fight, held, after, resumed, mine2])
 	# ambience: rain, birds by day, the night loop, the river near water
 	at("town", 30, 40, "down"); G.enemies.clear()
 	G.state.weather = "rain"; G.state.time = 700

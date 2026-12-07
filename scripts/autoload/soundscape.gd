@@ -33,10 +33,11 @@ const PLAYLISTS := {
 const GAP := {"combat": [0, 0], "boss": [0, 0], "festival": [2, 6], "title": [0, 0], "shop": [4, 10]}
 ## Dec 7: Daniel's tracks are short loops made to repeat: each plays whole loops for about this long (seconds),
 ## then fades out into the usual quiet gap. 0 = keep looping (the title screen).
-const LOOPED := {"title_screen": 0, "spring_1": 150, "spring_2": 150, "spring_3": 150, "summer_1": 150, "summer_2": 150,
-	"summer_3": 150, "fall_1": 150, "fall_2": 150, "fall_3": 150, "fall_4": 150, "winter_1": 150, "winter_2": 150,
-	"winter_3": 150, "winter_4": 150, "town_1": 180, "town_2": 150, "mine_1": 120, "mine_2": 140, "mine_3": 140,
-	"shopping_1": 100, "shopping_2": 100, "ocean_1": 160, "ocean_2": 160}
+## Dec 7 (Daniel: "loop sound tracks for a while longer"): about 4 to 5 minutes each now, the mine's longest.
+const LOOPED := {"title_screen": 0, "spring_1": 260, "spring_2": 260, "spring_3": 260, "summer_1": 260, "summer_2": 260,
+	"summer_3": 260, "fall_1": 260, "fall_2": 260, "fall_3": 260, "fall_4": 260, "winter_1": 260, "winter_2": 260,
+	"winter_3": 260, "winter_4": 260, "town_1": 300, "town_2": 260, "mine_1": 330, "mine_2": 330, "mine_3": 330,
+	"shopping_1": 180, "shopping_2": 180, "ocean_1": 280, "ocean_2": 280}
 ## Town by day: Daniel's town themes, with the season's tracks mixed in
 const TOWN_SEASON := {"spring": ["spring_1", "spring_2", "spring_3"], "summer": ["summer_1", "summer_2", "summer_3"],
 	"autumn": ["fall_1", "fall_2", "fall_3", "fall_4"], "winter": ["winter_1", "winter_2", "winter_3", "winter_4"]}
@@ -44,8 +45,19 @@ var _loop_t := 0.0
 var _out_t := 0.0
 const DEFAULT_GAP := [25, 70]
 const FADE := 2.5               # seconds to fade between playlists
-const COMBAT_TILES := 9.0       # an attacker this close and after you starts the fight music
-const COMBAT_HOLD := 5.0        # seconds the fight music stays after the last attacker
+const COMBAT_TILES := 9.0       # attackers this close and after you can start the fight music
+## Dec 7 (Daniel: the music "switching 4 to 5 times on a single level" in the cave): one zombie noticing you no
+## longer starts the fight music. It takes a real fight: a boss, a pack (2 attackers, 3 in the mine), or being
+## chased for a while (4 s, 10 s in the mine). Once on, it stays until 12 s after the last attacker. Coming back
+## from a fight, or from a short trip somewhere else, picks the track you were hearing back up where it was.
+const COMBAT_HOLD := 12.0
+const FIGHT_PACK := 2
+const FIGHT_PACK_MINE := 3
+const FIGHT_SECS := 4.0
+const FIGHT_SECS_MINE := 10.0
+const RESUME_SECS := 180.0      # how long a track waits to be picked back up
+var _chased_t := 0.0
+var _resume := {}               # playlist -> {track, pos, loop_t, at}
 
 ## Ambience loops and the most each plays at (0-1 of the Ambience bus)
 const AMB := ["rain_calm", "rain_strong", "wind_calm", "wind_forest", "forest_birds", "cicadas", "night",
@@ -162,23 +174,35 @@ func _boss_near() -> bool:
 		if e.get("boss", false) and e.get("hp", 1) > 0 and e.pos.distance_to(Game.player.pos) < 16 * 16: return true
 	return false
 
-## Something is coming for you: an awake attacker close by, or a raid on the farm tonight after 10 pm.
+## Something is coming for you: an awake attacker close by.
 func in_fight() -> bool:
-	if Game.state.is_empty() or Game.map == null: return false
+	return attackers() > 0
+
+## How many awake attackers are close by and after you.
+func attackers() -> int:
+	if Game.state.is_empty() or Game.map == null: return 0
 	var pp: Vector2 = Game.player.pos
+	var n := 0
 	for e in Game.enemies:
 		if e.get("turned", 0.0) > 0 or float(e.get("hp", 1)) <= 0: continue
 		if str(e.get("state", "")) in ["chase", "lunge", "telegraph", "recover", "scream"] and e.pos.distance_to(pp) < COMBAT_TILES * 16:
-			return true
-	return false
+			n += 1
+	return n
 
 # ================================================================ playing
 func _process(dt: float) -> void:
 	if not enabled: return
 	if Game.screen == "game" and not Game.state.is_empty():
-		_combat_t = COMBAT_HOLD if in_fight() else maxf(0.0, _combat_t - dt)
+		var n := attackers()
+		_chased_t = _chased_t + dt if n > 0 else 0.0
+		var mine: bool = Game.map != null and Game.map.mine
+		var real: bool = n > 0 and (_boss_near() or n >= (FIGHT_PACK_MINE if mine else FIGHT_PACK) \
+			or _chased_t >= (FIGHT_SECS_MINE if mine else FIGHT_SECS))
+		if real or (_combat_t > 0.0 and n > 0): _combat_t = COMBAT_HOLD
+		else: _combat_t = maxf(0.0, _combat_t - dt)
 	else:
 		_combat_t = 0.0
+		_chased_t = 0.0
 	var want := pick_list()
 	last_list = want
 	if want != _list:
@@ -235,9 +259,39 @@ func _capped(t: Dictionary) -> Dictionary:
 
 func _switch(want: String) -> void:
 	var prev := _list
+	# remember where the track we're leaving had got to, so it can carry on later
+	if prev != "" and _track != "" and _cur.playing and _out_t <= 0.0:
+		_resume[prev] = {"track": _track, "pos": _cur.get_playback_position(), "loop_t": _loop_t, "at": Time.get_ticks_msec()}
 	_list = want
-	# going into or out of a fight, or between places: fade straight to a new track
+	var r: Dictionary = _resume.get(want, {})
+	_resume.erase(want)
+	if not r.is_empty() and (Time.get_ticks_msec() - int(r.at)) / 1000.0 < RESUME_SECS and _resume_track(r):
+		return
+	# going somewhere new: fade straight to a new track
 	_next(prev != "")
+
+## Pick a remembered track back up where it was, fading in.
+func _resume_track(r: Dictionary) -> bool:
+	var tr := str(r.track)
+	var g: Array = GAP.get(_list, DEFAULT_GAP)
+	var s := _stream("res://audio/music/%s.ogg" % tr, int(g[1]) == 0 or LOOPED.has(tr))
+	if s == null: return false
+	_track = tr
+	_gap = randf_range(float(g[0]), float(g[1]))
+	_out_t = 0.0
+	_loop_t = float(r.loop_t)
+	var at := fmod(float(r.pos), maxf(1.0, s.get_length()))
+	if _cur.playing:
+		_cur = _b if _cur == _a else _a
+		_cur.stream = s
+		_cur.volume_db = -60.0
+		_cur.play(at)
+		_fade_t = FADE
+	else:
+		_cur.stream = s
+		_cur.volume_db = 0.0
+		_cur.play(at)
+	return true
 
 func _next(crossfade: bool) -> void:
 	var names: Array = PLAYLISTS.get(_list, [])
@@ -275,7 +329,7 @@ func _next(crossfade: bool) -> void:
 		_cur.play()
 
 func stop_all() -> void:
-	_a.stop(); _b.stop(); _list = ""; _track = ""
+	_a.stop(); _b.stop(); _list = ""; _track = ""; _resume.clear(); _combat_t = 0.0; _chased_t = 0.0
 
 # ================================================================ ambience
 ## How loud each loop should be here and now (0-1).

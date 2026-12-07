@@ -1459,6 +1459,61 @@ func _ready() -> void:
 		await shot("90_animals")
 		get_tree().quit()
 		return
+	if only == "dec7c":
+		# Dec 7 evening: kids at play, lawns and the ledger on the square, walking behind a house, a porch, a mine camp
+		main.ui.close_all()
+		Game.state.weather = "sun"
+		Game.state.day = 40
+		Game.state.time = 600
+		Game.change_map("town", 26, 17, "down", {"silent": true})
+		Townsfolk.refresh(Game.map)
+		if not Townsfolk.groups.is_empty():
+			var g: Dictionary = Townsfolk.groups[0]
+			g.game = ""
+			while str(g.game) != "ball":
+				g.t = 0.0
+				Townsfolk.update(0.05)
+			for i in 40: Townsfolk.update(0.05)
+			Game.player.pos = g.c + Vector2(0, 40)
+			main.world.view.snap_camera()
+			await frames(20)
+			await shot("kids_ball")
+		var led = null
+		for k in Game.map.objects:
+			if Game.map.objects[k].type == "town_ledger": led = Game.map.objects[k]
+		if led != null:
+			Game.player.pos = Vector2(int(led.x) * 16 + 8, (int(led.y) + 4) * 16 + 12)
+			main.world.view.snap_camera()
+			await frames(20)
+			await shot("square_lawns")
+		# behind a house, then on a porch
+		for st in Game.map.structures:
+			if st.get("porch", false) and st.has("warp"):
+				Game.player.pos = Vector2((int(st.x) + int(st.w) / 2) * 16 + 8, (int(st.y) + 1) * 16 + 12)
+				main.world.view.snap_camera()
+				await frames(40)
+				await shot("behind_house")
+				Game.player.pos = Vector2(int(st.door_x) * 16 + 8, (int(st.door_y) + 1) * 16 + 12)
+				Game.player.dir = "up"
+				main.world.view.snap_camera()
+				await frames(20)
+				await shot("porch")
+				break
+		for fl in range(3, 80):
+			Game.change_map("mine", 0, 0, "down", {"floor": fl, "silent": true})
+			var crate = null
+			for k in Game.map.objects:
+				if Game.map.objects[k].type == "supply_crate" and Game.map.spawns.any(func(sp): return Data.enemies[str(sp.type)].get("human", false)):
+					crate = Game.map.objects[k]
+			if crate != null:
+				Game.enemies = Game.enemies.filter(func(e): return Data.enemies[e.type].get("human", false))
+				for e in Game.enemies: e.state = "asleep"
+				Game.player.pos = Vector2(int(crate.x) * 16 + 40, (int(crate.y) + 7) * 16 + 12)
+				main.world.view.snap_camera()
+				await frames(30)
+				await shot("mine_camp_%d" % fl)
+				break
+		return
 	if only == "tallgrass":
 		# Dec 7: tall grass on the Ridge, the Riverlands and the farm's edge, in summer and autumn; standing in it
 		main.ui.close_all()

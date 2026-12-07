@@ -566,14 +566,16 @@ static func mine_floor(floor_n: int, world_seed: int, day: int, visit: int) -> G
 		if v < band.rock_density:
 			var v2 := r.randf()
 			var o: Dictionary
+			var geo: float = float(band.geode_chance) if MB.get("geodes", true) else 0.0
+			var gem: float = float(band.gem_chance) * float(MB.get("gem_mult", 1.0))
 			if v2 < band.ore_chance:
 				o = m.add_obj(t.x, t.y, "ore_rock", {"ore": weighted(r, band.ores).id, "palette": band.palette, "hp": MB.ore_hp * tough})
-			elif v2 < band.ore_chance + band.geode_chance:
+			elif v2 < band.ore_chance + geo:
 				o = m.add_obj(t.x, t.y, "geode_rock", {"geode": band.geode, "palette": band.palette, "hp": MB.geode_hp * tough})
-			elif v2 < band.ore_chance + band.geode_chance + band.gem_chance:
+			elif v2 < band.ore_chance + geo + gem:
 				o = m.add_obj(t.x, t.y, "ore_rock", {"ore": band.gems[r.randi() % band.gems.size()], "palette": band.palette, "hp": MB.gem_hp * tough})
 			else:
-				o = m.add_obj(t.x, t.y, "rock", {"palette": band.palette, "hp": MB.rock_hp * tough})
+				o = m.add_obj(t.x, t.y, "rock", {"palette": band.palette, "hp": MB.rock_hp * tough, "v": r.randi() % 6})      # Dec 7: six looks
 			rocks.append(o)
 		elif v < band.rock_density + 0.012:
 			m.add_obj(t.x, t.y, "crystal")
@@ -581,7 +583,8 @@ static func mine_floor(floor_n: int, world_seed: int, day: int, visit: int) -> G
 		DeepMine.add_stairs(m, r, tiles)
 	DeepMine.add_loot(m, r)
 	# an old supply crate now and then, more often deeper down
-	if r.randf() < 0.2 + floor_n * 0.02:
+	var SC: Array = Balance.mining.get("supply_crate", [0.2, 0.02, 1.0])
+	if r.randf() < minf(float(SC[2]), float(SC[0]) + floor_n * float(SC[1])):
 		var cands := m.floor_tiles.filter(func(t): return not m.objects.has(GameMap.k(t.x, t.y)) and abs(t.x - entry.x) + abs(t.y - entry.y) > 5)
 		if not cands.is_empty():
 			var ct: Vector2i = cands[r.randi() % cands.size()]
@@ -600,6 +603,11 @@ static func mine_floor(floor_n: int, world_seed: int, day: int, visit: int) -> G
 	if band.has("power"):
 		for sp in m.spawns:
 			if sp.type != "boss_foreman": sp.power = float(band.power); sp.tint = str(band.tint)
+	# Dec 7: survivors camped on this floor (or holding it): MineFolk. They get the band's toughness, not its tint.
+	m.set_meta("camp_note", MineFolk.camp(m, r, entry))
+	if band.has("power"):
+		for sp in m.spawns:
+			if not sp.has("power"): sp.power = float(band.power)
 	return m
 
 ## The lift (Dec 2): a two-tile cage set against the rock face near the ladder, so it stands in the wall like a
@@ -674,9 +682,12 @@ static func _mine_details(m: GameMap, r: RandomNumberGenerator, entry: Vector2i,
 				for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1)]:
 					if m.tile_at(x + d.x, y + d.y).begins_with("mwall"): by_wall = true
 				var peb := "pebbles_grey" if deep else "pebbles"
-				var pool: Array = [peb, peb, "dirt_clods", "floor_gravel"]
-				if worked: pool.append_array(["dirt_pile", "rail_scrap", "rail_broken", "salt_stones"])
-				if worked and r.randf() < 0.25: pool.append_array(["helmet", "pick_lying", "shovel_lying"])
+				var pool: Array = [peb, peb, "dirt_clods", "floor_gravel", "lz_mound_1", "lz_mound_2", "lz_mound_3"]
+				if worked: pool.append_array(["dirt_pile", "rail_scrap", "rail_broken", "salt_stones", "lz_rope", "lz_bottle", "lz_puddle"])
+				# Dec 7 (Daniel: too many yellow work hats): dropped gear is rare now
+				if worked and r.randf() < 0.05: pool.append_array(["helmet"])
+				if worked and r.randf() < 0.12: pool.append_array(["pick_lying", "shovel_lying", "lz_bottles"])
+				if cave: pool.append_array(["lz_moss_1", "lz_moss_2"])
 				if deep: pool.append_array(["puddle", "crystal_scatter"])
 				if cave: pool.append_array(["mushrooms", "mushrooms2", "small_fungi"])
 				if fl > 10 and r.randf() < 0.15: pool.append_array(["skull", "ribs"])
@@ -810,7 +821,9 @@ static func _mine_camp(m: GameMap, r: RandomNumberGenerator, entry: Vector2i) ->
 	var far := m.floor_tiles.filter(func(t): return absi(t.x - entry.x) + absi(t.y - entry.y) > 9 and m.tile_at(t.x, t.y - 1).begins_with("mwall"))
 	for i in r.randi_range(0, 2):
 		if far.is_empty(): break
-		_mine_prop(m, far[r.randi() % far.size()], ["crate", "barrel", "crates", "log"][r.randi() % 4], entry, 1)
+		# Dec 7: fewer crates; old pipes and boards, a tire, a coil of rope (LimeZu Worksite and Camping)
+		var pk: String = ["barrel", "log", "pipes", "boards", "tire", "rope", "crate"][r.randi() % 7]
+		_mine_prop(m, far[r.randi() % far.size()], pk, entry, 2 if pk in ["pipes", "boards"] else 1)
 
 ## Scenery you walk round: boulders, a stone spire, loose stones; a skeleton against the wall now and then.
 static func _mine_scenery(m: GameMap, r: RandomNumberGenerator, entry: Vector2i) -> void:

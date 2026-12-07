@@ -53,6 +53,30 @@ static func fit_to_art(n: Dictionary, s: int) -> void:
 	n.y = maxi(0, bottom - int(n.h))
 	n.h = bottom - int(n.y)
 
+## Dec 7 (Daniel: "The player character cant walk on the porch ... They just enter the building at the stairs"):
+## houses with a front porch. The gap in the railing (a tile either side of the door's column) is open porch you
+## walk up, and the door is in the wall at the back of the porch, this many rows up from the bottom.
+const PORCHES := {"house_a": 3, "house_b": 3, "home_v3": 3, "home_v5": 3}
+
+static func porch(m: GameMap, n: Dictionary) -> void:
+	if n.get("porch", false): return
+	var dx: int = int(n.door_x)
+	var bottom: int = int(n.y) + int(n.h) - 1
+	var door_row: int = bottom - (int(PORCHES[str(n.kind)]) - 1)
+	# the old 2 x 2 doorway at the steps becomes porch floor; the gap in the railing is open
+	for yy in range(door_row + 1, bottom + 1):
+		for xx in range(dx - 1, dx + 2):
+			if m.in_bounds(xx, yy): m.solid_mask[yy * m.w + xx] = 0
+	for wp in m.warps:
+		if wp.get("door", false) and int(wp.x) == dx and int(wp.y) >= door_row and int(wp.y) <= bottom:
+			wp.y = door_row; wp.h = 1; wp.w = 1
+	for xx in range(dx + 1, dx + 2):
+		m.solid_mask[door_row * m.w + xx] = 1
+	m.solid_mask[door_row * m.w + dx] = 0
+	n.door_y = door_row
+	n.porch = true
+	n.step_y = bottom + 1      # the ground at the foot of the porch steps (walks and yards start here)
+
 static func f(map_id: String) -> int:
 	return int(SCALED.get(map_id, 1))
 
@@ -135,6 +159,7 @@ static func upscale(src: GameMap) -> GameMap:
 			for yy in range(int(n.door_y) - (s - 1), int(n.door_y) + 1):
 				for xx in range(int(n.door_x), int(n.door_x) + s):
 					m.solid_mask[yy * m.w + xx] = 0
+		if PORCHES.has(str(n.kind)): porch(m, n)
 	for wp in src.warps:
 		if wp.get("door", false) and door_tiles.has(GameMap.k(int(wp.x), int(wp.y))):
 			continue

@@ -8,7 +8,7 @@ extends RefCounted
 ## Who lives where. "repair" stands at a barricade, sandbag or rubble pile; "guard" at a gate; "chat" in
 ## pairs; "walk" wanders. Camps gather around a campfire.
 const PLACES := {
-	"town": {"repair": 3, "chat": 2, "walk": 3, "kid": 2, "tend": 3, "patrol": 2, "queue": 1, "drill": 1, "fireside": 4},      # plus an armed guard at every road in (TownDress.POSTS)
+	"town": {"repair": 3, "chat": 2, "walk": 3, "kid": 2, "play": 1, "tend": 3, "patrol": 2, "queue": 1, "drill": 1, "fireside": 4},      # plus an armed guard at every road in (TownDress.POSTS)
 	"residential": {"camp": 3},
 	"riverlands": {"camp": 2},
 	# shoppers and patients: they browse the shop floor, away from the counter
@@ -55,6 +55,9 @@ const EMOTES := ["dots", "music", "question", "heart", "dots", "sweat"]
 const ILSE := {"child": true, "skin": "#e8b48f", "mi_body": "kid_2", "mi_eyes": "kid_3", "mi_outfit": "kid_2", "mi_hair": "kid_3_2", "mi_acc": ""}
 const ILSE_LINES := ["Mama says I have to stay where she can see me.", "I'm not scared of the dark. I just don't like it.",
 	"Do you have a dog? I wish I had a dog.", "I drew a picture of the bridge. It's for you, maybe."]
+const PLAY_LINES := ["We're playing zombies! You can be the zombie. You walk like this. Braaains.", "I'm not it! Tag is over. Ball now!",
+	"My gun shoots invisible bullets. Pew! Pew! ...You're dead now.", "When I grow up I'm going to guard the gate like the real guards.",
+	"Catch! ...Aw. You weren't ready."]
 const KID_NAMES := ["Pip", "Rory", "Tilly", "Max", "Nora", "Finn", "Lulu", "Sam", "Wren Jr.", "Theo"]
 const KID_LINES := ["Mom says I can't go past the wall. I wasn't going to. Much.", "Do you have any candy? No? OK.",
 	"I'm on lookout. If I see a zombie I yell really loud.", "My dad fixes the fence every day. He's the best at it.",
@@ -70,6 +73,7 @@ static var _day := -1
 static func refresh(m: GameMap) -> void:
 	if m == null:
 		folk = []
+		groups = []
 		map_id = ""
 		return
 	if m.id == map_id and int(Game.state.day) == _day:
@@ -77,6 +81,7 @@ static func refresh(m: GameMap) -> void:
 	map_id = m.id
 	_day = int(Game.state.day)
 	folk = []
+	groups = []
 	var plan: Dictionary = PLACES.get(m.id, {}).duplicate()
 	var fest := Festivals.today()
 	if m.id == "town" and not fest.is_empty():
@@ -248,6 +253,24 @@ static func refresh(m: GameMap) -> void:
 					var spot := _random_spot(m, r, used, ["pave", "road"])
 					if spot.x < 0: continue
 					folk.append(_make(r, "walk", spot, "down"))
+				"play":
+					# Dec 7 (Daniel: kids playing, "pretend zombie attack", throwing a ball, tag, toy guns): a group of
+					# four on an open patch of ground, taking turns at games (`_play_group`)
+					var pc := _open_patch(m, r, used, 3)
+					if pc.x < 0: continue
+					var g := {"c": Vector2(pc.x * 16 + 8, pc.y * 16 + 14), "kids": [], "game": "", "t": 0.0, "it": 0, "say_t": 0.0, "ball": {}}
+					for k in 4:
+						var kf := _make(r, "play", pc + Vector2i([-1, 1, -1, 1][k], [0, 0, 1, 1][k]), "down")
+						kf.look = MiChars.child_look(r.randi() % 1000)
+						kf.name = KID_NAMES[r.randi() % KID_NAMES.size()]
+						kf.lines = PLAY_LINES
+						kf.hours = [480, 1110]
+						kf.group = g
+						kf.gi = k
+						kf.home = kf.pos
+						g.kids.append(kf)
+						folk.append(kf)
+					groups.append(g)
 				"kid":
 					# Dec 7: town children (the Modern Interiors kids set), wandering about by day like the walkers
 					var spot := _random_spot(m, r, used, ["pave", "road", "grass"])
@@ -453,6 +476,159 @@ static func _random_spot(m: GameMap, r: RandomNumberGenerator, used: Dictionary,
 	return Vector2i(-1, -1)
 
 ## Is this person out right now?
+static var groups := []      # Dec 7: kids' play groups in the current map
+
+## The middle of an open patch of ground (every tile within rad walkable), or (-1, -1).
+static func _open_patch(m: GameMap, r: RandomNumberGenerator, used: Dictionary, rad: int) -> Vector2i:
+	for tries in 300:
+		var c := Vector2i(r.randi_range(rad + 2, m.w - rad - 3), r.randi_range(rad + 2, m.h - rad - 3))
+		if not str(m.tile_at(c.x, c.y)) in ["grass", "pave"]: continue
+		var ok := true
+		for dy in range(-rad, rad + 1):
+			for dx in range(-rad, rad + 1):
+				if not _ok(m, c.x + dx, c.y + dy) or used.has(Vector2i(c.x + dx, c.y + dy)): ok = false; break
+			if not ok: break
+		if ok:
+			for dy in range(-rad, rad + 1):
+				for dx in range(-rad, rad + 1): used[Vector2i(c.x + dx, c.y + dy)] = true
+			return c
+	return Vector2i(-1, -1)
+
+const PLAY_R := 52.0      # how far from the middle of their patch the kids run
+const GAMES := ["tag", "zombie", "ball", "soldiers"]
+
+## One play group's turn: switch games now and then, then move every kid for the game being played.
+static func _play_group(m: GameMap, g: Dictionary, dt: float) -> void:
+	g.t = float(g.t) - dt
+	g.say_t = float(g.say_t) - dt
+	var kids: Array = g.kids
+	if float(g.t) <= 0.0 or str(g.game) == "":
+		var i := GAMES.find(str(g.game))
+		g.game = GAMES[(i + 1 + randi() % 2) % GAMES.size()] if i >= 0 else GAMES[randi() % GAMES.size()]
+		g.t = randf_range(16.0, 24.0)
+		g.it = randi() % kids.size()
+		g.ball = {"from": 0, "to": 1, "u": 0.0}
+		for k in kids.size():
+			var kf: Dictionary = kids[k]
+			kf.erase("gun")
+			if (g.game == "zombie" and k != int(g.it) and k % 2 == 0) or g.game == "soldiers":
+				kf.gun = "toy_gun" if k % 2 == 0 else "toy_gun_blue"
+		_kid_say(kids[int(g.it)], {"tag": "You're it!", "zombie": "I'm the zombie! Braaains!", "ball": "Catch!", "soldiers": "Squad, follow me!"}[g.game], g)
+	var it: Dictionary = kids[int(g.it)]
+	match str(g.game):
+		"tag":
+			var tgt = _nearest_kid(kids, it)
+			if float(it.get("rest", 0.0)) > 0.0:
+				it.rest = float(it.rest) - dt
+				_kid_move(m, it, Vector2.ZERO, 0.0, dt, g)
+			elif tgt != null:
+				_kid_move(m, it, tgt.pos - it.pos, 40.0, dt, g)
+				if it.pos.distance_to(tgt.pos) < 9.0:
+					_kid_say(it, ["Tag! You're it!", "Got you!", "You're it!"][randi() % 3], g, true)
+					g.it = int(tgt.gi)
+					tgt.rest = 1.2
+			for kf in kids:
+				if is_same(kf, it): continue
+				var away: Vector2 = kf.pos - it.pos
+				_kid_move(m, kf, away if away.length() < 44.0 else _drift(kf), 38.0 if away.length() < 44.0 else 12.0, dt, g)
+		"zombie":
+			var tgt2 = _nearest_kid(kids, it)
+			if tgt2 != null:
+				_kid_move(m, it, tgt2.pos - it.pos, 16.0, dt, g)
+				if float(g.say_t) <= 0.0: _kid_say(it, ["Braaains!", "Rrraaagh!", "Brains... brains..."][randi() % 3], g)
+				if it.pos.distance_to(tgt2.pos) < 9.0:
+					_kid_say(tgt2, "Nooo! I'm a zombie now!", g, true)
+					it.erase("gun")
+					g.it = int(tgt2.gi)
+					tgt2.erase("gun")
+			for kf in kids:
+				if is_same(kf, it): continue
+				var away2: Vector2 = kf.pos - it.pos
+				if kf.has("gun"):
+					# the brave ones stand and "shoot"
+					_kid_move(m, kf, away2 if away2.length() < 22.0 else Vector2.ZERO, 30.0, dt, g)
+					kf.dir = _face(it.pos - kf.pos)
+					if float(g.say_t) <= 0.0 and randf() < 0.5: _kid_say(kf, ["Pew! Pew!", "Bang bang!", "Take that, zombie!"][randi() % 3], g)
+				else:
+					_kid_move(m, kf, away2 if away2.length() < 50.0 else _drift(kf), 36.0 if away2.length() < 50.0 else 10.0, dt, g)
+					if away2.length() < 30.0 and float(g.say_t) <= 0.0 and randf() < 0.3: _kid_say(kf, "Aaah! Zombie!", g)
+		"ball":
+			var a: Dictionary = kids[0]
+			var b: Dictionary = kids[1]
+			_kid_move(m, a, (g.c + Vector2(-30, 0)) - a.pos, 30.0, dt, g)
+			_kid_move(m, b, (g.c + Vector2(30, 0)) - b.pos, 30.0, dt, g)
+			if a.pos.distance_to(g.c + Vector2(-30, 0)) < 3.0: a.dir = "right"
+			if b.pos.distance_to(g.c + Vector2(30, 0)) < 3.0: b.dir = "left"
+			var bl: Dictionary = g.ball
+			bl.u = float(bl.u) + dt / 1.1
+			if float(bl.u) >= 1.0:
+				bl.u = 0.0
+				var f0 := int(bl.from)
+				bl.from = int(bl.to); bl.to = f0
+				if randf() < 0.15: _kid_say(kids[int(bl.from)], ["Got it!", "Nice throw!", "Catch!"][randi() % 3], g)
+			for k in range(2, kids.size()):
+				var kf2: Dictionary = kids[k]
+				_kid_move(m, kf2, (g.c + Vector2(-12 + (k - 2) * 24, 20)) - kf2.pos, 24.0, dt, g)
+				kf2.dir = "up"
+		"soldiers":
+			# the leader walks a small square; the rest follow in a line, toy guns up; at the end they all aim
+			var lead: Dictionary = kids[0]
+			var corners := [Vector2(-36, -16), Vector2(36, -16), Vector2(36, 16), Vector2(-36, 16)]
+			var leg := int(g.get("leg", 0)) % 4
+			var goal: Vector2 = g.c + corners[leg]
+			if float(g.t) > 4.0:
+				_kid_move(m, lead, goal - lead.pos, 22.0, dt, g)
+				if lead.pos.distance_to(goal) < 3.0: g.leg = leg + 1
+				for k in range(1, kids.size()):
+					var prev: Dictionary = kids[k - 1]
+					var kf3: Dictionary = kids[k]
+					var to: Vector2 = prev.pos - kf3.pos
+					_kid_move(m, kf3, to if to.length() > 12.0 else Vector2.ZERO, 22.0, dt, g)
+			else:
+				for kf4 in kids:
+					_kid_move(m, kf4, Vector2.ZERO, 0.0, dt, g)
+					kf4.dir = "right"
+				if float(g.say_t) <= 0.0: _kid_say(lead, ["Ready... aim... fire!", "Pew pew pew!"][randi() % 2], g)
+
+static func _kid_say(f: Dictionary, text: String, g: Dictionary, force := false) -> void:
+	if not force and float(g.say_t) > 0.0: return
+	g.say_t = 2.2
+	if Game.map != null and Game.map.id == map_id:
+		Game.floaters.append({"text": text, "pos": f.pos + Vector2(0, -24), "t": 1.4, "color": Color("#fff6d8")})
+
+static func _nearest_kid(kids: Array, me: Dictionary):
+	var best = null
+	var bd := 1e9
+	for k in kids:
+		if is_same(k, me): continue
+		var d: float = me.pos.distance_to(k.pos)
+		if d < bd: bd = d; best = k
+	return best
+
+static func _drift(f: Dictionary) -> Vector2:
+	# a lazy wander toward a spot of its own near home
+	var t := float(Time.get_ticks_msec()) / 1000.0 * 0.6 + float(f.seed)
+	return (f.home + Vector2(sin(t) * 20.0, cos(t * 0.8) * 12.0)) - f.pos
+
+static func _face(v: Vector2) -> String:
+	return ("left" if v.x < 0 else "right") if absf(v.x) > absf(v.y) else ("up" if v.y < 0 else "down")
+
+## A step for a playing kid: toward v at this speed, kept on walkable ground and near the group's patch.
+static func _kid_move(m: GameMap, f: Dictionary, v: Vector2, speed: float, dt: float, g: Dictionary) -> void:
+	if v.length() < 1.0 or speed <= 0.0:
+		f.moving = false
+		return
+	var np: Vector2 = f.pos + v.normalized() * speed * dt
+	if np.distance_to(g.c) > PLAY_R: np = g.c + (np - g.c).normalized() * PLAY_R
+	if not _ok(m, int(np.x / 16), int(np.y / 16)):
+		f.moving = false
+		return
+	f.pos = np
+	f.dir = _face(v)
+	f.walk_t = float(f.walk_t) + dt
+	f.frame = int(f.walk_t / 0.11) % 6
+	f.moving = true
+
 static func present(f: Dictionary) -> bool:
 	var tm := int(Game.state.time)
 	if f.has("hours"): return tm >= int(f.hours[0]) and tm < int(f.hours[1])
@@ -461,8 +637,11 @@ static func present(f: Dictionary) -> bool:
 static func update(dt: float) -> void:
 	var m: GameMap = Game.map
 	refresh(m)
+	for g in groups:
+		if not g.kids.is_empty() and present(g.kids[0]): _play_group(m, g, dt)
 	for f in folk:
 		f.t = float(f.t) - dt
+		if f.role == "play": continue
 		if f.role == "walk" or f.role == "browse" or f.role == "resident":
 			_walk(m, f, dt)
 		elif f.role == "patrol" or (f.role == "officer" and f.has("beat")):
