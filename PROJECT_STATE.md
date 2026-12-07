@@ -1582,6 +1582,8 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
 - Ilse Voss is a child now (`Townsfolk.ILSE`, her own lines `ILSE_LINES`): at the bridge with her family and by
   the camp fire next to Mara. Two town children wander Brightwater 8 am to 7 pm (`PLACES.town.kid`,
   `MiChars.child_look`, `KID_NAMES`, `KID_LINES`).
+- The Postman-with-hat outfit has the cap drawn in, so `MiChars.compose` draws it after the hair and trims the hair
+  under the cap (`_under_hat`), like a worn hat.
 - Test `run_charextras` (every pose of the new pieces draws; with CHAR_GRID=<png> it saves a picture sheet of them).
   Full run 549 / 549.
 

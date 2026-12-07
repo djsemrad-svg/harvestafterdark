@@ -211,6 +211,11 @@ static func compose(look: Dictionary, dir: String, frame: int, anim := "walk", n
 	for slot in ["legs", "feet", "chest"]:
 		if str(wear.get(slot, "")) != "" and anim != "sit": layers.append(["wear", str(wear[slot])])
 	layers.append(["hair", p.hair])
+	# Dec 7: the Postman-with-hat outfit has his cap drawn in: the hair goes under it and the outfit over the hair
+	var capped := str(p.outfit).begins_with("45_")
+	if capped:
+		layers.erase(["outfit", p.outfit])
+		layers.append(["outfit", p.outfit])
 	if hat == null or "Beard" in str(p.acc) or "Glasses" in str(p.acc):
 		layers.append(["acc", p.acc])
 	for layer in layers:
@@ -229,6 +234,9 @@ static func compose(look: Dictionary, dir: String, frame: int, anim := "walk", n
 			fr = _grime(fr, layer[0] == "outfit")
 		if layer[0] == "hair" and hat != null:
 			fr = _under_hat(fr, hat, out)
+		elif layer[0] == "hair" and capped:
+			var osh := sheet("outfit", p.outfit)
+			if osh != null and rect.end.y <= osh.get_height(): fr = _under_hat(fr, osh.get_region(rect), out)
 		out.blend_rect(fr, Rect2i(0, 0, 16, 32), Vector2i.ZERO)
 	if hat != null:
 		out.blend_rect(_dead(hat) if infected else hat, Rect2i(0, 0, 16, 32), Vector2i.ZERO)
