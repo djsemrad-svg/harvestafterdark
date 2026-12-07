@@ -2980,7 +2980,7 @@ func _tab_inventory() -> Control:
 			gsl.tooltip_text = "%s: click to see it, right-click to take it off" % Data.items[es.id].name
 			gsl.gui_input.connect(func(ev):
 				if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_RIGHT:
-					if Game.unequip(sname): Sfx.play("pickup")
+					Game.unequip(sname)
 					overlay.erase("eq")
 					render_overlay())
 		sv.add_child(gsl)

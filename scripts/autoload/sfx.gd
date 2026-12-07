@@ -55,7 +55,46 @@ const FILES := {
 	"water": ["pour", 0.9, 0.4], "drawer": ["drawer", 0.0, 0.0], "pages": ["pages", 0.0, 0.0], "drop": ["drop", 0.0, 0.0],
 	"drag": ["drag", 0.0, 0.0], "boiling": ["boiling", 1.6, 1.0], "zipper": ["zipper", 1.0, 0.0], "writing": ["writing", 1.2, 0.0],
 	"drip": ["drip", 0.0, 0.0], "slosh": ["slosh", 0.0, 0.0],
+	# Dec 7: Daniel's second batch (NOX Sound samples)
+	"door": ["door_open", 0.0, 0.0], "pickup": ["bag_pickup", 0.0, 0.0], "bag_drop": ["bag_drop", 0.0, 0.0],
+	"unlock": ["key_unlock", 0.0, 0.0],
+	"power_on": ["power_on", -4.0, 0.0],      # Dec 7: a generator takes its coal
 }
+## Dec 7: effects with several recordings; one is picked at random each time, at this volume (dB)
+const SETS := {
+	"cloth_on": [["cloth_on_0", "cloth_on_1", "cloth_on_2"], -2.0],
+	"cloth_off": [["cloth_off_0", "cloth_off_1", "cloth_off_2"], -2.0],
+}
+const STEP_DB := {"walk": -15.0, "run": -12.0}
+var _steps := {}      # "step_<surface>_<walk|run>" -> its recordings, found once in res://audio/sfx
+
+## Dec 7: a footstep on this surface ("snow", "snow_hard", "tile"...): one of the recordings named
+## step_<surface>_<walk|run>_NN, a little louder running. No recordings for that surface: no sound.
+func step(surface: String, run: bool) -> void:
+	if _steps.is_empty():
+		var da := DirAccess.open("res://audio/sfx")
+		if da != null:
+			for f in da.get_files():
+				var nm := f.trim_suffix(".import").trim_suffix(".ogg")
+				if not f.ends_with(".ogg") and not f.ends_with(".ogg.import"): continue
+				if not nm.begins_with("step_") or nm.length() < 4: continue
+				var key := nm.substr(0, nm.rfind("_"))
+				if not _steps.has(key): _steps[key] = []
+				if not _steps[key].has(nm): _steps[key].append(nm)
+		if _steps.is_empty(): _steps["_none"] = []
+	var kind := "run" if run else "walk"
+	var list: Array = _steps.get("step_%s_%s" % [surface, kind], _steps.get("step_%s_walk" % surface, []))
+	if list.is_empty(): return
+	var path := "res://audio/sfx/%s.ogg" % list[randi() % list.size()]
+	if not _file_cache.has(path): _file_cache[path] = load(path) if ResourceLoader.exists(path) else null
+	if _file_cache[path] == null: return
+	for p in _players:
+		if not p.playing:
+			p.stream = _file_cache[path]
+			p.volume_db = float(STEP_DB[kind])
+			p.pitch_scale = randf_range(0.95, 1.05)
+			p.play()
+			return
 var _file_cache := {}
 
 var _cache := {}
@@ -90,6 +129,23 @@ func _set_bus(bus_name: String, linear: float) -> void:
 	AudioServer.set_bus_volume_db(i, linear_to_db(max(linear, 0.001)))
 
 func play(effect: String) -> void:
+	if SETS.has(effect):
+		var sd: Array = SETS[effect]
+		var names: Array = sd[0]
+		var nm: String = str(names[randi() % names.size()])
+		var spath := "res://audio/sfx/%s.ogg" % nm
+		if not _file_cache.has(spath): _file_cache[spath] = load(spath) if ResourceLoader.exists(spath) else null
+		if _file_cache[spath] == null: return
+		for p in _players:
+			if not p.playing:
+				p.stream = _file_cache[spath]
+				p.volume_db = float(sd[1])
+				p.pitch_scale = randf_range(0.94, 1.06)
+				p.play()
+				return
+		return
+	for p in _players:
+		if not p.playing: p.volume_db = 0.0; p.pitch_scale = 1.0
 	if FILES.has(effect):
 		var fd: Array = FILES[effect]
 		var path := "res://audio/sfx/%s.ogg" % fd[0]

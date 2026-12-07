@@ -1004,8 +1004,10 @@ func update_player(dt: float) -> void:
 		if dir.x != 0: p.dir = "left" if dir.x < 0 else "right"
 		elif dir.y != 0: p.dir = "up" if dir.y < 0 else "down"
 		p.walk_t += dt
+		var fr0: int = int(p.frame)
 		p.frame = int(p.walk_t / 0.1) % 6
 		p.moving = true
+		if p.frame != fr0 and (p.frame == 0 or p.frame == 3): _footstep()
 	else:
 		p.frame = 0
 		p.walk_t = 0.0
@@ -1020,6 +1022,7 @@ func update_player(dt: float) -> void:
 			if pt.x >= w.x and pt.x < w.x + w.w and pt.y >= w.y and pt.y < w.y + w.h:
 				if w.has("requires") and not Game.state.flags.get(w.requires, false) and w.has("key") and Game.count_item(w.key) > 0:
 					Game.state.flags[w.requires] = true
+					Sfx.play("unlock")
 					Game.toast("You swipe the %s. The light turns green." % Data.items[w.key].name, w.key, "gold")
 				if w.has("requires") and not Game.state.flags.get(w.requires, false):
 					Game.last_warp_tile = tk
@@ -1034,6 +1037,8 @@ func update_player(dt: float) -> void:
 					Game.last_warp_tile = tk
 					Game.ui.say("", Game.shop_closed_text(w.shop))
 					return
+				# a door into or out of a building (not a road off the edge of the map, not the mine)
+				if w.to != "mine" and (not Game.map.outdoor or Game.map.structure_at(w.x, w.y) != null): Sfx.play("door")
 				if w.to == "mine":
 					Game.change_map("mine", 0, 0, "down", {"floor": w.get("floor", 1)})
 				else:
@@ -1042,6 +1047,48 @@ func update_player(dt: float) -> void:
 		var o = Game.map.objects.get(tk)
 		if o != null and o.type == "ladder_down":
 			Game.change_map("mine", 0, 0, "down", {"floor": Game.map.floor_n + 1})
+
+## Dec 7: footsteps (Daniel's recordings), every other walk frame, a little louder when sprinting. The ground
+## decides the sound (Sfx.step finds the recordings, step_<surface>_<walk|run>_NN):
+##   winter outdoors: soft snow, packed snow on roads and paving
+##   rain: mud on bare ground, splashing elsewhere
+##   grass: grass; tall grass (walking) in the wild places; crunching leaves in autumn
+##   roads, paving and stone paths: rock; dirt, tilled ground and gravel: gravel; beaches: sand; mines: rock
+##   bridges and plank floors: wood; lab floors: metal; concrete: rock; other hard floors indoors: tile; carpet: quiet
+const HARD_GROUND := ["road", "pave", "sidewalk", "bridge", "floor_concrete"]
+const ROCK_GROUND := ["road", "pave", "sidewalk", "stone_path", "stone", "rock"]
+const GRAVEL_GROUND := ["dirt", "gravel", "floor_gravel", "path"]
+const WILD_MAPS := ["riverlands", "mountain", "coast"]
+func step_surface() -> String:
+	var m: GameMap = Game.map
+	if m == null: return ""
+	var pt := player_tile()
+	var tl := str(m.tile_at(pt.x, pt.y))
+	if tl == "water": return ""
+	if m.mine: return "rock"
+	if m.outdoor:
+		if tl == "bridge" and Game.season() != "winter": return "wood"      # bridges, the pier and docks
+		if Game.season() == "winter": return "snow_hard" if HARD_GROUND.has(tl) else "snow"
+		var bare: bool = GRAVEL_GROUND.has(tl) or tl.begins_with("soil")
+		if str(Game.state.get("weather", "")) in ["rain", "storm"]: return "mud" if bare else "water"
+		if tl == "sand": return "sand"
+		if ROCK_GROUND.has(tl): return "rock"
+		if bare: return "gravel"
+		if tl.begins_with("grass") or tl == "":
+			if Game.season() == "autumn": return "leaves"
+			return "tallgrass" if WILD_MAPS.has(m.id) and not Game.player.get("sprinting", false) else "grass"
+		return "gravel"
+	if tl in ["floor", "floor_oak"] or tl.contains("wood"): return "wood"
+	if tl == "floor_carpet": return ""
+	if tl == "floor_gravel": return "gravel"
+	if tl == "floor_lab": return "metal"
+	if tl == "floor_concrete": return "rock"
+	if tl.begins_with("floor"): return "tile"      # tile and the room builder's other floors
+	return ""
+
+func _footstep() -> void:
+	var sf := step_surface()
+	if sf != "": Sfx.step(sf, Game.player.get("sprinting", false))
 
 ## Tests set these to walk, sprint and crouch without a keyboard.
 var test_input := Vector2.ZERO
@@ -2441,6 +2488,7 @@ func interact_object(o: Dictionary) -> void:
 					var n: int = min(have, cap - fuel)
 					Game.remove_item("coal", n)
 					o.fuel = fuel + n
+					Sfx.play("power_on")
 					Game.compute_power(Game.map)
 					Game.toast("Added %d coal to the generator." % n, "coal")}, {"label": "Close", "fn": func(): pass}])
 			else:

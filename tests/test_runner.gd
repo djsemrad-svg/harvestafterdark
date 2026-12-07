@@ -1323,6 +1323,7 @@ func run_all() -> void:
 	run_wildlife()
 	run_zoo()
 	run_story()
+	run_audio2()
 
 	# ---------- title screens render
 	G.quit_to_title()
@@ -3898,6 +3899,78 @@ func run_weather_fx() -> void:
 	var with_hoe: bool = hold_gun.call("hoe")
 	check("Aim: a crosshair shows while a gun is held, not with a tool", with_gun and not with_hoe, "gun=%s hoe=%s" % [with_gun, with_hoe])
 	check("Tools in hand: every direction has a wind-up and a strike", ok_dirs.size() == 4 and V.SWEEP_KEYS.size() == 4, str(ok_dirs))
+
+## Dec 7: Daniel's second batch of sounds: footsteps by ground, doors, bags, clothes, keycards, more ambience
+func run_audio2() -> void:
+	var G = Game
+	start("adventure", 2)
+	var miss := []
+	for n in ["door_open", "bag_pickup", "bag_drop", "key_unlock", "cloth_on_0", "cloth_off_2"]:
+		if not ResourceLoader.exists("res://audio/sfx/%s.ogg" % n): miss.append(n)
+	for n in ["meadow", "rain_leaves", "drone_eerie", "bunker"]:
+		if not ResourceLoader.exists("res://audio/ambience/%s.ogg" % n): miss.append(n)
+	for n in ["ocean_shore", "sea_storm", "waterfall_far", "acid_hiss", "neon_hum", "computer_hum", "power_hum"]:
+		if not ResourceLoader.exists("res://audio/ambience/%s.ogg" % n): miss.append(n)
+	if not ResourceLoader.exists("res://audio/sfx/power_on.ogg"): miss.append("power_on")
+	for sf in ["snow", "snow_hard", "tile", "water", "wood", "sand", "grass", "gravel", "leaves", "rock", "mud", "metal"]:
+		for k in ["walk", "run"]:
+			var pre := "step_%s_%s_" % [sf, k]
+			if not Array(DirAccess.get_files_at("res://audio/sfx")).any(func(fn): return str(fn).begins_with(pre) and str(fn).trim_prefix(pre).substr(0, 1).is_valid_int()): miss.append(pre)
+	if not ResourceLoader.exists("res://audio/sfx/step_tallgrass_walk_01.ogg"): miss.append("tallgrass")
+	check("Sounds (Dec 7): footsteps for thirteen grounds, doors, bags, clothes, keycards, power and eleven ambience loops are in", miss.is_empty(), str(miss))
+	# the ground decides the footstep
+	var got := {}
+	G.state.weather = "sun"
+	G.state.day = 100      # winter
+	at("homestead", 20, 20)
+	G.map.set_tile(int(G.player.pos.x / 16), int(G.player.pos.y / 16), "grass")
+	got.winter_field = W.step_surface()
+	G.state.day = 40
+	got.summer_field = W.step_surface()
+	G.state.day = 70
+	got.autumn_field = W.step_surface()
+	G.state.day = 40
+	G.state.weather = "rain"; got.rain = W.step_surface()
+	G.map.set_tile(int(G.player.pos.x / 16), int(G.player.pos.y / 16), "dirt"); got.mud = W.step_surface()
+	G.state.weather = "sun"; got.dirt = W.step_surface()
+	G.map.set_tile(int(G.player.pos.x / 16), int(G.player.pos.y / 16), "road"); got.road = W.step_surface()
+	at("coast", 50, 30)
+	var cm: GameMap = G.map
+	cm.set_tile(int(G.player.pos.x / 16), int(G.player.pos.y / 16), "sand"); got.sand = W.step_surface()
+	cm.set_tile(int(G.player.pos.x / 16), int(G.player.pos.y / 16), "bridge"); got.bridge = W.step_surface()
+	at("house", 3, 5); got.house = W.step_surface()
+	G.change_map("mine", 0, 0, "down", {"floor": 1}); got.mine = W.step_surface()
+	Sfx.step("snow", true)      # plays without errors (no audio device in tests)
+	check("Footsteps by ground: snow in winter, grass in summer, leaves in autumn, splashes in rain, mud on wet dirt, gravel on dry dirt, rock on roads, sand, wood bridges, indoor floors, rock in the mine",
+		got.mud == "mud" and got.dirt == "gravel" and got.road == "rock" and got.winter_field == "snow" and got.summer_field == "grass" and got.autumn_field == "leaves" and got.rain == "water" and got.sand == "sand" and got.bridge == "wood" and got.house in ["wood", "tile"] and got.mine == "rock", str(got))
+	# ambience: meadow on the farm by day, eerie hum at Halvorsen
+	G.state.time = 600
+	at("homestead", 20, 20)
+	var farm: Dictionary = Soundscape.ambience_targets()
+	at("halvorsen", 30, 20)
+	var hv: Dictionary = Soundscape.ambience_targets()
+	check("Ambience (Dec 7): birds and insects over the farm's fields, an eerie hum at Halvorsen", farm.has("meadow") and hv.has("drone_eerie"), "%s %s" % [farm.keys(), hv.keys()])
+	# the coast: surf by the water in fair weather, heavy seas in a storm; a running generator hums at night
+	at("coast", 50, 30)
+	var cmap: GameMap = G.map
+	var wt := Vector2i(-1, -1)
+	for y in range(cmap.h):
+		for x in range(cmap.w):
+			if cmap.tile_at(x, y) == "water" and wt.x < 0: wt = Vector2i(x, y)
+	G.player.pos = Vector2(wt.x * 16 + 8, (wt.y - 2) * 16 + 8)
+	var fair: Dictionary = Soundscape.ambience_targets()
+	G.state.weather = "storm"
+	var rough: Dictionary = Soundscape.ambience_targets()
+	G.state.weather = "sun"
+	at("homestead", 20, 20)
+	var gp: Vector2i = W.player_tile()
+	G.map.add_obj(gp.x + 2, gp.y, "generator", {"fuel": 3, "in_use": true})
+	G.state.time = 21 * 60
+	var gen_night: Dictionary = Soundscape.ambience_targets()
+	G.state.time = 600
+	check("Ambience (Dec 7): surf near the shore, a storm sea in storms, a generator's hum at night",
+		fair.has("ocean_shore") and rough.has("sea_storm") and not rough.has("sea") and gen_night.has("power_hum"),
+		"fair=%s rough=%s gen=%s" % [fair.keys(), rough.keys(), gen_night.keys()])
 
 ## Dec 7: the main story, spring (Story)
 func _end_talk() -> void:

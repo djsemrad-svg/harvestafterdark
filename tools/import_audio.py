@@ -71,6 +71,11 @@ def encode(src, dst, target, q, mono=False, peak_only=False):
     subprocess.run(cmd + ["-ar", "44100", dst], check=True)
 
 
+# the first ambience batch (Ambiance_<Name>_Loop); later batches are chosen one take at a time below
+FIRST_AMB = {"rain_calm", "rain_strong", "wind_calm", "wind_forest", "forest_birds", "cicadas", "night", "river_moderate",
+             "stream_calm", "waterfall_calm", "waterfall_strong", "firecamp_small", "firecamp_medium", "fire_big",
+             "cave_drips", "cave_dark", "cave_deep", "sea"}
+
 tmp = tempfile.mkdtemp()
 for z in glob.glob(os.path.join(SRC, "*.zip")):
     if re.search(r"(ACTION_PACK|Adventure_pack|adventure_pack|Mystery|Home_Sound)", os.path.basename(z)):
@@ -90,9 +95,69 @@ for f in glob.glob(os.path.join(tmp, "**", "*.wav"), recursive=True):
         n += 1
 for f in glob.glob(os.path.join(SRC, "*Ambiance_*.wav")):
     m = re.search(r"Ambiance_(.+?)_Loop", os.path.basename(f))
-    if not m:
+    slug = m.group(1).lower() if m else ""
+    if slug not in FIRST_AMB:      # the later batches are picked by name below
         continue
-    slug = m.group(1).lower()
     encode(f, os.path.join(OUT, "ambience", slug + ".ogg"), -24.0, 1)
     n += 1
 print("audio files:", n)
+
+# ---- Dec 7: Daniel's second batch (NOX Sound samples and snow footsteps), loose .wav files in SRC
+# ambience loops: (file name part, slug)
+AMB2 = [("Ambiance_Nature_Meadow_Birds_Flies_Calm", "meadow"), ("Ambiance_Nature_Rain_Calm_Leaves", "rain_leaves"),
+        ("Atmosphere_Drone_Hum_Eerie", "drone_eerie"), ("Atmosphere_Scifi_Bunker", "bunker")]
+for part, slug in AMB2:
+    for f in sorted(glob.glob(os.path.join(SRC, "*%s_Loop*.wav" % part)))[:1]:
+        encode(f, os.path.join(OUT, "ambience", slug + ".ogg"), -24.0, 1)
+        n += 1
+# one-shot sounds
+SFX2 = [("Backpack_Medium_Polyester_Drop", "bag_drop"), ("Backpack_Small_Polyester_PickUp", "bag_pickup"),
+        ("Household_Closet_Key_Insertion", "key_unlock"), ("Household_Door_Wood_Open", "door_open")]
+for part, slug in SFX2:
+    for f in glob.glob(os.path.join(SRC, "*%s*.wav" % part))[:1]:
+        encode(f, os.path.join(OUT, "sfx", slug + ".ogg"), 0, 3, mono=True, peak_only=True)
+        n += 1
+# the cloth recordings hold several takes in a row: the first three, cut at the quiet gaps
+TAKES = {"Cloth_Coat_PickUp": ("cloth_on", [(0.0, 0.62), (1.40, 1.92), (2.54, 3.12)]),
+         "Cloth_Winter_Coat_Throw_Moderate": ("cloth_off", [(0.0, 0.60), (1.74, 2.24), (3.40, 3.88)])}
+for part, (slug, cuts) in TAKES.items():
+    for f in glob.glob(os.path.join(SRC, "*%s*.wav" % part))[:1]:
+        for i, (a, b) in enumerate(cuts):
+            cut = os.path.join(tmp, "%s_%d.wav" % (slug, i))
+            subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-ss", str(a), "-to", str(b), "-i", f,
+                            "-af", "afade=t=out:st=%.2f:d=0.06" % max(0.0, b - a - 0.06), cut], check=True)
+            encode(cut, os.path.join(OUT, "sfx", "%s_%d.ogg" % (slug, i)), 0, 3, mono=True, peak_only=True)
+            n += 1
+# footsteps: Footsteps_<Surface>_[Hard_](Walk|Run)_NN -> step_<surface>[_hard]_(walk|run)_NN (snow, tile so far).
+# The game uses whatever sets exist for the ground under you (World._footstep, Sfx.step).
+for f in glob.glob(os.path.join(SRC, "*Footsteps_*.wav")):
+    base = os.path.basename(f)
+    # two packs name theirs differently
+    base = re.sub(r"Footsteps_Walk_Grass_Mono_", "Footsteps_Grass_Walk_", base)
+    base = re.sub(r"Footsteps_Grass_Tall_Movement_", "Footsteps_Tallgrass_Walk_", base)
+    m = re.search(r"Footsteps_([A-Za-z]+?)(V\d)?_(Hard_)?(Walk|Run)_(\d+)", base)
+    if not m:
+        continue
+    num = int(m.group(5)) + (100 * int(m.group(2)[1:]) if m.group(2) else 0)      # WaterV1 / WaterV2: one set, numbered apart
+    slug = "step_%s%s_%s_%02d" % (m.group(1).lower(), "_hard" if m.group(3) else "", m.group(4).lower(), num)
+    encode(f, os.path.join(OUT, "sfx", slug + ".ogg"), 0, 3, mono=True, peak_only=True)
+    n += 1
+print("audio files (with the Dec 7 batch):", n)
+
+# ---- Dec 7 (later the same morning): coast, waterfalls, hot springs and electrical hums. One take of each.
+AMB3 = [("Ambiance_Ocean_Praia_dos_Moinhos_Loop_Stereo_01", "ocean_shore", False),
+        ("Ambiance_Sea_Strong_Vik_Close_Loop_Stereo_01", "sea_storm", False),
+        ("Ambiance_Waterfall_Big_Sk_gafoss_Far_Loop_Stereo_01", "waterfall_far", False),
+        ("Ambiance_Hot_Spring_Furnas_Caldeiras_Loop_Stereo_01", "acid_hiss", False),
+        ("Electromagnetic_Neon_Light_Loop_Mono_Elektrousi_01", "neon_hum", True),
+        ("Electromagnetic_Computer_Idle_Loop_Mono_Elektrousi_01", "computer_hum", True),
+        ("Electromagnetic_Electric_Box_Loop_Mono_Elektrousi_01", "power_hum", True)]
+for part, slug, mono in AMB3:
+    for f in sorted(glob.glob(os.path.join(SRC, "*%s.wav" % part)))[:1]:
+        encode(f, os.path.join(OUT, "ambience", slug + ".ogg"), -24.0, 1, mono=mono)
+        n += 1
+for part, slug in [("Electromagnetic_Nuc_On_Mono_Elektrousi", "power_on")]:
+    for f in sorted(glob.glob(os.path.join(SRC, "*%s.wav" % part)))[:1]:
+        encode(f, os.path.join(OUT, "sfx", slug + ".ogg"), 0, 3, mono=True, peak_only=True)
+        n += 1
+print("audio files (with the later Dec 7 sounds):", n)

@@ -565,7 +565,7 @@ func equip_from(i: int) -> void:
 		toast("Your pack is too full to swap that. Make room first.", "", "warn")
 		return
 	state.health = min(float(state.health), max_health())
-	Sfx.play("pickup")
+	Sfx.play("cloth_on")
 
 func unequip(slot: String) -> bool:
 	var s = state.equip.get(slot)
@@ -592,7 +592,7 @@ func unequip(slot: String) -> bool:
 		toast("Empty some of those pockets before taking it off.", "", "warn")
 		return false
 	state.health = min(float(state.health), max_health())
-	Sfx.play("pickup")
+	Sfx.play("cloth_off")
 	return true
 
 func _remove_stack_ref(s: Dictionary) -> void:
@@ -1220,7 +1220,7 @@ func drop_from_slot(i: int, n: int) -> bool:
 	map.drops.append({"id": s.id, "qty": n, "pos": player.pos + face + Vector2(0, -2), "z": 4.0, "vz": 30.0, "vel": face * 2.0, "t": 0.0,
 		"dropped": true, "hold": true, "extra": extra})
 	remove_from_slot(i, n)
-	Sfx.play("drop")
+	Sfx.play("bag_drop")
 	toast("Dropped %d %s" % [n, Data.items[s.id].name], s.id)
 	return true
 

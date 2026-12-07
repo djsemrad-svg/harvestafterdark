@@ -1475,6 +1475,26 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
   chance; both pass on rerun).
 - Next: winter (Frostlight's radio, the siege, the last dose, the Long Night Supper ending).
 
+### Dec 7: Daniel's sounds, second and third batches (NOX Sound samples, footsteps, ambience, electrical hums)
+- Converted by `tools/import_audio.py` (run with SRC = a folder of the uploads). Only one take of each loop is used, to
+  keep the download small; the first ambience batch is a fixed list (`FIRST_AMB`), later loops are named one by one.
+  Daniel re-sent the first ambience batch and the NOX one-shots: byte-identical, nothing new.
+- One-shots (`Sfx`): door_open (warps into buildings), bag_pickup / bag_drop (picking up, dropping), key_unlock
+  (keycards), cloth_on_0-2 / cloth_off_0-2 (equipping, unequipping; cut from the long takes), power_on (adding coal
+  to a generator).
+- Footsteps (`World._footstep` on walk frames 0 and 3, `World.step_surface`, `Sfx.step` finds
+  `step_<ground>_<walk|run>_NN`, falls back to the walk set): snow and packed snow (winter, roads), grass, tall grass
+  (walking in the riverlands, mountain and coast), leaves (autumn grass), gravel (dirt, tilled ground, gravel), rock
+  (roads, paving, stone paths, concrete floors, the mine), mud (bare ground in rain), water (other ground in rain),
+  sand, wood (bridges, plank floors), metal (lab floors), tile (other floors). Carpet stays quiet.
+- Ambience (`Soundscape`): meadow (farm and town by day), rain through leaves (light rain in the woods), an eerie
+  drone (Halvorsen; dead districts at night), bunker ventilation, neon hum and server-rack hum (the labs), surf on the
+  shore at Gull Point in fair weather, a heavy sea in storms and wind, a distant waterfall (heard out to 28 tiles),
+  bubbling acid puddles, and a generator's hum at night while it powers something.
+- Not used yet (kept in Daniel's uploads): the old mill, the other ocean and stream takes, car dashboard, phones,
+  laptops, routers, fans, the phone pole.
+- Test `run_audio2` (4 checks). Full run 534 / 535 (LimboAI pack drift by chance).
+
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).
 1. Terrain with height: done Nov 22 (two passes, see above).

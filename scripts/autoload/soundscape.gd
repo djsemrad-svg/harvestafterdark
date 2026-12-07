@@ -34,7 +34,9 @@ const COMBAT_HOLD := 5.0        # seconds the fight music stays after the last a
 ## Ambience loops and the most each plays at (0-1 of the Ambience bus)
 const AMB := ["rain_calm", "rain_strong", "wind_calm", "wind_forest", "forest_birds", "cicadas", "night",
 	"river_moderate", "stream_calm", "waterfall_calm", "waterfall_strong", "firecamp_small", "firecamp_medium",
-	"fire_big", "cave_drips", "cave_dark", "cave_deep", "sea"]
+	"fire_big", "cave_drips", "cave_dark", "cave_deep", "sea",
+	"meadow", "rain_leaves", "drone_eerie", "bunker",      # Dec 7: Daniel's second batch
+	"ocean_shore", "sea_storm", "waterfall_far", "acid_hiss", "neon_hum", "computer_hum", "power_hum"]      # and the third
 const RIVER_MAPS := ["town", "riverlands"]       # their water is a river; elsewhere ponds and lakes (a calm stream)
 
 var _a: AudioStreamPlayer
@@ -229,12 +231,21 @@ func ambience_targets() -> Dictionary:
 		out[("cave_drips" if fl <= 20 else ("cave_dark" if fl <= 60 else "cave_deep"))] = 0.8
 		return out
 	if not m.outdoor:
+		if Halvorsen.LAB_MAPS.has(m.id):
+			# Lab 6: ventilation and a low hum
+			out["bunker"] = 0.7
+			out["drone_eerie"] = 0.25
+			out["neon_hum"] = 0.3      # the lab still has power
+			var rack := _nearest_obj(m, ["server_rack"], 7)
+			if rack < 7: out["computer_hum"] = clampf(1.0 - rack / 7.0, 0.0, 1.0) * 0.6
 		if rain: out["rain_calm"] = 0.25 if w == "rain" else 0.0
 		if rain and w == "storm": out["rain_strong"] = 0.25
 		_fires(m, out, 0.6)
 		return out
 	if rain:
-		out["rain_strong" if w == "storm" else "rain_calm"] = 0.85
+		# light rain in the woods falls through leaves (Dec 7)
+		var leafy: bool = m.id in ["mountain", "riverlands", "homestead"] and w == "rain"
+		out["rain_strong" if w == "storm" else ("rain_leaves" if leafy else "rain_calm")] = 0.85
 	elif w == "blizzard":
 		out["wind_forest"] = 0.95; out["wind_calm"] = 0.7
 	elif season == "winter" or w == "wind":
@@ -243,16 +254,25 @@ func ambience_targets() -> Dictionary:
 		if night:
 			if season != "winter": out["night"] = 0.7
 		else:
-			if season != "winter" and t < 19 * 60: out["forest_birds"] = 0.55 if region_of(m) in ["farm", "wild", "town"] else 0.25
+			if season != "winter" and t < 19 * 60:
+				# Dec 7: open fields hum with birds and insects; the woods keep the forest birds
+				var rg := region_of(m)
+				if rg in ["farm", "town"]: out["meadow"] = 0.55 if season != "autumn" else 0.35
+				else: out["forest_birds"] = 0.55 if rg == "wild" else 0.25
 			if season == "summer" and t >= 11 * 60 and t < 19 * 60: out["cicadas"] = 0.45
+	# Dec 7: something is wrong at Halvorsen, and the dead districts feel it at night
+	if m.id == "halvorsen": out["drone_eerie"] = 0.4
+	elif m.mood == "cold" and night: out["drone_eerie"] = 0.18
 	if m.id in ["mountain", "riverlands"] and not rain:
 		out["wind_forest"] = maxf(float(out.get("wind_forest", 0.0)), 0.35)
 	# water and waterfalls, louder the closer you are
 	var pt := Vector2i(int(Game.player.pos.x) / 16, int(Game.player.pos.y - 4) / 16)
 	if m.fish_zone == "ocean":
-		# the sea: heard all over Gull Point, louder down on the sand
+		# the sea: heard all over Gull Point, louder down on the sand; surf breaking close by; heavy seas in a storm
 		var sd := _nearest_water(m, pt, 16)
-		out["sea"] = 0.25 + clampf(1.0 - sd / 16.0, 0.0, 1.0) * 0.65
+		var rough: bool = w in ["storm", "wind", "blizzard"]
+		out["sea_storm" if rough else "sea"] = 0.25 + clampf(1.0 - sd / 16.0, 0.0, 1.0) * 0.65
+		if sd < 7 and not rough: out["ocean_shore"] = clampf(1.0 - sd / 7.0, 0.0, 1.0) * 0.7
 		_fires(m, out, 1.0)
 		return out
 	var wd := _nearest_water(m, pt, 10)
@@ -265,6 +285,8 @@ func ambience_targets() -> Dictionary:
 		var d := fc.distance_to(Vector2(pt))
 		if d < 16:
 			out["waterfall_strong" if d < 6 else "waterfall_calm"] = clampf(1.0 - d / 16.0, 0.0, 1.0) * 0.9
+		if d < 28:
+			out["waterfall_far"] = maxf(float(out.get("waterfall_far", 0.0)), clampf(1.0 - d / 28.0, 0.0, 1.0) * 0.45)      # heard from further off
 	_fires(m, out, 1.0)
 	return out
 
@@ -293,3 +315,30 @@ func _fires(m: GameMap, out: Dictionary, k: float) -> void:
 		if str(f.get("kind", "")) == "fire": big = minf(big, f.pos.distance_to(pp) / 16.0)
 	if big < 10:
 		out["fire_big"] = clampf(1.0 - big / 10.0, 0.0, 1.0) * 0.9 * k
+	# Dec 7: acid puddles bubble and hiss
+	var acid := 99.0
+	for f in Game.fires:
+		if str(f.get("kind", "")) == "acid": acid = minf(acid, f.pos.distance_to(pp) / 16.0)
+	if acid < 7:
+		out["acid_hiss"] = clampf(1.0 - acid / 7.0, 0.0, 1.0) * 0.6 * k
+	# a generator hums while it powers something at night
+	var t := int(Game.state.get("time", 600))
+	if t >= 18 * 60 or t < 6 * 60:
+		var gen := 99.0
+		for key in m.objects:
+			var o: Dictionary = m.objects[key]
+			if o.type == "generator" and o.get("in_use", false):
+				gen = minf(gen, Vector2(int(o.x) * 16 + 8, int(o.y) * 16 + 8).distance_to(pp) / 16.0)
+		if gen < 8:
+			out["power_hum"] = clampf(1.0 - gen / 8.0, 0.0, 1.0) * 0.6 * k
+
+## Distance in tiles to the nearest object of these types (99 if none within r).
+func _nearest_obj(m: GameMap, types: Array, r: int) -> float:
+	var pp: Vector2 = Game.player.pos
+	var best := 99.0
+	for key in m.objects:
+		var o: Dictionary = m.objects[key]
+		if types.has(str(o.type)):
+			var d := Vector2(int(o.x) * 16 + 8, int(o.y) * 16 + 8).distance_to(pp) / 16.0
+			if d < r: best = minf(best, d)
+	return best
