@@ -891,7 +891,7 @@ func new_game(opts: Dictionary) -> void:
 	Radio.morning(null)
 	write_save()                     # first checkpoint: Spring 1, 6:00 AM
 	if ui:
-		ui.open("intro")
+		ui.open("story_card", {"page": 0})      # Dec 7: Ruth's radio call, then the intro window
 
 func load_game(mode: String, slot: int) -> String:
 	var d = read_slot(mode, slot)
@@ -2846,6 +2846,9 @@ func check_achievements() -> void:
 # ================================================================ NPCs
 func npc_schedule(id: String) -> Array:
 	var S: Dictionary = Data.npcs[id].schedules
+	var sv := Story.visit(id)
+	if not sv.is_empty():
+		return sv
 	if S.has("day1") and int(state.get("day", 0)) == 1:
 		return S.day1
 	if S.has("tavern_open") and Restoration.done("tavern"):
@@ -2990,6 +2993,8 @@ func talk_to(id: String) -> void:
 					world.spawn_drop("fishing_rod", 1, player.pos)
 			check_quest_unlocks()
 			quest_event("talk", {"npc": id}))
+		return
+	if Story.talk(id):      # Dec 7: the main story's beats come first
 		return
 	var ev := due_heart_event(id)
 	if ev > 0:
@@ -3884,7 +3889,9 @@ func end_day(reason: String) -> void:
 		if rel.met and int(rel.talked_day) != int(state.day):
 			rel.points = max(0, int(rel.points) - Balance.friendship.daily_decay)
 	# 0. tonight's raid plays out while you sleep
+	var had_raid := raid_tonight()
 	rep.lines.append_array(resolve_raid(maps.homestead))
+	Story.after_raid(had_raid)
 	rep.lines.append_array(Raiders.resolve_farm_raid())
 	# 1. advance the day
 	state.day = int(state.day) + 1

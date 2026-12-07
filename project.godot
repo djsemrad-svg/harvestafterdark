@@ -31,8 +31,10 @@ Dialogic="*uid://ds2q0uclmolvu"
 directories/dch_directory={
 "ada": "res://dialogue/characters/ada.dch",
 "corvina": "res://dialogue/characters/corvina.dch",
+"elias": "res://dialogue/characters/elias.dch",
 "gus": "res://dialogue/characters/gus.dch",
 "henrik": "res://dialogue/characters/henrik.dch",
+"jo": "res://dialogue/characters/jo.dch",
 "june": "res://dialogue/characters/june.dch",
 "mabel": "res://dialogue/characters/mabel.dch",
 "mara": "res://dialogue/characters/mara.dch",
@@ -40,7 +42,8 @@ directories/dch_directory={
 "nell": "res://dialogue/characters/nell.dch",
 "ottoline": "res://dialogue/characters/ottoline.dch",
 "ruth": "res://dialogue/characters/ruth.dch",
-"tobias": "res://dialogue/characters/tobias.dch"
+"tobias": "res://dialogue/characters/tobias.dch",
+"wren": "res://dialogue/characters/wren.dch"
 }
 directories/dtl_directory={
 "camp_nell": "res://dialogue/camp_nell.dtl",
@@ -55,6 +58,11 @@ directories/dtl_directory={
 "refugee_meeting_evidence": "res://dialogue/refugee_meeting_evidence.dtl",
 "seed_fair_marguerite": "res://dialogue/seed_fair_marguerite.dtl",
 "showcase_ottoline": "res://dialogue/showcase_ottoline.dtl",
+"story_elias_bites": "res://dialogue/story_elias_bites.dtl",
+"story_elias_lights": "res://dialogue/story_elias_lights.dtl",
+"story_jo_raid": "res://dialogue/story_jo_raid.dtl",
+"story_ruth_ledger": "res://dialogue/story_ruth_ledger.dtl",
+"story_wren_lantern": "res://dialogue/story_wren_lantern.dtl",
 "supper_empty": "res://dialogue/supper_empty.dtl",
 "supper_nell": "res://dialogue/supper_nell.dtl",
 "supper_row": "res://dialogue/supper_row.dtl",

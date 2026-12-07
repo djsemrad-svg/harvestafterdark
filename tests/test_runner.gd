@@ -1322,6 +1322,7 @@ func run_all() -> void:
 	run_portraits()
 	run_wildlife()
 	run_zoo()
+	run_story()
 
 	# ---------- title screens render
 	G.quit_to_title()
@@ -3897,6 +3898,84 @@ func run_weather_fx() -> void:
 	var with_hoe: bool = hold_gun.call("hoe")
 	check("Aim: a crosshair shows while a gun is held, not with a tool", with_gun and not with_hoe, "gun=%s hoe=%s" % [with_gun, with_hoe])
 	check("Tools in hand: every direction has a wind-up and a strike", ok_dirs.size() == 4 and V.SWEEP_KEYS.size() == 4, str(ok_dirs))
+
+## Dec 7: the main story, spring (Story)
+func _end_talk() -> void:
+	var dlg = get_tree().root.get_node_or_null("Dialogic")
+	if dlg != null: dlg.end_timeline()
+	Talk._on_end()
+
+func run_story() -> void:
+	var G = Game
+	var U = G.ui
+	# the opening: Ruth's call on cards, then the intro window
+	G.new_game({"mode": "adventure", "slot": 3, "name": "Dana", "look": Data.default_look.duplicate(true), "property_name": "Test"})
+	var first: String = U.overlay_type()
+	var pages := 0
+	while U.overlay_type() == "story_card" and pages < 10:
+		U.story_card_next(); pages += 1
+	check("Story: a new game opens on Ruth's radio call (cards), then the intro", first == "story_card" and pages == Story.OPENING.size() and U.overlay_type() == "intro", "first=%s pages=%d then=%s" % [first, pages, U.overlay_type()])
+	close_all()
+	# each conversation exists and reads as a Dialogic timeline with its flag
+	var bad := []
+	for b in Story.BEATS:
+		var nm: String = "story_" + b.id
+		var txt := FileAccess.get_file_as_string("res://dialogue/%s.dtl" % nm)
+		if not Talk.has(nm) or not txt.contains("[signal arg=\"flag:"): bad.append(nm)
+		for line in txt.split("\n"):
+			var who := line.strip_edges().get_slice(":", 0)
+			if line.strip_edges() != "" and not line.strip_edges().begins_with("-") and not line.strip_edges().begins_with("[") and not FileAccess.file_exists("res://dialogue/characters/%s.dch" % who.to_lower()):
+				bad.append(nm + ":" + who)
+	check("Story: every spring conversation is there, names a known speaker and sets its flag", bad.is_empty(), str(bad))
+	# beats come in order, once each, the first time you talk to that neighbour once due
+	start("adventure", 2)
+	Story.dry_run = true
+	for id in G.state.npcs: G.state.npcs[id].met = true
+	G.state.day = 3
+	var early: bool = Story.due("elias").is_empty() and Story.due("ruth").is_empty()
+	G.state.day = 5
+	var lights: String = str(Story.due("elias").get("id", ""))
+	G.state.day = 20
+	var still_lights: String = str(Story.due("elias").get("id", ""))      # bites waits for lights
+	var played := Story.talk("elias")
+	_end_talk()
+	var then_bites: String = str(Story.due("elias").get("id", ""))
+	Story.talk("elias"); _end_talk()
+	var none_left: bool = Story.due("elias").is_empty()
+	G.state.day = 24; G.state.time = 700
+	var wren_day: bool = Story.due("wren").is_empty()
+	G.state.time = 1000
+	var wren_eve: String = str(Story.due("wren").get("id", ""))
+	check("Story: Elias's two talks come in order once each; Wren's comes on the evening of the lantern night",
+		early and lights == "elias_lights" and still_lights == "elias_lights" and played and then_bites == "elias_bites" and none_left and wren_day and wren_eve == "wren_lantern",
+		"early=%s lights=%s still=%s played=%s then=%s none=%s wren_day=%s wren_eve=%s" % [early, lights, still_lights, played, then_bites, none_left, wren_day, wren_eve])
+	# the first raid: Jo is at your door the next morning (on open ground) with a Toolbox
+	G.state.flags.erase("first_raid_day")
+	Story.after_raid(false)
+	var no_raid: bool = not G.state.flags.has("first_raid_day")
+	G.state.day = 30
+	Story.after_raid(true)
+	G.state.day = 31
+	var sch: Array = G.npc_schedule("jo")
+	var e0: Array = sch[0]
+	var spot_ok: bool = str(e0[1]) == "homestead" and not G.maps.homestead.is_solid(int(e0[2]), int(e0[3]))
+	var due_jo: String = str(Story.due("jo").get("id", ""))
+	var tb0 := G.count_item("toolbox")
+	Story.talk("jo")
+	Talk._on_signal("give:toolbox:1")
+	_end_talk()
+	var back: bool = str(G.npc_schedule("jo")[0][1]) != "homestead"
+	check("Story: after your first raid Jo waits at your farmhouse next morning with a Toolbox, then goes back to her day",
+		no_raid and spot_ok and due_jo == "jo_raid" and G.count_item("toolbox") == tb0 + 1 and back, "spot=%s due=%s back=%s" % [str(e0), due_jo, back])
+	# Lou's bulletin on day 5 mentions the lights
+	G.state.day = 5
+	Radio.st().log = []
+	Radio.morning(null)
+	var heard := false
+	for it in Radio.st().log[-1].items:
+		if str(it.text).contains("Halvorsen"): heard = true
+	Story.dry_run = false
+	check("Story: on Spring 5 Lou's bulletin mentions lights at Halvorsen", heard)
 
 ## Dec 6: Modern Zoo pieces (ZooDress, Wildlife, the log wall)
 func run_zoo() -> void:

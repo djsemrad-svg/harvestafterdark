@@ -88,6 +88,8 @@ static func morning(rep) -> void:
 		items.append({"kind": "weather", "icon": "weather", "text": "Frost tonight. Cover your young crops or they'll be set back."})
 	if day == 1:
 		items.append({"kind": "news", "icon": "sym_bulb", "text": "If you can hear this, your set works. I'm on every morning: the weather, the news from Brightwater, and anything worth going out for."})
+	if day == 5:      # Dec 7: the story's first hint (Story, Elias's beat "elias_lights")
+		items.append({"kind": "news", "icon": "sym_bulb", "text": "A couple of folks on the south road say they saw lights up at the old Halvorsen campus last night. First time since the first winter. Probably nothing. Stay clear all the same."})
 	# 2. old events end
 	for id in R.events.keys():
 		var ev: Dictionary = R.events[id]

@@ -1115,6 +1115,8 @@ func on_key(e: InputEventKey) -> void:
 	match t:
 		"dialogue":
 			if accept or k == KEY_ESCAPE: dialogue_next()
+		"story_card":
+			if accept or k == KEY_ESCAPE: story_card_next()
 		"confirm":
 			if k in [KEY_ENTER, KEY_KP_ENTER, KEY_Y]: _confirm(true)
 			elif k in [KEY_ESCAPE, KEY_N]: _confirm(false)
@@ -1174,9 +1176,12 @@ func render_overlay() -> void:
 	var dim := ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.color = Color(0.04, 0.03, 0.02, 0.12 if overlay.type == "dialogue" else 0.45)
+	if overlay.type == "story_card": dim.color = Color(0.02, 0.02, 0.03, 1.0)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	if overlay.type == "dialogue":
 		dim.gui_input.connect(func(ev): if ev is InputEventMouseButton and ev.pressed: dialogue_next())
+	if overlay.type == "story_card":
+		dim.gui_input.connect(func(ev): if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT: story_card_next())
 	overlay_root.add_child(dim)
 	var body: Control = call("_ov_" + overlay.type)
 	if overlay.type == "dialogue":
@@ -1250,6 +1255,34 @@ func _ov_intro() -> Control:
 	for c in v.get_children():
 		if c is Label: c.custom_minimum_size.x = 340
 	return pw[0]
+
+## Dec 7: story cards: lines of text on black, one at a time (Story.OPENING before the first day). A click, Enter,
+## Space or E goes on; after the last card the intro window opens.
+func _ov_story_card() -> Control:
+	var pages: Array = overlay.get("pages", Story.OPENING)
+	var i := clampi(int(overlay.get("page", 0)), 0, pages.size() - 1)
+	var v := K.vbox(10)
+	v.custom_minimum_size.x = 300
+	var l := K.label(str(pages[i]), 14, Color("#e8dcc4"), true)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.custom_minimum_size.x = 300
+	v.add_child(l)
+	var hint := K.label("Click to continue", 7, Color("#8a8070"))
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(hint)
+	return v
+
+func story_card_next() -> void:
+	var pages: Array = overlay.get("pages", Story.OPENING)
+	var i := int(overlay.get("page", 0)) + 1
+	if i < pages.size():
+		overlay.page = i
+		Sfx.play("click")
+		render_overlay()
+	else:
+		var then: String = overlay.get("then", "intro")
+		close()
+		if then != "": open(then)
 
 func _ov_pause() -> Control:
 	var pw := _window("Paused", 160)

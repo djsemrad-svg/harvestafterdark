@@ -1,0 +1,9 @@
+Wren: I let a lantern go every spring. For my brother. Duncan.
+Wren: He went downriver the first winter to find medicine and didn't come back. Everyone here says that about someone, I know.
+- What was he like?
+	Wren: Loud. Funny. Always whistling. Three notes, up, up, down. It's how he called the dogs in.
+	Wren: I still catch myself listening for it.
+- I'm sorry.
+	Wren: Don't be. It's a nice night. He'd have liked the lanterns.
+Wren: If you ever hear three notes like that out there... No. Never mind. That's silly.
+[signal arg="flag:wren_duncan"]

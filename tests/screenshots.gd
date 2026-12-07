@@ -106,6 +106,22 @@ func _ready() -> void:
 			await shot("zoo_" + sp[3])
 		get_tree().quit()
 		return
+	if only == "story":
+		# Dec 7: the opening cards, Jo at the farmhouse the morning after the first raid, and a story conversation
+		main.ui.open("story_card", {"page": 1}); await frames(4); await shot("story_card")
+		main.ui.close_all()
+		for id in Game.state.npcs: Game.state.npcs[id].met = true
+		Game.state.flags.first_raid_day = int(Game.state.day)
+		Game.state.time = 420
+		Game.change_map("homestead", 39, 22, "up", {"silent": true})
+		Game.sync_npcs()
+		await frames(20); await shot("story_jo_visit")
+		Game.state.day = 24; Game.state.time = 1000
+		Game.change_map("town", 30, 20, "down", {"silent": true})
+		Talk.play("story_wren_lantern")
+		await frames(40); await shot("story_wren")
+		get_tree().quit()
+		return
 	if only == "zoowild":
 		# Dec 6: the new wild animals, set out round the player by the Riverlands water, then a fox asleep by day
 		main.ui.close_all()

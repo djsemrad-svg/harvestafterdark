@@ -1,0 +1,9 @@
+Ruth: Four weeks, and the farm's still standing. People have noticed.
+Ruth: So I want to show you something properly. The Restoration Ledger, by the notice board.
+Ruth: Five things this town needs to be a town again. A tavern. A ward at the clinic. The archive. Watchtowers. A militia.
+- Where do I start?
+	Ruth: The Lantern Post. A town needs one warm room where everybody can be in it at once. Wood, brick, glass, and something to eat.
+- Why me?
+	Ruth: Because you answered when I called. Most people didn't.
+Ruth: Bring what you can. The crews finish a project overnight once it has everything. Every little bit counts.
+[signal arg="flag:ledger_shown"]

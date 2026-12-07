@@ -1,0 +1,10 @@
+Jo: Morning! Heard the racket from town. You held, though. Plenty of people's first night, they don't.
+Jo: Something always gets chewed on. A turret, the generator, a fence post. Here.
+[signal arg="give:toolbox:1"]
+Jo: A toolbox. Face whatever's smoking, use it, and feed it scrap, nails and a bit of wire. Good as new. Mostly.
+- Thanks, Jo.
+	Jo: Don't thank me. Make me a list of what broke. I like lists.
+- Will it get worse?
+	Jo: Every season, a bit. That's why we build.
+Jo: I'm off to open the workshop. Don't let them in the house.
+[signal arg="flag:jo_raid_visit"]

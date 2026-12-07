@@ -1441,6 +1441,23 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
   `zoowild`. `Game.new_game` takes an optional `seed` (screenshots only). Test `run_zoo` (5 checks; 15 of 15 over 9
   worlds). Full run 522 / 522.
 
+### Dec 7: main story, part 1 (spring)
+- Daniel: "You decide on the story." Decisions written into the story doc (Dutch is Wren's brother Duncan; Elias is
+  holding off his own turn; Choice 5 stays Elias or Dunn; Ilse is Mara's young daughter, so Nell would take over the
+  clinic; the opening stays). The doc is the plan: https://claude.ai/artifact/V3z7GSk9mjM6SDwRmS6b4s
+- `scripts/world/story.gd` (Story): talk beats (`BEATS`) play once, the first time you talk to that neighbour once
+  due, before heart events (`Game.talk_to`); `state.story.seen`. `Story.visit` overrides a schedule for a day
+  (`Game.npc_schedule`). `Story.after_raid` (overnight, after `resolve_raid`) sets `flags.first_raid_day`.
+- Spring: the opening cards (UI `story_card`, `Story.OPENING`, then the intro window), Lou's day 5 bulletin about
+  lights at Halvorsen (`Radio.morning`), Elias's "stay off that road" (day 5+), Jo at your farm the morning after the
+  first raid with a Toolbox (until 10 am), Elias on scratches and bites (day 18+, after the first), Wren and Duncan's
+  three-note whistle (day 24+, evenings), Ruth and the Ledger (day 28+), Marguerite's boats line at the Seed Fair.
+  Timelines `dialogue/story_*.dtl`; new Dialogic characters elias, jo, wren.
+- Test `run_story` (5 checks; `Story.dry_run` marks beats without starting Dialogic). Screenshot mode `story`.
+  Full run 527 / 527.
+- Next: summer (the coast voice, the scout choice, the fishing festival whistle, Elias's notes), then autumn, then
+  the winter siege and the ending.
+
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).
 1. Terrain with height: done Nov 22 (two passes, see above).

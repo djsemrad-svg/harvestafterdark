@@ -1,0 +1,10 @@
+Elias: Sit down a minute. I tell everyone this once, so nobody can say I didn't.
+Elias: A scratch bleeds. Clean it, bind it and it heals. A dirty one can turn nasty, but it won't turn you.
+Elias: A bite is different. If one gets through, you have about two days. Fever first. Then it takes you.
+- Is there anything that helps?
+	Elias: There are things that slow it. Nothing that stops it.
+	Elias: If you're ever bitten, come straight to me. Don't wait to see.
+- How do you know it's two days?
+	Elias: Because I've counted. More times than I'd like.
+Elias: When one grabs you, shove it off. Most bites happen to people who froze.
+[signal arg="flag:elias_bites"]

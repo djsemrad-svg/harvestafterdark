@@ -1,0 +1,11 @@
+Elias: You've been listening to Lou in the mornings? Then you heard about the lights.
+- What's at Halvorsen?
+	Elias: A research campus. Biomedical. It's been dark since the first winter.
+	Elias: Lights there now means someone's inside, or something tripped a generator. Either way, stay off that road.
+- Did you work there?
+	Elias: I worked a lot of places. Before.
+	Elias: Stay off that road. Please.
+- Probably nothing.
+	Elias: Probably. Humour me and stay off that road anyway.
+Elias: If you ever see those lights yourself, come and tell me. Me, not the whole tavern.
+[signal arg="flag:halvorsen_lights"]
