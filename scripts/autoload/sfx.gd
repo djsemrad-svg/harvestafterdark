@@ -97,6 +97,50 @@ func step(surface: String, run: bool) -> void:
 			return
 var _file_cache := {}
 
+## Dec 7: voices (Daniel's recordings). `voice(kind)` speaks for your character in the voice picked in Settings
+## (settings.voice: m1, m2, f1, f2 or off); `voice(kind, who)` for someone else (raiders use m1 or m2).
+## Kinds: hit, pain, attack, effort, gasp, shocked, frozen, cough. Files voice_<who>_<kind>_NN; a kind the voice
+## has no takes for borrows the other voice of the same sex. Each speaker-and-kind waits a moment between lines.
+const VOICES := [["m1", "Male 1"], ["m2", "Male 2"], ["f1", "Female 1"], ["f2", "Female 2"], ["off", "Off"]]
+const VOICE_GAP := {"hit": 0.45, "pain": 1.2, "attack": 0.9, "effort": 0.8, "gasp": 1.0, "shocked": 1.0, "frozen": 6.0, "cough": 4.0}
+var _voices := {}
+var _voice_t := {}
+var last_voice := ""      # for tests: the last line asked for ("<who>_<kind>")
+func voice(kind: String, who := "") -> bool:
+	if who == "": who = str(Game.settings.get("voice", "m1"))
+	if who == "off": return false
+	var now := Time.get_ticks_msec() / 1000.0
+	var key := who + "_" + kind
+	if now < float(_voice_t.get(key, -99.0)): return false
+	if _voices.is_empty():
+		var da := DirAccess.open("res://audio/sfx")
+		if da != null:
+			for f in da.get_files():
+				if not f.ends_with(".ogg") and not f.ends_with(".ogg.import"): continue
+				var nm := f.trim_suffix(".import").trim_suffix(".ogg")
+				if not nm.begins_with("voice_"): continue
+				var k := nm.substr(6, nm.rfind("_") - 6)
+				if not _voices.has(k): _voices[k] = []
+				if not _voices[k].has(nm): _voices[k].append(nm)
+		if _voices.is_empty(): _voices["_none"] = []
+	var list: Array = _voices.get(key, [])
+	if list.is_empty() and who.length() == 2:
+		list = _voices.get("%s%s_%s" % [who[0], "2" if who[1] == "1" else "1", kind], [])
+	_voice_t[key] = now + float(VOICE_GAP.get(kind, 0.6))
+	last_voice = key
+	if list.is_empty(): return false
+	var path := "res://audio/sfx/%s.ogg" % list[randi() % list.size()]
+	if not _file_cache.has(path): _file_cache[path] = load(path) if ResourceLoader.exists(path) else null
+	if _file_cache[path] == null: return false
+	for p in _players:
+		if not p.playing:
+			p.stream = _file_cache[path]
+			p.volume_db = -3.0 if who == str(Game.settings.get("voice", "m1")) else -7.0
+			p.pitch_scale = randf_range(0.97, 1.03)
+			p.play()
+			return true
+	return false
+
 var _cache := {}
 var _players: Array[AudioStreamPlayer] = []
 var _music: AudioStreamPlayer

@@ -1340,6 +1340,7 @@ func roll() -> void:
 		Sfx.play("error")
 		return
 	Game.state.energy = float(Game.state.energy) - cost
+	if randf() < 0.6: Sfx.voice("effort")      # Dec 7
 	var d: Vector2 = (Keys.move_dir() + test_input).clamp(Vector2(-1, -1), Vector2(1, 1))
 	if d == Vector2.ZERO: d = Vector2(DIRS[p.dir])
 	d = d.normalized()
@@ -1382,6 +1383,7 @@ func kill_enemy(e: Dictionary) -> void:
 	if d.get("nest", false):
 		nest_destroyed(e)
 		return
+	if d.get("human", false): Sfx.voice("pain", Infected.raider_voice(e))      # Dec 7
 	if d.get("human", false):
 		raider_down(e, d)
 		return

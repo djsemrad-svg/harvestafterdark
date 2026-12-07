@@ -1324,6 +1324,7 @@ func run_all() -> void:
 	run_zoo()
 	run_story()
 	run_audio2()
+	run_voices()
 
 	# ---------- title screens render
 	G.quit_to_title()
@@ -3909,7 +3910,7 @@ func run_audio2() -> void:
 		if not ResourceLoader.exists("res://audio/sfx/%s.ogg" % n): miss.append(n)
 	for n in ["meadow", "rain_leaves", "drone_eerie", "bunker"]:
 		if not ResourceLoader.exists("res://audio/ambience/%s.ogg" % n): miss.append(n)
-	for n in ["ocean_shore", "sea_storm", "waterfall_far", "acid_hiss", "neon_hum", "computer_hum", "power_hum"]:
+	for n in ["ocean_shore", "sea_storm", "waterfall_far", "acid_hiss", "neon_hum", "computer_hum", "power_hum", "river_bank"]:
 		if not ResourceLoader.exists("res://audio/ambience/%s.ogg" % n): miss.append(n)
 	if not ResourceLoader.exists("res://audio/sfx/power_on.ogg"): miss.append("power_on")
 	for sf in ["snow", "snow_hard", "tile", "water", "wood", "sand", "grass", "gravel", "leaves", "rock", "mud", "metal"]:
@@ -3962,15 +3963,51 @@ func run_audio2() -> void:
 	G.state.weather = "storm"
 	var rough: Dictionary = Soundscape.ambience_targets()
 	G.state.weather = "sun"
+	at("riverlands", 30, 20)
+	var rmap: GameMap = G.map
+	var rt := Vector2i(-1, -1)
+	for y in range(2, rmap.h - 2):
+		for x in range(rmap.w):
+			if rt.x < 0 and rmap.tile_at(x, y) == "water" and rmap.tile_at(x, y - 1) != "water": rt = Vector2i(x, y - 1)
+	G.player.pos = Vector2(rt.x * 16 + 8, rt.y * 16 + 12)
+	var bank: Dictionary = Soundscape.ambience_targets()
 	at("homestead", 20, 20)
 	var gp: Vector2i = W.player_tile()
 	G.map.add_obj(gp.x + 2, gp.y, "generator", {"fuel": 3, "in_use": true})
 	G.state.time = 21 * 60
 	var gen_night: Dictionary = Soundscape.ambience_targets()
 	G.state.time = 600
-	check("Ambience (Dec 7): surf near the shore, a storm sea in storms, a generator's hum at night",
-		fair.has("ocean_shore") and rough.has("sea_storm") and not rough.has("sea") and gen_night.has("power_hum"),
-		"fair=%s rough=%s gen=%s" % [fair.keys(), rough.keys(), gen_night.keys()])
+	check("Ambience (Dec 7): surf near the shore, a storm sea in storms, a generator's hum at night, the river close up at its bank",
+		fair.has("ocean_shore") and rough.has("sea_storm") and not rough.has("sea") and gen_night.has("power_hum") and bank.has("river_bank"),
+		"fair=%s rough=%s gen=%s bank=%s" % [fair.keys(), rough.keys(), gen_night.keys(), bank.keys()])
+
+## Dec 7: voices
+func run_voices() -> void:
+	var G = Game
+	start("adventure", 2)
+	var miss := []
+	for who in ["m1", "m2", "f1", "f2"]:
+		for k in ["hit", "pain", "attack", "effort", "gasp", "cough"]:
+			var pre := "voice_%s_%s_" % [who, k]
+			if not Array(DirAccess.get_files_at("res://audio/sfx")).any(func(fn): return str(fn).begins_with(pre)): miss.append(pre)
+	check("Voices (Dec 7): four voices with cries, pain, shouts, grunts, gasps and coughs", miss.is_empty(), str(miss))
+	var old_v = G.settings.get("voice", "m1")
+	G.settings.voice = "f2"
+	Sfx._voice_t.clear()
+	G.damage_player(5.0)
+	var hurt_line: String = Sfx.last_voice
+	Sfx._voice_t.clear()
+	var shocked_ok: bool = Sfx.voice("shocked") or not Sfx._voices.has("f1_shocked")      # f2 has none: borrows f1
+	G.settings.voice = "off"
+	Sfx._voice_t.clear(); Sfx.last_voice = ""
+	G.damage_player(5.0)
+	var off_line: String = Sfx.last_voice
+	G.settings.voice = old_v
+	var e := {"type": "shambler"}
+	var rv: String = Infected.raider_voice(e)
+	check("Voices: your character cries out in the voice from Settings (none when off), raiders keep one male voice each",
+		hurt_line == "f2_hit" and off_line == "" and rv in ["m1", "m2"] and Infected.raider_voice(e) == rv and shocked_ok,
+		"hurt=%s off=%s raider=%s" % [hurt_line, off_line, rv])
 
 ## Dec 7: the main story, spring (Story)
 func _end_talk() -> void:

@@ -103,6 +103,7 @@ func melee(s: Dictionary, wd: Dictionary) -> bool:
 	var p: Dictionary = Game.player
 	var dur: float = clampf(cooldown(wd) * 0.8, 0.16, 0.34)
 	p.swing = {"t": 0.0, "dur": dur, "weapon": s.id, "tool": "club", "tier": 0, "applied": false, "apply": _melee_hit.bind(s, wd)}
+	if randf() < 0.3: Sfx.voice("attack")      # Dec 7: a grunt now and then as you swing
 	Sfx.play("swing")
 	return true
 
@@ -539,6 +540,7 @@ func damage(e: Dictionary, dmg: float, push: Vector2, opts := {}) -> bool:
 	if crit: Sfx.play("crit")
 	elif opts.get("kind", "") == "": Sfx.play("hit")
 	var d: Dictionary = Data.enemies[e.type]
+	if d.get("human", false) and amt > 0 and float(e.hp) > 0: Sfx.voice("hit", Infected.raider_voice(e))      # Dec 7
 	if push != Vector2.ZERO and e.state != "down":
 		var kim: float = 0.15 if d.get("knock_immune", false) else 1.0
 		e.vel = push * kim

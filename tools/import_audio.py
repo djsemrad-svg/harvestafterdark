@@ -149,6 +149,7 @@ AMB3 = [("Ambiance_Ocean_Praia_dos_Moinhos_Loop_Stereo_01", "ocean_shore", False
         ("Ambiance_Sea_Strong_Vik_Close_Loop_Stereo_01", "sea_storm", False),
         ("Ambiance_Waterfall_Big_Sk_gafoss_Far_Loop_Stereo_01", "waterfall_far", False),
         ("Ambiance_Hot_Spring_Furnas_Caldeiras_Loop_Stereo_01", "acid_hiss", False),
+        ("Ambiance_Stream_Moderate_Skaftafell_Loop_Stereo_01", "river_bank", False),
         ("Electromagnetic_Neon_Light_Loop_Mono_Elektrousi_01", "neon_hum", True),
         ("Electromagnetic_Computer_Idle_Loop_Mono_Elektrousi_01", "computer_hum", True),
         ("Electromagnetic_Electric_Box_Loop_Mono_Elektrousi_01", "power_hum", True)]
@@ -161,3 +162,26 @@ for part, slug in [("Electromagnetic_Nuc_On_Mono_Elektrousi", "power_on")]:
         encode(f, os.path.join(OUT, "sfx", slug + ".ogg"), 0, 3, mono=True, peak_only=True)
         n += 1
 print("audio files (with the later Dec 7 sounds):", n)
+
+# ---- Dec 7: voices (Voice_<Male|Female>_<V1|V2>_<What>...), up to 8 takes per kind and voice:
+# voice_<m1|m2|f1|f2>_<kind>_NN. Kinds: hit, pain, attack, effort, gasp, shocked, frozen, cough.
+VOICE_KINDS = [("hit", ["Hit_Short", "Hit"]), ("pain", ["Pain"]), ("attack", ["Attack_Short", "Attack"]),
+               ("effort", ["Effort"]), ("gasp", ["Breath_Gasp"]), ("shocked", ["Breath_Shocked"]),
+               ("frozen", ["Breath_Frozen_Sequence", "Breath_Frozen"]), ("cough", ["Cough_Multiple"])]
+nv = 0
+for sex, letter in [("Male", "m"), ("Female", "f")]:
+    for v in ["1", "2"]:
+        for kind, parts in VOICE_KINDS:
+            got = []
+            for part in parts:
+                rx = re.compile(r"Voice_%s_V%s_%s_Mono(_\d+)?\.wav$" % (sex, v, part))
+                seen = set()
+                for f in sorted(glob.glob(os.path.join(SRC, "*Voice_%s_V%s_%s_Mono*.wav" % (sex, v, part)))):
+                    m = rx.search(os.path.basename(f))
+                    if not m or m.group(0) in seen: continue
+                    seen.add(m.group(0)); got.append(f)
+                if len(got) >= 8: break
+            for i, f in enumerate(got[:8]):
+                encode(f, os.path.join(OUT, "sfx", "voice_%s%s_%s_%02d.ogg" % (letter, v, kind, i + 1)), 0, 3, mono=True, peak_only=True)
+                nv += 1
+print("voice files:", nv)

@@ -41,7 +41,7 @@ var shake := 0.0
 var hitstop := 0.0      # a melee hit freezes the action for a few hundredths of a second, so it lands with weight
 var rng := RandomNumberGenerator.new()
 
-var settings := {"sfx": 70, "music": 45, "ambience": 60, "pause_on_blur": true, "large_text": false, "show_target": true, "high_contrast": false, "detail_art": false, "effects": true, "light_shadows": true, "keys": {}, "hud": "compact", "text_style": "clear", "ui_theme": "warm", "text_default": 1}
+var settings := {"sfx": 70, "music": 45, "ambience": 60, "pause_on_blur": true, "large_text": false, "show_target": true, "high_contrast": false, "detail_art": false, "effects": true, "light_shadows": true, "keys": {}, "hud": "compact", "text_style": "clear", "ui_theme": "warm", "text_default": 1, "voice": "m1"}
 
 func _ready() -> void:
 	rng.randomize()
@@ -1393,6 +1393,9 @@ func conditions_tick10() -> void:
 	if c.has("bleed") and abs_min() >= int(c.bleed.until):
 		c.erase("bleed")
 		toast("The bleeding has stopped by itself. Keep the wound clean.")
+	# Dec 7: you shiver out in the cold and cough when you're sick
+	if c.has("chilled") and randf() < 0.35: Sfx.voice("frozen")
+	elif (c.has("sick") or c.has("wound")) and randf() < 0.25: Sfx.voice("cough")
 	if c.has("turning"):
 		# Dec 2: the turn runs down; in the last hours it costs health; at the end you turn
 		var left: int = int(c.turning.until) - abs_min()
@@ -3821,6 +3824,7 @@ func damage_player(amt: float, src = null, cause := "infected") -> void:
 		player.kb = (player.pos - src).normalized() * 160.0
 	floaters.append({"text": "-%d" % int(amt), "pos": player.pos + Vector2(0, -26), "t": 0.9, "color": Color("#ff6060")})
 	Sfx.play("hurt")
+	Sfx.voice("pain" if amt >= max_health() * 0.2 or state.health < max_health() * 0.25 else "hit")      # Dec 7
 	shake = 0.2
 	if state.health <= 0:
 		collapse(cause)

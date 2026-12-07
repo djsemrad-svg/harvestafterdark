@@ -36,7 +36,7 @@ const AMB := ["rain_calm", "rain_strong", "wind_calm", "wind_forest", "forest_bi
 	"river_moderate", "stream_calm", "waterfall_calm", "waterfall_strong", "firecamp_small", "firecamp_medium",
 	"fire_big", "cave_drips", "cave_dark", "cave_deep", "sea",
 	"meadow", "rain_leaves", "drone_eerie", "bunker",      # Dec 7: Daniel's second batch
-	"ocean_shore", "sea_storm", "waterfall_far", "acid_hiss", "neon_hum", "computer_hum", "power_hum"]      # and the third
+	"ocean_shore", "sea_storm", "waterfall_far", "acid_hiss", "neon_hum", "computer_hum", "power_hum", "river_bank"]      # and the third
 const RIVER_MAPS := ["town", "riverlands"]       # their water is a river; elsewhere ponds and lakes (a calm stream)
 
 var _a: AudioStreamPlayer
@@ -278,6 +278,8 @@ func ambience_targets() -> Dictionary:
 	var wd := _nearest_water(m, pt, 10)
 	if wd < 99:
 		out["river_moderate" if m.id in RIVER_MAPS else "stream_calm"] = clampf(1.0 - wd / 10.0, 0.0, 1.0) * 0.8
+		if m.id in RIVER_MAPS and wd < 3.5:
+			out["river_bank"] = clampf(1.0 - wd / 3.5, 0.0, 1.0) * 0.6      # Dec 7: right at the water's edge
 	for r in m.rises:
 		var fx := int(r.get("fall", -1))
 		if fx < 0: continue

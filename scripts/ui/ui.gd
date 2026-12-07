@@ -3615,6 +3615,18 @@ func _settings_box(in_game: bool) -> Control:
 		h.add_child(sl)
 		h.add_child(val)
 		v.add_child(h)
+	# Dec 7: your character's voice (cries when hurt, grunts, gasps, coughs)
+	var vr := K.hbox(3)
+	vr.add_child(K.label("Your voice:", 7))
+	for opt in Sfx.VOICES:
+		var key5: String = opt[0]
+		var b5 := K.button(("> " if str(s.get("voice", "m1")) == key5 else "") + str(opt[1]), func():
+			Game.settings.voice = key5
+			Game.save_settings()
+			Sfx.voice("hit")
+			render_overlay(), "small")
+		vr.add_child(b5)
+	v.add_child(vr)
 	v.add_child(K.label("Display and controls", 8, K.WOOD_DARK))
 	# how much of the screen the HUD takes (Nov 23)
 	var lay := K.hbox(3)

@@ -347,6 +347,7 @@ func _attack_player(e: Dictionary, d: Dictionary, ai: String) -> void:
 		return       # rolled clear (Nov 30)
 	var dmg: float = float(d.damage) * float(e.get("dmg_mult", 1.0))
 	if d.get("human", false):
+		Sfx.voice("attack", raider_voice(e))      # Dec 7: raiders shout as they swing
 		w.cb.player_hurt(e.pos, dmg, "hit", e)     # people hit; they don't bite
 		return
 	if p.get("grab_by") == e:
@@ -368,6 +369,7 @@ func _attack_player(e: Dictionary, d: Dictionary, ai: String) -> void:
 			p.grab_dmg = dmg
 			Game.floaters.append({"text": "Grabbed! Shove (V) or hit it!", "pos": p.pos + Vector2(0, -30), "t": 1.0, "color": Color("#ff8060")})
 			Sfx.play("hurt")
+			Sfx.voice("shocked")
 			return
 	if ai == "brute":
 		Game.shake = 0.3
@@ -463,3 +465,8 @@ func _boss(e: Dictionary, d: Dictionary, dist: float, dt: float) -> void:
 		if float(e.trail_t) <= 0:
 			e.trail_t = float(d.fire_trail)
 			w.cb.add_fire(e.pos + Vector2(0, -2), 10.0, 8.0, 4.0)
+
+## Dec 7: a raider's voice, fixed per raider (male recordings only, as the raiders are drawn as men).
+static func raider_voice(e: Dictionary) -> String:
+	if not e.has("voice"): e.voice = "m1" if randf() < 0.5 else "m2"
+	return str(e.voice)

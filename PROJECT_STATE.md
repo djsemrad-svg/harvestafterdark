@@ -1489,11 +1489,20 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
   sand, wood (bridges, plank floors), metal (lab floors), tile (other floors). Carpet stays quiet.
 - Ambience (`Soundscape`): meadow (farm and town by day), rain through leaves (light rain in the woods), an eerie
   drone (Halvorsen; dead districts at night), bunker ventilation, neon hum and server-rack hum (the labs), surf on the
-  shore at Gull Point in fair weather, a heavy sea in storms and wind, a distant waterfall (heard out to 28 tiles),
+  shore at Gull Point in fair weather, the river close up within 3 tiles of its bank (town, Riverlands), a heavy sea in storms and wind, a distant waterfall (heard out to 28 tiles),
   bubbling acid puddles, and a generator's hum at night while it powers something.
-- Not used yet (kept in Daniel's uploads): the old mill, the other ocean and stream takes, car dashboard, phones,
+- Not used yet (kept in Daniel's uploads): the old mill, the other ocean and stream takes (one Skaftafell stream is
+  the river bank), car dashboard, phones,
   laptops, routers, fans, the phone pole.
-- Test `run_audio2` (4 checks). Full run 534 / 535 (LimboAI pack drift by chance).
+- Voices (`Sfx.voice(kind, who)`, files `voice_<m1|m2|f1|f2>_<kind>_NN`, up to 8 takes each, 193 files, 2.6 MB):
+  Settings "Your voice:" Male 1, Male 2, Female 1, Female 2 or Off (`settings.voice`, default m1; the character
+  creator has no body type, so it's a setting). Your character cries out when hurt (`Game.damage_player`; a pain groan
+  for a big hit or under a quarter health), gasps when grabbed, grunts on 60% of dodge rolls and 30% of melee swings,
+  shivers while chilled and coughs while sick or with an infected wound (`conditions_tick10`). Raiders keep one male
+  voice each (`Infected.raider_voice`): a shout as they swing, a cry when hit, a groan when they go down. Each speaker
+  and kind waits a moment between lines (`Sfx.VOICE_GAP`). A voice missing a kind borrows the other voice of the same
+  sex (Female 2 has no shocked or cold breaths). Not used: the plain breathing sequences.
+- Tests `run_audio2` (4 checks), `run_voices` (2). Full run 537 / 537.
 
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).
