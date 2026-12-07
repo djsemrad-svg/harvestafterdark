@@ -1,0 +1,9 @@
+Elias: I need a favour, and I need you not to ask too much about it.
+Elias: Before the Fall I did some work for Halvorsen Biomedical. Consulting. I left notes there. Paper, in the main building.
+Elias: Those notes might matter now. For the clinic. For everyone.
+- What's in them?
+	Elias: Work that wasn't finished. That's all I'll say until I've read them again.
+- Why not go yourself?
+	Elias: Because I'm the only doctor for forty miles, and I'm not as quick on my feet as I was.
+Elias: I've put it on Cole's board as a job. Once the south road's open, it's yours if you want it. Mind the soldiers.
+[signal arg="flag:elias_notes_asked"]

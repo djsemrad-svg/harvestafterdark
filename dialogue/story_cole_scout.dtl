@@ -1,0 +1,15 @@
+Cole: Glad you're here. We caught someone during the Trials.
+Cole: Dry Creek colours under his coat. He'd been lying in the grass on the ridge all morning, counting our people.
+Cole: He says he's just a scout and he'll go home quiet. I say a scout who goes home tells them everything he counted.
+Cole: Ruth wants it to be your call. You've got more to lose out at the farm than most.
+- Hand him to Cole.
+	Cole: Right. He'll sit in the old feed store till we decide what to do with him. Good call.
+	[signal arg="flag:scout_held"]
+	[signal arg="friend:cole:30"]
+- Let him go, with a message for his leader.
+	Cole: You're sure? ...Fine. What's the message?
+	Cole: "Brightwater isn't afraid of you, and it isn't your enemy." I'll tell him. I don't like it.
+	[signal arg="flag:scout_freed"]
+	[signal arg="friend:cole:-30"]
+Cole: Either way, Dry Creek knows our faces now. Keep your turrets fed.
+[signal arg="flag:scout_choice"]

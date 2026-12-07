@@ -1455,8 +1455,15 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
   Timelines `dialogue/story_*.dtl`; new Dialogic characters elias, jo, wren.
 - Test `run_story` (5 checks; `Story.dry_run` marks beats without starting Dialogic). Screenshot mode `story`.
   Full run 527 / 527.
-- Next: summer (the coast voice, the scout choice, the fishing festival whistle, Elias's notes), then autumn, then
-  the winter siege and the ending.
+- Summer (same day, Daniel: "lets get to the next task"): Jo heard a man at Gull Point on her shortwave (day 33+),
+  Wren heard Duncan's whistle across the river (day 39+, after her lantern talk), Elias asks for his Halvorsen notes
+  (day 42+, after bites; the Clean Room contract), and Cole's Dry Creek scout at the Militia Trials (day 53+):
+  Choice 2, hand him over (`scout_held`, Cole +30) or let him go with a message (`scout_freed`, Cole -30). Letting him
+  go turns Dry Creek's first farm raid into a note on your door signed "D.C." with three pencilled notes, up, up,
+  down (`Story.raid_note`, called first in `Raiders.resolve_farm_raid`). New Dialogic character cole.
+  `run_story` 7 checks. Full run 529 / 529.
+- Next: autumn (the vault reveal, Elias's secret, Duncan and Choice 4, Hollow Night), then the winter siege and the
+  ending.
 
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).

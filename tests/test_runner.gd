@@ -3974,8 +3974,38 @@ func run_story() -> void:
 	var heard := false
 	for it in Radio.st().log[-1].items:
 		if str(it.text).contains("Halvorsen"): heard = true
-	Story.dry_run = false
 	check("Story: on Spring 5 Lou's bulletin mentions lights at Halvorsen", heard)
+	# summer: Jo's coast voice from Summer 3; Wren's whistle only after her lantern talk; Elias's notes after bites
+	G.state.day = 40; G.state.time = 700
+	var jo_coast: String = str(Story.due("jo").get("id", ""))
+	G.state.story.seen.erase("wren_lantern")
+	var whistle_early: bool = str(Story.due("wren").get("id", "")) != "wren_whistle"
+	G.state.story.seen.append("wren_lantern")
+	var whistle: String = str(Story.due("wren").get("id", ""))
+	G.state.day = 45
+	var notes: String = str(Story.due("elias").get("id", ""))
+	G.state.day = 52
+	var no_scout: bool = Story.due("cole").is_empty()
+	G.state.day = 53
+	var scout: String = str(Story.due("cole").get("id", ""))
+	check("Story: summer talks come on their days: Jo's coast voice, Wren's whistle (after the lantern), Elias's notes, the scout at the Trials",
+		jo_coast == "jo_coast" and whistle_early and whistle == "wren_whistle" and notes == "elias_notes" and no_scout and scout == "cole_scout",
+		"jo=%s early=%s whistle=%s notes=%s scout=%s" % [jo_coast, whistle_early, whistle, notes, scout])
+	# Choice 2: letting the scout go costs Cole's trust, and Dry Creek's first raid is a note on your door
+	var c0 := int(G.state.npcs.cole.points)
+	Talk._on_signal("flag:scout_freed"); Talk._on_signal("friend:cole:-30")
+	var trust: bool = int(G.state.npcs.cole.points) == maxi(0, c0) - 30 or int(G.state.npcs.cole.points) == c0 - 30
+	G.add_item("wood", 30)
+	G.maps.homestead.add_obj(20, 20, "chest", {"items": [{"id": "wood", "qty": 30}] + [null, null, null]})
+	G.state.raider_raid = {"day": int(G.state.day), "size": 3, "warned": true}
+	var raid1: Array = Raiders.resolve_farm_raid()
+	var noted: bool = raid1.size() == 2 and str(raid1[1]).contains("D.C.") and str(raid1[1]).contains("up, up, down")
+	G.state.raider_raid = {"day": int(G.state.day), "size": 3, "warned": true}
+	var second: Array = Raiders.resolve_farm_raid()
+	var raided: bool = not second.is_empty() and str(second[0]).contains("Raiders from Dry Creek hit your farm")
+	Story.dry_run = false
+	check("Story: let the scout go and Cole trusts you less; Dry Creek's first raid leaves a signed note instead, later ones raid",
+		trust and noted and raided, "trust=%s first=%s second=%s" % [trust, str(raid1).left(120), str(second).left(80)])
 
 ## Dec 6: Modern Zoo pieces (ZooDress, Wildlife, the log wall)
 func run_zoo() -> void:

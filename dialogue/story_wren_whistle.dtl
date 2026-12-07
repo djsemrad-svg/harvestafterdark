@@ -1,0 +1,9 @@
+Wren: Did you hear it? Just now, across the river?
+Wren: Three notes. Up, up, down. Like Duncan used to.
+- I didn't hear anything.
+	Wren: No. Nobody did. I asked.
+- Are you sure?
+	Wren: I've been listening for it for four years. I'm sure.
+Wren: It came from the south bank. Toward Mill Road. Nothing good lives down Mill Road.
+Wren: Forget it. I'm tired, it's loud, it was probably a bird. Probably.
+[signal arg="flag:wren_whistle"]

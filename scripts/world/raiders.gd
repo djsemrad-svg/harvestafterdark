@@ -90,6 +90,8 @@ static func resolve_farm_raid() -> Array:
 	var G = Game
 	var r: Dictionary = G.state.raider_raid
 	G.state.raider_raid = {}
+	var note := Story.raid_note()      # Dec 7: you let their scout go, so the first raid is a warning instead
+	if not note.is_empty(): return note
 	var left: int = int(r.size)
 	var m: GameMap = G.maps.homestead
 	G.start_generators(m)

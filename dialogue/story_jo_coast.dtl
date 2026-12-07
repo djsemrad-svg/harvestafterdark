@@ -1,0 +1,9 @@
+Jo: Hey. Got a minute? You'll want to hear this.
+Jo: I leave the shortwave on in the workshop while I work. Mostly static. Last night, a voice.
+Jo: A man, asking if anyone could hear him. Said he was at Gull Point. That's the coast, east past the Riverlands.
+- Did you answer?
+	Jo: Tried. My set can hear further than it can talk. He kept asking, then he stopped.
+- Is the coast road even open?
+	Jo: Not since the first year. Trees down, cars across it. Nothing I couldn't clear, with time and materials.
+Jo: If he's real, there are people out there we don't know about. That's either very good news or very bad news.
+[signal arg="flag:coast_voice"]

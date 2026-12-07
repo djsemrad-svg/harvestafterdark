@@ -8,6 +8,14 @@ class_name Story
 ##   - Spring 24 on (evening): Wren tells you about her brother Duncan and his three-note whistle
 ##   - Spring 28 on: Ruth shows you the Ledger
 ##   - (Marguerite at the Seed and Sprout Fair mentions boats on the river: dialogue/seed_fair_marguerite.dtl)
+## Summer (Dec 7):
+##   - Summer 3 on: Jo heard a man's voice from Gull Point on her shortwave
+##   - Summer 5: the Voss family at the bridge (Refugees, Choice 1)
+##   - Summer 9 on (the fishing festival): Wren heard Duncan's whistle from across the river
+##   - Summer 12 on: Elias asks you to fetch his notes from Halvorsen (the Clean Room contract on Cole's board)
+##   - Summer 23 on (the Militia Trials): a Dry Creek scout was caught. Choice 2: hand him to Cole (flag scout_held,
+##     Cole +30) or let him go with a message (flag scout_freed, Cole -30). Letting him go turns Dry Creek's first
+##     raid on your farm into a note on your door (Story.raid_note, from Raiders.resolve_farm_raid).
 ## A beat plays once, the first time you talk to that neighbour once it's due (before heart events); state.story.seen
 ## lists the ones played. Conversations are Dialogic timelines in res://dialogue/story_*.dtl.
 
@@ -17,6 +25,10 @@ const BEATS := [
 	{"id": "elias_bites", "npc": "elias", "from": 18, "after": "elias_lights"},
 	{"id": "wren_lantern", "npc": "wren", "from": 24, "time_from": 960},
 	{"id": "ruth_ledger", "npc": "ruth", "from": 28},
+	{"id": "jo_coast", "npc": "jo", "from": 33},
+	{"id": "wren_whistle", "npc": "wren", "from": 39, "after": "wren_lantern"},
+	{"id": "elias_notes", "npc": "elias", "from": 42, "after": "elias_bites"},
+	{"id": "cole_scout", "npc": "cole", "from": 53},
 ]
 
 ## The opening cards, shown over black before the first day.
@@ -73,3 +85,11 @@ static func visit(npc: String) -> Array:
 static func after_raid(had_raid: bool) -> void:
 	if had_raid and int(Game.state.flags.get("first_raid_day", 0)) == 0:
 		Game.state.flags.first_raid_day = int(Game.state.day) + 1
+
+## Dry Creek's first raid on your farm, if you let their scout go: they come to your gate, leave a note, and go.
+## Returns the morning report's lines, or [] to raid as usual.
+static func raid_note() -> Array:
+	if not Game.state.flags.get("scout_freed", false) or Game.state.flags.get("dc_note", false): return []
+	Game.state.flags.dc_note = true
+	return ["Engines came up your road last night, idled at the gate, and went away again. Nothing was taken.",
+		"A note was nailed to your door: \"You let my man walk home. I don't forget a thing like that. Stay off Mill Road and we'll stay off your fields. For now. D.C.\" Under the initials, three little notes are drawn in pencil: up, up, down."]
