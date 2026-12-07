@@ -11,10 +11,10 @@ extends Node
 const PLAYLISTS := {
 	"title": ["title_screen"],      # Dec 7: Daniel's own tracks, named for where they play
 	"farm": ["happy_walking", "joyful", "world_wanderer", "magic_cliffs", "up_and_right", "going_up", "exploration"],
-	"farm_spring": ["spring_1", "spring_2", "spring_3"],
-	"farm_summer": ["summer_1", "summer_2", "summer_3"],
-	"farm_autumn": ["fall_1", "fall_2", "fall_3", "fall_4"],
-	"farm_winter": ["winter_1", "winter_2", "winter_3", "winter_4"],
+	"farm_spring": ["title_screen", "spring_1", "spring_2", "spring_3"],      # Dec 7: the title theme on the homestead too
+	"farm_summer": ["title_screen", "summer_1", "summer_2", "summer_3"],
+	"farm_autumn": ["title_screen", "fall_1", "fall_2", "fall_3", "fall_4"],
+	"farm_winter": ["title_screen", "winter_1", "winter_2", "winter_3", "winter_4"],
 	"ocean": ["ocean_1", "ocean_2"],      # Gull Point by day
 	"shop": ["shopping_1", "shopping_2"],
 	"evening": ["summer_nights", "lost_in_thought", "hurt_and_heart", "last_journey"],
@@ -102,7 +102,9 @@ func _stream(path: String, loop: bool) -> AudioStream:
 func set_volume(amb_pct: float) -> void:
 	var i := AudioServer.get_bus_index("Ambience")
 	if i < 0: return
-	var lin := amb_pct / 100.0 * 0.8
+	# Dec 7 (Daniel: keep the nature sounds from overpowering the music): was 0.8. The loops are mastered 8 dB below
+	# the music; at the default settings this puts them about 10 dB under it.
+	var lin := amb_pct / 100.0 * 0.4
 	AudioServer.set_bus_mute(i, lin <= 0.001)
 	AudioServer.set_bus_volume_db(i, linear_to_db(maxf(lin, 0.001)))
 
@@ -202,7 +204,7 @@ func _process(dt: float) -> void:
 	_scan_t -= dt
 	if _scan_t <= 0.0:
 		_scan_t = 0.4
-		_amb_target = ambience_targets()
+		_amb_target = _capped(ambience_targets())
 		last_amb = _amb_target
 	for n in _amb:
 		var p: AudioStreamPlayer = _amb[n]
@@ -218,6 +220,18 @@ func _process(dt: float) -> void:
 			p.volume_db = linear_to_db(nv)
 		elif p.playing:
 			p.stop()
+
+## Dec 7: when several loops play at once (rain, wind, a river, a fire), they're turned down together so the
+## whole stays about as loud as one loop near full.
+const AMB_TOTAL := 1.1
+func _capped(t: Dictionary) -> Dictionary:
+	var sum := 0.0
+	for k in t: sum += float(t[k])
+	if sum <= AMB_TOTAL: return t
+	var out := {}
+	var f: float = AMB_TOTAL / sum
+	for k in t: out[k] = float(t[k]) * f
+	return out
 
 func _switch(want: String) -> void:
 	var prev := _list
@@ -241,11 +255,14 @@ func _next(crossfade: bool) -> void:
 	var s := _stream("res://audio/music/%s.ogg" % _track, int(g[1]) == 0 or looped)
 	_out_t = 0.0
 	_loop_t = 0.0
-	if looped and int(LOOPED[_track]) > 0 and s != null:
+	# the title theme loops for as long as you're on the title screen; on the farm it takes a turn like the others
+	var secs: float = float(LOOPED.get(_track, 0)) if not (_track == "title_screen" and _list == "title") else 0.0
+	if _track == "title_screen" and _list != "title": secs = 160.0
+	if looped and secs > 0.0 and s != null:
 		var ln: float = maxf(1.0, s.get_length())
-		_loop_t = ceilf(float(LOOPED[_track]) / ln) * ln - 0.05      # whole loops, then fade
-	elif looped and int(LOOPED[_track]) > 0:
-		_loop_t = float(LOOPED[_track])
+		_loop_t = ceilf(secs / ln) * ln - 0.05      # whole loops, then fade
+	elif looped and secs > 0.0:
+		_loop_t = secs
 	if crossfade and _cur.playing:
 		_cur = _b if _cur == _a else _a
 		_cur.stream = s

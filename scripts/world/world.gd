@@ -1050,8 +1050,11 @@ func update_player(dt: float) -> void:
 					Game.last_warp_tile = tk
 					Game.ui.say("", Game.shop_closed_text(w.shop))
 					return
-				# a door into or out of a building (not a road off the edge of the map, not the mine)
-				if w.to != "mine" and (not Game.map.outdoor or Game.map.structure_at(w.x, w.y) != null): Sfx.play("door")
+				# a door into or out of a building only (Dec 7, Daniel: it played walking from the farm to town):
+				# never between two outdoor maps, never the mine
+				var dest = Game.maps.get(w.to)
+				var dest_inside: bool = dest != null and not dest.outdoor and not dest.mine
+				if w.to != "mine" and not Game.map.mine and (dest_inside or not Game.map.outdoor): Sfx.play("door")
 				if w.to == "mine":
 					Game.change_map("mine", 0, 0, "down", {"floor": w.get("floor", 1)})
 				else:

@@ -1553,6 +1553,13 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
   Second batch (same afternoon): SPRING_1-3 now play on the farm in spring (playlist farm_spring; the older farm
   list is only a fallback), SUMMER_3, FALL_3-4, WINTER_4, MINE_3 join their lists, TOWN_2 plays in town with TOWN_1,
   and OCEAN_1-2 play at Gull Point by day (playlist "ocean"; nights there keep the danger music).
+  Later the same day (Daniel): the title theme also plays on the homestead (in every farm_<season> list; there it
+  takes a 160 s turn like the others, on the title screen it loops on). The cassette button click
+  (Lofi_Click_02_Cassette_Button, `audio/sfx/ui_click.ogg`) is the menu and button click; guns and throwing keep the
+  mechanical click (`dry_click`). `Sfx.FILES` entries can carry a 4th value, volume in dB. The door sound plays only
+  going into or out of a building, never between outdoor maps (it played walking from the farm to town).
+  Ambience bus halved (`Soundscape.set_volume`, 0.8 -> 0.4, about 10 dB under the music at default settings), and
+  when several loops play at once they're turned down together to a total of 1.1 (`Soundscape._capped`).
 - Tall grass counts as free ground (`GameMap.tile_free`): anything placed or spawned there replaces the tuft (a
   radio horde was being pushed out of its spot by it). Tests turn off empty searches (`Balance.loot` in the runner).
 - Tests `run_dec7b` (8 checks). Full run 546 / 546 after the music. Earlier: 543 / 545 (fish journal size and LimboAI pack drift by chance; pack drift

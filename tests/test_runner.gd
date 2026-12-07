@@ -4010,6 +4010,11 @@ func run_music2() -> void:
 	got.mine = Soundscape.pick_list()
 	at("coast", 50, 30)
 	got.coast = Soundscape.pick_list()
+	var many: Dictionary = Soundscape._capped({"rain_strong": 0.85, "wind_calm": 0.6, "river_moderate": 0.8, "firecamp_small": 0.8})
+	var tot := 0.0
+	for k in many: tot += float(many[k])
+	check("Ambience (Dec 7): several loops at once are turned down together; the title theme also plays on the farm",
+		tot <= Soundscape.AMB_TOTAL + 0.01 and Soundscape.PLAYLISTS.farm_summer.has("title_screen") and Soundscape.PLAYLISTS.farm_spring.has("title_screen"), "total %.2f" % tot)
 	check("Music (Dec 7): Daniel's tracks are in; the farm plays the season's music, shops their own, the mine its own",
 		miss.is_empty() and got.summer == "farm_summer" and got.autumn == "farm_autumn" and got.winter == "farm_winter" and got.spring == "farm_spring" and got.coast == "ocean"
 		and got.shop == "shop" and got.mine == "mine" and Soundscape.PLAYLISTS.title == ["title_screen"], "%s %s" % [miss, got])

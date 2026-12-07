@@ -36,6 +36,7 @@ const EFFECTS := {
 	"throw": [["noise", 0, 0.08, "", 0.12, 1.0, 0.0], ["tone", 500, 0.06, "sine", 0.08, 0.6, 0.0]],
 	"reload": [["tone", 900, 0.03, "sq", 0.12, 1.0, 0.0], ["tone", 700, 0.04, "sq", 0.12, 1.0, 0.08]],
 	"click": [["tone", 1200, 0.02, "sq", 0.1, 1.0, 0.0]],
+	"dry_click": [["tone", 1200, 0.02, "sq", 0.1, 1.0, 0.0]],      # Dec 7: an empty gun, a reload (the button click is a file now)
 	"saw": [["tone", 90, 0.12, "saw", 0.25, 1.2, 0.0], ["noise", 0, 0.1, "", 0.15, 1.0, 0.0]],
 	"boom": [["noise", 0, 0.45, "", 0.7, 1.0, 0.0], ["tone", 55, 0.4, "sine", 0.5, 0.5, 0.0]],
 	"fire": [["noise", 0, 0.3, "", 0.25, 1.0, 0.0]],
@@ -58,7 +59,9 @@ const FILES := {
 	# Dec 7: Daniel's second batch (NOX Sound samples)
 	"door": ["door_open", 0.0, 0.0], "pickup": ["bag_pickup", 0.0, 0.0], "bag_drop": ["bag_drop", 0.0, 0.0],
 	"unlock": ["key_unlock", 0.0, 0.0],
-	"power_on": ["power_on", -4.0, 0.0],      # Dec 7: a generator takes its coal
+	"power_on": ["power_on", 0.0, 0.0, -4.0],      # Dec 7: a generator takes its coal
+	# Dec 7: Daniel's cassette button click for menus and buttons (4th value: volume in dB)
+	"click": ["ui_click", 0.0, 0.0, -8.0], "menu": ["ui_click", 0.0, 0.0, -6.0],
 }
 ## Dec 7: effects with several recordings; one is picked at random each time, at this volume (dB)
 const SETS := {
@@ -237,6 +240,7 @@ func play(effect: String) -> void:
 			for p in _players:
 				if not p.playing:
 					p.stream = _file_cache[path]
+					p.volume_db = float(fd[3]) if fd.size() > 3 else 0.0
 					p.play(float(fd[2]))
 					if float(fd[1]) > 0.0:
 						get_tree().create_timer(float(fd[1])).timeout.connect(func(): if p.stream == _file_cache[path]: p.stop())

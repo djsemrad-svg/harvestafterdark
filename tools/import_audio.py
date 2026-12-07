@@ -206,3 +206,8 @@ for f in sorted(glob.glob(os.path.join(SRC, "*.ogg"))):
     encode(f, os.path.join(OUT, "music", m.group(1).lower() + ".ogg"), -16.0, 4)
     ns += 1
 print("Daniel's tracks:", ns)
+
+# ---- Dec 7: Daniel's cassette button click (Lofi_Click_02_Cassette_Button) for menus and buttons
+for f in sorted(glob.glob(os.path.join(SRC, "*Lofi_Click_02_Cassette_Button*.ogg")))[:1]:
+    encode(f, os.path.join(OUT, "sfx", "ui_click.ogg"), 0, 4, mono=True, peak_only=True)
+    print("ui click: 1")

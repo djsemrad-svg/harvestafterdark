@@ -236,7 +236,7 @@ func shoot(s: Dictionary, wd: Dictionary, dir: Vector2, repeat: bool) -> bool:
 		if Game.mag_of(s) < 1.0:
 			if not start_reload(s) and not repeat:
 				Game.toast("Out of %s." % Data.items[Arsenal.ammo_ids(wd)[0]].name if not Arsenal.ammo_ids(wd).is_empty() else "Empty.", "", "warn")
-				Sfx.play("click")
+				Sfx.play("dry_click")
 			return false
 		if fx.get("both_barrels", false) and Game.mag_of(s) >= 2.0 and not repeat:
 			shots = 2
@@ -248,7 +248,7 @@ func shoot(s: Dictionary, wd: Dictionary, dir: Vector2, repeat: bool) -> bool:
 			if not repeat:
 				var names: Array = Arsenal.ammo_ids(wd).map(func(a): return Data.items[a].name)
 				Game.toast("You're out of %s." % " or ".join(names), "", "warn")
-				Sfx.play("click")
+				Sfx.play("dry_click")
 			return false
 		Game.remove_item(ammo_used, 1)
 	var kind := shot_kind(wd)
@@ -348,7 +348,7 @@ func finish_reload() -> void:
 	Game.remove_item(r.ammo, take)
 	s.mag = Game.mag_of(s) + take
 	s.mag_ammo = r.ammo
-	Sfx.play("click")
+	Sfx.play("dry_click")
 
 # ---------------------------------------------------------------- thrown
 func throw(s: Dictionary, wd: Dictionary, dir: Vector2, from_mouse: bool) -> bool:
@@ -380,7 +380,7 @@ func throw(s: Dictionary, wd: Dictionary, dir: Vector2, from_mouse: bool) -> boo
 	var n: int = max(1, int(wd.projectiles))
 	if Game.mag_of(s) < 1.0:
 		Game.toast("Nothing left to throw. Pick them back up first.", s.id, "warn")
-		Sfx.play("click")
+		Sfx.play("dry_click")
 		return false
 	for i in min(n, int(Game.mag_of(s))):
 		s.mag = Game.mag_of(s) - 1
