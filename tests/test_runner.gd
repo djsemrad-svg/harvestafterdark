@@ -3994,7 +3994,8 @@ func run_music2() -> void:
 	var G = Game
 	start("adventure", 2)
 	var miss := []
-	for n in ["title_screen", "summer_1", "summer_2", "fall_1", "fall_2", "winter_1", "winter_2", "winter_3", "town_1", "mine_1", "mine_2", "shopping_1", "shopping_2"]:
+	for n in ["title_screen", "spring_1", "spring_2", "spring_3", "summer_1", "summer_2", "summer_3", "fall_1", "fall_2", "fall_3", "fall_4",
+			"winter_1", "winter_2", "winter_3", "winter_4", "town_1", "town_2", "mine_1", "mine_2", "mine_3", "shopping_1", "shopping_2", "ocean_1", "ocean_2"]:
 		if not ResourceLoader.exists("res://audio/music/%s.ogg" % n): miss.append(n)
 	G.state.time = 600
 	var got := {}
@@ -4007,8 +4008,10 @@ func run_music2() -> void:
 	got.shop = Soundscape.pick_list()
 	G.change_map("mine", 0, 0, "down", {"floor": 3, "silent": true})
 	got.mine = Soundscape.pick_list()
+	at("coast", 50, 30)
+	got.coast = Soundscape.pick_list()
 	check("Music (Dec 7): Daniel's tracks are in; the farm plays the season's music, shops their own, the mine its own",
-		miss.is_empty() and got.summer == "farm_summer" and got.autumn == "farm_autumn" and got.winter == "farm_winter" and got.spring == "farm"
+		miss.is_empty() and got.summer == "farm_summer" and got.autumn == "farm_autumn" and got.winter == "farm_winter" and got.spring == "farm_spring" and got.coast == "ocean"
 		and got.shop == "shop" and got.mine == "mine" and Soundscape.PLAYLISTS.title == ["title_screen"], "%s %s" % [miss, got])
 
 ## Dec 7: voices

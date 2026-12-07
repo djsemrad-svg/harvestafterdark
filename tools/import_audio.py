@@ -201,7 +201,7 @@ print("zombie voices:", nz)
 # made to repeat; levelled to -16 LUFS like the rest, quality 4 (the uploads are 500 kbps). audio/music/<name>.ogg
 ns = 0
 for f in sorted(glob.glob(os.path.join(SRC, "*.ogg"))):
-    m = re.search(r"(TITLE_SCREEN|SUMMER_\d|FALL_\d|WINTER_\d|SPRING_\d|TOWN_\d|MINE_\d|SHOPPING_\d)\.ogg$", os.path.basename(f))
+    m = re.search(r"(TITLE_SCREEN|SUMMER_\d|FALL_\d|WINTER_\d|SPRING_\d|TOWN_\d|MINE_\d|SHOPPING_\d|OCEAN_\d)\.ogg$", os.path.basename(f))
     if not m: continue
     encode(f, os.path.join(OUT, "music", m.group(1).lower() + ".ogg"), -16.0, 4)
     ns += 1

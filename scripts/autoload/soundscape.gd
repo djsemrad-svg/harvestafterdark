@@ -11,9 +11,11 @@ extends Node
 const PLAYLISTS := {
 	"title": ["title_screen"],      # Dec 7: Daniel's own tracks, named for where they play
 	"farm": ["happy_walking", "joyful", "world_wanderer", "magic_cliffs", "up_and_right", "going_up", "exploration"],
-	"farm_summer": ["summer_1", "summer_2"],
-	"farm_autumn": ["fall_1", "fall_2"],
-	"farm_winter": ["winter_1", "winter_2", "winter_3"],
+	"farm_spring": ["spring_1", "spring_2", "spring_3"],
+	"farm_summer": ["summer_1", "summer_2", "summer_3"],
+	"farm_autumn": ["fall_1", "fall_2", "fall_3", "fall_4"],
+	"farm_winter": ["winter_1", "winter_2", "winter_3", "winter_4"],
+	"ocean": ["ocean_1", "ocean_2"],      # Gull Point by day
 	"shop": ["shopping_1", "shopping_2"],
 	"evening": ["summer_nights", "lost_in_thought", "hurt_and_heart", "last_journey"],
 	"town": ["dark_happy_world", "joyful", "happy_walking", "going_up", "up_and_right", "world_wanderer"],
@@ -22,7 +24,7 @@ const PLAYLISTS := {
 	"district": ["lost_and_notfound", "industrial", "dark_ambient_1", "expansion", "mystery"],
 	"danger_night": ["dark_ambient_2", "dark_ambient_3", "anxiety", "magic_fx_6", "dark_ambient_1"],
 	"lab": ["anxiety", "dark_ambient_3", "expansion", "magic_fx_6"],
-	"mine": ["mine_1", "mine_2"],
+	"mine": ["mine_1", "mine_2", "mine_3"],
 	"festival": ["joyful", "jump_run_duck", "arcade", "happy_walking"],
 	"combat": ["battle_encounter", "long_preparation", "hurry_up_and_run", "maniac", "never_ending_race", "nesquence", "outrunner", "moonlight"],
 	"boss": ["boss_battle", "fantasy_dragon", "magic_fx_7"],
@@ -31,10 +33,13 @@ const PLAYLISTS := {
 const GAP := {"combat": [0, 0], "boss": [0, 0], "festival": [2, 6], "title": [0, 0], "shop": [4, 10]}
 ## Dec 7: Daniel's tracks are short loops made to repeat: each plays whole loops for about this long (seconds),
 ## then fades out into the usual quiet gap. 0 = keep looping (the title screen).
-const LOOPED := {"title_screen": 0, "summer_1": 150, "summer_2": 150, "fall_1": 150, "fall_2": 150, "winter_1": 150,
-	"winter_2": 150, "winter_3": 150, "town_1": 180, "mine_1": 120, "mine_2": 140, "shopping_1": 100, "shopping_2": 100}
-## Town by day: Daniel's town theme, with the season's tracks mixed in (spring keeps the older town music)
-const TOWN_SEASON := {"summer": ["summer_1", "summer_2"], "autumn": ["fall_1", "fall_2"], "winter": ["winter_1", "winter_2", "winter_3"]}
+const LOOPED := {"title_screen": 0, "spring_1": 150, "spring_2": 150, "spring_3": 150, "summer_1": 150, "summer_2": 150,
+	"summer_3": 150, "fall_1": 150, "fall_2": 150, "fall_3": 150, "fall_4": 150, "winter_1": 150, "winter_2": 150,
+	"winter_3": 150, "winter_4": 150, "town_1": 180, "town_2": 150, "mine_1": 120, "mine_2": 140, "mine_3": 140,
+	"shopping_1": 100, "shopping_2": 100, "ocean_1": 160, "ocean_2": 160}
+## Town by day: Daniel's town themes, with the season's tracks mixed in
+const TOWN_SEASON := {"spring": ["spring_1", "spring_2", "spring_3"], "summer": ["summer_1", "summer_2", "summer_3"],
+	"autumn": ["fall_1", "fall_2", "fall_3", "fall_4"], "winter": ["winter_1", "winter_2", "winter_3", "winter_4"]}
 var _loop_t := 0.0
 var _out_t := 0.0
 const DEFAULT_GAP := [25, 70]
@@ -118,13 +123,14 @@ func pick_list() -> String:
 		"shop": return "shop"
 		"lab": return "lab"
 		"district", "wild":
+			if not night and (str(m.district) == "coast" or m.fish_zone == "ocean") and m.outdoor: return "ocean"      # Dec 7
 			return "danger_night" if night else region
 	if region == "town" and Festivals.on_now():
 		return "festival"
 	if night: return "night"
 	if t >= 18 * 60 and Game.season() in ["summer", "spring"]: return "evening"
 	if region == "farm":
-		return {"summer": "farm_summer", "autumn": "farm_autumn", "winter": "farm_winter"}.get(Game.season(), "farm")
+		return {"spring": "farm_spring", "summer": "farm_summer", "autumn": "farm_autumn", "winter": "farm_winter"}.get(Game.season(), "farm")
 	return "town"
 
 ## The kind of place a map is: farm, town, district, wild, lab or mine.
@@ -222,7 +228,7 @@ func _switch(want: String) -> void:
 func _next(crossfade: bool) -> void:
 	var names: Array = PLAYLISTS.get(_list, [])
 	if _list == "town" and ResourceLoader.exists("res://audio/music/town_1.ogg"):
-		names = ["town_1", "town_1"] + TOWN_SEASON.get(Game.season(), PLAYLISTS.town)
+		names = ["town_1", "town_1", "town_2", "town_2"] + TOWN_SEASON.get(Game.season(), PLAYLISTS.town)
 	var choices := names.filter(func(n): return n != _track and ResourceLoader.exists("res://audio/music/%s.ogg" % n))
 	if choices.is_empty(): choices = names.filter(func(n): return ResourceLoader.exists("res://audio/music/%s.ogg" % n))
 	if choices.is_empty():

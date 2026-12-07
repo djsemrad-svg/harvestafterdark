@@ -1550,6 +1550,9 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
   MINE_1-2 in the mine, SHOPPING_1-2 in any room with a shop counter (`Soundscape._is_shop`, playlist "shop"). They
   are short loops: each plays whole loops for about 2 to 3 minutes (`Soundscape.LOOPED`), fades out, then the usual
   quiet gap; the title loops for as long as you're there. Test `run_music2`.
+  Second batch (same afternoon): SPRING_1-3 now play on the farm in spring (playlist farm_spring; the older farm
+  list is only a fallback), SUMMER_3, FALL_3-4, WINTER_4, MINE_3 join their lists, TOWN_2 plays in town with TOWN_1,
+  and OCEAN_1-2 play at Gull Point by day (playlist "ocean"; nights there keep the danger music).
 - Tall grass counts as free ground (`GameMap.tile_free`): anything placed or spawned there replaces the tuft (a
   radio horde was being pushed out of its spot by it). Tests turn off empty searches (`Balance.loot` in the runner).
 - Tests `run_dec7b` (8 checks). Full run 546 / 546 after the music. Earlier: 543 / 545 (fish journal size and LimboAI pack drift by chance; pack drift
