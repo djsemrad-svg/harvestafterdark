@@ -3016,7 +3016,8 @@ func talk_to(id: String) -> void:
 				if left > 0 and world:
 					world.spawn_drop("fishing_rod", 1, player.pos)
 			check_quest_unlocks()
-			quest_event("talk", {"npc": id}))
+			quest_event("talk", {"npc": id})
+			if ui.overlay.is_empty() and shop_at_work(id) != "": open_shop(shop_at_work(id)))
 		return
 	if Story.talk(id):      # Dec 7: the main story's beats come first
 		return
@@ -3094,7 +3095,22 @@ func chat(id: String) -> void:
 	var b: Dictionary = d.birthday
 	if b.season == s and int(b.day) == day_of_season():
 		pool = ["It's my birthday today! Thanks for stopping by."]
-	ui.dialogue(id, [pool[rng.randi() % pool.size()]])
+	# Dec 7 (Daniel): a shopkeeper at work opens the shop once you've finished talking
+	var sid := shop_at_work(id)
+	ui.dialogue(id, [pool[rng.randi() % pool.size()]], (func(): open_shop(sid)) if sid != "" else null)
+
+## The shop this neighbour is minding right now (they own it, it's open, and you're both in it), or "".
+func shop_at_work(id: String) -> String:
+	if map == null: return ""
+	for sid in Data.shops:
+		var sh: Dictionary = Data.shops[sid]
+		if str(sh.get("owner", "")) == id and str(sh.get("map", "")) == map.id and is_shop_open(sid):
+			return sid
+	return ""
+
+func open_shop(sid: String) -> void:
+	if ui == null or sid == "": return
+	ui.open("forge" if sid == "forge" else "shop", {"shop": sid})
 
 func give_gift(id: String, item_id: String) -> void:
 	var rel: Dictionary = state.npcs[id]

@@ -2516,3 +2516,4 @@ _sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__))
 runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "char_extras.py"), init_globals={"SRC": SRC, "OUT": OUT, "save": save})
 # ---- Dec 7 evening: more rock variants per mine band, LimeZu mine details and camp props, town notice boards
 _sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "mine_extras_art.py"), SRC, OUT], check=True)
+_sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "mine_light_art.py"), SRC, OUT], check=True)

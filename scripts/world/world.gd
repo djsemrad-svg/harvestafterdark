@@ -1499,6 +1499,8 @@ func spawn_map_enemies() -> void:
 	var m: GameMap = Game.map
 	if m.mine:
 		if m.has_meta("camp_note") and str(m.get_meta("camp_note")) != "": Game.toast(str(m.get_meta("camp_note")), "", "warn")      # Dec 7
+		if m.get_meta("pitch_dark", false):      # Dec 7
+			Game.toast("Pitch dark down here." if MineLights.has_light() else "Pitch dark down here. A flashlight or a lamp on your hat would help.", "", "warn")
 		for s in m.spawns:
 			var en := spawn_enemy(s.type, s.x, s.y, {"hp_mult": float(s.get("power", 1.0))})
 			if s.has("power"):      # deeper bands: tougher, and tinted so they look different

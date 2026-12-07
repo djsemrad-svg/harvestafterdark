@@ -249,7 +249,7 @@ var mining := {
 	# Dec 7 (Daniel: gems and Unusual Stones far too easy to find): no more rocks that always hold a stone; any rock
 	# can give one instead (this chance on floor 1, rising a little with depth, at most stone_chance_max), and gem
 	# rocks are a third as common as the bands list them
-	"stone_chance": 0.012, "stone_chance_per_floor": 0.0003, "stone_chance_max": 0.035, "gem_mult": 0.2, "geodes": false,
+	"stone_chance": 0.012, "stone_chance_per_floor": 0.0003, "stone_chance_max": 0.035, "gem_mult": 0.2, "geodes": false, "dark_chance": 0.22, "dark_from": 2,
 	"supply_crate": [0.06, 0.004, 0.3],      # chance of an old supply crate: base + per floor, at most
 }
 

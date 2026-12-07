@@ -1459,6 +1459,40 @@ func _ready() -> void:
 		await shot("90_animals")
 		get_tree().quit()
 		return
+	if only == "minelights":
+		# Dec 7: torches and lanterns on a lit floor; a pitch-dark floor with nothing, with a hard hat, with a flashlight
+		main.ui.close_all()
+		var lit := -1
+		var dark := -1
+		for fl in range(2, 60):
+			var pd: bool = MineLights.pitch_dark(fl, int(Game.state.seed), int(Game.state.day))
+			if pd and dark < 0: dark = fl
+			if not pd and lit < 0 and fl >= 3 and fl % 10 != 0: lit = fl
+		var pairs := [[lit, "lit"], [dark, "dark_nothing"], [dark, "dark_hardhat"], [dark, "dark_flashlight"]]
+		if OS.get_environment("ML_ONLY") != "": pairs = pairs.filter(func(p): return p[1] == OS.get_environment("ML_ONLY"))
+		for pair in pairs:
+			Game.change_map("mine", 0, 0, "down", {"floor": int(pair[0]), "silent": true})
+			Game.enemies.clear()
+			Game.state.equip.erase("head")
+			if pair[1] == "dark_hardhat": Game.state.equip["head"] = {"id": "hard_hat", "qty": 1}
+			Game.gear_changed()
+			if pair[1] == "dark_flashlight":
+				Game.add_item("flashlight", 1)
+				for i in Game.state.inventory.size():
+					var st = Game.state.inventory[i]
+					if st != null and st.id == "flashlight": Game.state.selected = i
+			if pair[1] == "lit":
+				# stand near a wall light
+				var best := Vector2i(-1, -1)
+				for k in Game.map.decor:
+					if str(Game.map.decor[k]) in ["wall_torch", "wall_lantern"]:
+						var p: PackedStringArray = str(k).split(",")
+						best = Vector2i(int(p[0]), int(p[1])); break
+				if best.x >= 0: Game.player.pos = Vector2(best.x * 16 + 8, (best.y + 3) * 16 + 12)
+			main.world.view.snap_camera()
+			await frames(30)
+			await shot("mine_%s_%d" % [pair[1], int(pair[0])])
+		return
 	if only == "dec7c":
 		# Dec 7 evening: kids at play, lawns and the ledger on the square, walking behind a house, a porch, a mine camp
 		main.ui.close_all()

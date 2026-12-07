@@ -1625,7 +1625,24 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
   - Porches (`MapScale.PORCHES`, `MapScale.porch`): house_a, house_b, home_v3, home_v5. The gap in the railing
     (the door's column and one either side, bottom two rows) is walkable and the door warp is 2 rows up, in the
     wall at the back of the porch. On the porch you're drawn in front of the house.
-- Tests: `run_dec7c` (9 checks); the fight-music check in `run_audio` rewritten for the new rules.
+- Mine lights (Daniel: change the glowing crystals to animated lanterns or torches, and some floors with no light
+  at all; `scripts/world/mine_lights.gd`, art `tools/mine_light_art.py`):
+  - The blue crystals are gone. On the rock faces (5% of wall tiles over a floor, where the old static lanterns
+    went): torches (60%, flame drawn in four frames in LimeZu's campfire colours, an iron ring) and LimeZu's yellow
+    camping lantern on an iron arm, both animated (`mine/wall_torch_f*`, `mine/wall_lantern_f*`; torch light 58
+    flickers like a fire, lantern 50). Two to six LimeZu orange camping lanterns stand on the floor (`mine_lamp`,
+    animated, not solid, light 48). The painted glow round the pack's lanterns is taken off; the game lights them.
+  - Pitch-dark floors (`MineLights.pitch_dark`, its own dice per floor and day, `Balance.mining.dark_chance` 0.22,
+    never floor 1, a lift floor or a boss floor): no torches, lanterns or miners' lantern; only a survivors' fire
+    if there's a camp. Darkness 0.95 (other floors 0.62 / 0.72), your own glow 52 (100 on other floors). A lamp on
+    your hat (Hard Hat, Padded Hard Hat, Firefighter's Helmet, The Lighthouse: gear fx `light`) lights 160 round you;
+    the Flashlight throws its beam. Jo now sells the Flashlight (450) and the Hard Hat (900). A message on arrival
+    says it's pitch dark (and, if you carry no light, what would help).
+- Shopkeepers (Daniel: open the shop menu after the conversation): talking to a neighbour who is minding their
+  open shop (`Game.shop_at_work`: they own it, it's open, you're both in it) opens that shop when the lines end
+  (`Game.open_shop`; the forge opens the forge window). Also after the first-meeting lines. Gifts don't.
+- Tests: `run_dec7c` (12 checks); the fight-music check in `run_audio` rewritten for the new rules. Screenshot
+  mode `minelights`.
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).
 1. Terrain with height: done Nov 22 (two passes, see above).

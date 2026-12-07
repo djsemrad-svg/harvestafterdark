@@ -4063,6 +4063,61 @@ func run_dec7c() -> void:
 		G.map.drops.clear()
 	check("Unusual Stones (Dec 7): any mine rock can give one, rarely (about 1 in 60 up here)", got >= 1 and got <= 20, "%d in 400 rocks" % got)
 	check("Town notice boards use the LimeZu signboards", ResourceLoader.exists("res://art/objects/notice_board_0.png"))
+	# Dec 7: talking to a shopkeeper at work opens the shop afterwards
+	var opened := ""
+	var tried := ""
+	for sid in ["general", "workshop", "ranch", "clinic"]:
+		var sh: Dictionary = Data.shops[sid]
+		var owner := str(sh.get("owner", ""))
+		if owner == "" or not G.npcs.has(owner): continue
+		G.state.time = int(sh.open) + 60
+		if not G.shop_hours_open(sid): continue
+		G.change_map(str(sh.map), 6, 8, "up", {"silent": true})
+		G.npcs[owner].map = str(sh.map)
+		if G.state.npcs[owner].get("met", false) == false: G.state.npcs[owner].met = true
+		tried = sid
+		if not G.is_shop_open(sid): continue
+		G.chat(owner)
+		for i in 10:
+			if str(G.ui.overlay.get("type", "")) == "dialogue": G.ui.dialogue_next()
+		opened = str(G.ui.overlay.get("shop", ""))
+		close_all()
+		break
+	check("Shopkeepers (Dec 7): talking to one at work opens their shop when the conversation ends", opened != "" and opened == tried, "tried=%s opened=%s" % [tried, opened])
+	# Dec 7: lights in the mine, and pitch-dark floors
+	var crystals := 0
+	var dark_floors := []
+	var lit_ok := 0
+	var lit_n := 0
+	var dark_ok := 0
+	for fl in range(1, 101):
+		var mm: GameMap = MapBuilder.mine_floor(fl, int(G.state.seed), int(G.state.day), 0)
+		var torches := 0
+		var lamps := 0
+		for k in mm.objects:
+			if mm.objects[k].type == "crystal": crystals += 1
+			if mm.objects[k].type == "mine_lamp": lamps += 1
+		for k in mm.decor:
+			if str(mm.decor[k]) in ["wall_torch", "wall_lantern", "mine_lantern"]: torches += 1
+		if mm.get_meta("pitch_dark", false):
+			dark_floors.append(fl)
+			var fires_only: bool = torches == 0 and lamps == 0
+			if fires_only and mm.lights.size() <= 3: dark_ok += 1      # only survivors' fires (1 to 3 camps)
+		else:
+			lit_n += 1
+			if torches + lamps >= 2: lit_ok += 1
+	var never_bad: bool = not dark_floors.has(1) and dark_floors.all(func(f): return f % 10 != 0)
+	check("Mine lights (Dec 7): no glowing crystals; torches, hanging lanterns and floor lanterns on lit floors; some floors pitch dark (never floor 1 or a lift floor)",
+		crystals == 0 and lit_ok >= lit_n - 2 and dark_floors.size() >= 8 and dark_floors.size() <= 40 and dark_ok == dark_floors.size() and never_bad and ResourceLoader.exists("res://art/mine/wall_torch_f3.png"),
+		"crystals=%d lit=%d/%d dark=%d %s ok=%d" % [crystals, lit_ok, lit_n, dark_floors.size(), dark_floors.slice(0, 6), dark_ok])
+	if not dark_floors.is_empty():
+		G.change_map("mine", 0, 0, "down", {"floor": int(dark_floors[0]), "silent": true})
+		G.enemies.clear()
+	var dm: GameMap = G.map
+	var a_dark: float = W.view.darkness_level(dm, W.view.env()) if dm.get_meta("pitch_dark", false) else 0.0
+	var jo_sells: bool = Data.shops.workshop.stock.any(func(it): return it.get("id", "") == "flashlight") and Data.shops.workshop.stock.any(func(it): return it.get("id", "") == "hard_hat")
+	check("Pitch dark (Dec 7): darker than other floors; Jo sells a flashlight and a hard hat, and the hard hat's lamp counts as a light",
+		a_dark > 0.9 and jo_sells and Data.gear.has("hard_hat") and Data.gear.hard_hat.get("fx", {}).get("light", false), "dark=%.2f jo=%s hat=%s" % [a_dark, jo_sells, Data.gear.get("hard_hat", {}).get("fx", {})])
 	# Dec 7: walking behind buildings, porches, lawns on the square
 	at("town", 26, 17)
 	var m: GameMap = G.map

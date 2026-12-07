@@ -29,6 +29,7 @@ const LINES := {
 	"ore_rock": "Rock with a glint of ore in it. Break it with your pickaxe.",
 	"geode_rock": "A rock with odd purple glints. Something might be inside.",
 	"crystal": "A cluster of crystals growing out of the rock.",
+	"mine_lamp": "A camping lantern someone left burning. Still a little oil in it.",
 	"dig_spot": "The ground here looks disturbed. Try your hoe.",
 	"sapling": "A young tree, just a few leaves on it.",
 	"shrub": "A trimmed shrub.",

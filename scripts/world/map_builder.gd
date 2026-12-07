@@ -518,6 +518,7 @@ static func mine_floor(floor_n: int, world_seed: int, day: int, visit: int) -> G
 		if best.size() >= 170 or attempt > 12:
 			m = GameMap.new("mine", W, H, wall)
 			m.indoor = true; m.mine = true; m.dark = true; m.floor_n = floor_n; m.band = band
+			m.set_meta("pitch_dark", MineLights.pitch_dark(floor_n, world_seed, day))
 			for t in best:
 				m.set_tile(t.x, t.y, flo)
 			m.floor_tiles = best
@@ -577,8 +578,6 @@ static func mine_floor(floor_n: int, world_seed: int, day: int, visit: int) -> G
 			else:
 				o = m.add_obj(t.x, t.y, "rock", {"palette": band.palette, "hp": MB.rock_hp * tough, "v": r.randi() % 6})      # Dec 7: six looks
 			rocks.append(o)
-		elif v < band.rock_density + 0.012:
-			m.add_obj(t.x, t.y, "crystal")
 	if floor_n < Balance.mining.max_floor_phase1 and not DeepMine.boss_due(floor_n):
 		DeepMine.add_stairs(m, r, tiles)
 	DeepMine.add_loot(m, r)
@@ -591,6 +590,7 @@ static func mine_floor(floor_n: int, world_seed: int, day: int, visit: int) -> G
 			m.add_obj(ct.x, ct.y, "supply_crate", {"quality": clampf(floor_n / 20.0, 0.0, 1.0)})
 	DeepMine.shape_floor(m, r)
 	_mine_details(m, r, entry, deep)
+	MineLights.lamps(m, r, entry)
 	_unwall(m, r)
 	var count := r.randi_range(band.enemy_count[0], band.enemy_count[1])
 	var free := m.floor_tiles.filter(func(t): return not m.objects.has(GameMap.k(t.x, t.y)) and abs(t.x - entry.x) + abs(t.y - entry.y) > 9)
@@ -673,8 +673,12 @@ static func _mine_details(m: GameMap, r: RandomNumberGenerator, entry: Vector2i,
 			if t.begins_with("mwall") and m.tile_at(x, y + 1).begins_with("mfloor"):
 				var f := r.randf()
 				if f < 0.05:
-					m.decor[k] = "mine_lantern"
-					m.lights.append({"x": x, "y": y + 1, "r": 46})
+					# Dec 7 (Daniel): torches and hanging lanterns on the rock face, none on a pitch-dark floor
+					if not m.get_meta("pitch_dark", false):
+						var torch := r.randf() < 0.6
+						m.decor[k] = "wall_torch" if torch else "wall_lantern"
+						m.lights.append({"x": x, "y": y + 1, "r": 58 if torch else 50, "fire": torch})
+					else: m.decor[k] = "timber_support" if worked else "wall_lichen"
 				elif f < 0.10 and worked: m.decor[k] = "timber_support"
 				elif f < 0.16: m.decor[k] = "wall_water_seep" if deep else "wall_lichen"
 			elif t.begins_with("mfloor") and not m.objects.has(k) and Vector2i(x, y) != entry and r.randf() < 0.16:
@@ -807,6 +811,7 @@ static func _mine_camp(m: GameMap, r: RandomNumberGenerator, entry: Vector2i) ->
 	spots.sort_custom(func(a, b): return absi(a.x - entry.x) + absi(a.y - entry.y) < absi(b.x - entry.x) + absi(b.y - entry.y))
 	var kit := ["planks" if r.randf() < 0.6 else "rebar", "toolbox", "barrels", "crate", "firewood", "lantern", "bucket", "shovel"]
 	if m.floor_n == 1: kit.push_front("light_tower")
+	if m.get_meta("pitch_dark", false): kit.erase("lantern")      # Dec 7: a dark floor has no lights left burning
 	var placed := 0
 	var want := r.randi_range(3, 5) + (1 if m.floor_n == 1 else 0)
 	for n in kit:

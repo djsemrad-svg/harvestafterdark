@@ -1101,7 +1101,8 @@ func _init() -> void:
 	Hordes.register(self)
 	Halvorsen.register(self)
 	Raiders.register(self)
-	MineFolk.register(self)      # Dec 7: mine survivors, Miners and Bloaters
+	MineFolk.register(self)
+	MineLights.register(self)      # Dec 7: mine survivors, Miners and Bloaters
 	Safehouses.register(self)
 	Angling.register(self)
 	Woodland.register(self)

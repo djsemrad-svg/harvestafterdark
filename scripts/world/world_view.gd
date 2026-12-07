@@ -248,7 +248,11 @@ func _draw() -> void:
 				var face: Texture2D = Art.override("tiles/%s_face_%d.png" % [t, v % 2])
 				if face != null: draw_texture(face, pos)      # the rock face above a floor
 			if m.mine and m.decor.has(GameMap.k(x, y)):
-				var dt: Texture2D = Art.override("mine/%s.png" % m.decor[GameMap.k(x, y)])
+				var dname: String = m.decor[GameMap.k(x, y)]
+				var dt: Texture2D = Art.override("mine/%s.png" % dname)
+				if dname in ["wall_torch", "wall_lantern"]:      # Dec 7: they flicker
+					var ft: Texture2D = Art.override("mine/%s_f%d.png" % [dname, (int(anim_t / (0.11 if dname == "wall_torch" else 0.2)) + x * 3 + y) % 4])
+					if ft != null: dt = ft
 				if dt != null: draw_texture(dt, pos + Vector2(0, 16 - dt.get_height()) if t.begins_with("mwall") else pos)
 			if t == "water":
 				var above := m.tile_at(x, y - 1)
@@ -802,7 +806,7 @@ func _draw_folk_gun(f: Dictionary) -> void:
 const JOINED_FIXTURES := ["rail_fence", "salvage_wall", "post_fence", "palisade"]
 
 ## Objects with frames: [frame count, seconds a frame]
-const ANIMATED := {"camp_bonfire": [6, 0.12], "camp_cookpot": [6, 0.12], "laundry_line": [6, 0.2], "laundry_line_2": [6, 0.2],
+const ANIMATED := {"mine_lamp": [4, 0.22], "camp_bonfire": [6, 0.12], "camp_cookpot": [6, 0.12], "laundry_line": [6, 0.2], "laundry_line_2": [6, 0.2],
 	"watch_fire": [6, 0.12, "camp_bonfire"]}      # a third entry: use another type's frames (Dec 2: the town's watch fires)
 
 func _draw_obj(o: Dictionary, m: GameMap, e: Dictionary) -> void:
@@ -1498,6 +1502,7 @@ func _bar(ci: CanvasItem, at: Vector2, frac: float, full: bool) -> void:
 # ---------------------------------------------------------------- lighting
 func darkness_level(m: GameMap, e: Dictionary) -> float:
 	if m.mine:
+		if m.get_meta("pitch_dark", false): return 0.95      # Dec 7: nothing burning down here
 		return 0.72 if m.band.get("palette", "") == "lower" else 0.62
 	var t: int = e.time
 	var start := 1050 if e.season == "winter" else 1140
@@ -1564,11 +1569,11 @@ func update_lighting(m: GameMap) -> void:
 				continue
 			srcs.append([Vector2((st.door_x + 0.5) * 16, (st.y + st.h * 0.7) * 16), 44, true])
 		for l in m.lights:
-			srcs.append([Vector2(l.x * 16 + 8, l.y * 16 + 8), l.r, true])
+			srcs.append([Vector2(l.x * 16 + 8, l.y * 16 + (-6 if l.get("fire", false) else 8)), l.r, true, l.get("fire", false)])
 		for lp in Bridges.lanterns(m):
 			srcs.append([lp, 40, true])
 		if Game.screen == "game" and m == Game.map:
-			var pr: int = 100 if m.mine else (30 if m.outdoor else 20)
+			var pr: int = (52 if m.get_meta("pitch_dark", false) else 100) if m.mine else (30 if m.outdoor else 20)
 			var hs = Game.selected_stack()
 			if Game.gear_total().fx.get("light", false):
 				pr = int(pr * 2.2) if not m.mine else 160
