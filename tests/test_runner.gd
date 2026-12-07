@@ -1332,6 +1332,7 @@ func run_all() -> void:
 	run_music2()
 	run_charextras()
 	run_dec7c()
+	run_hollow()
 
 	# ---------- title screens render
 	G.quit_to_title()
@@ -3990,6 +3991,67 @@ func run_audio2() -> void:
 	check("Ambience (Dec 7): surf near the shore, a storm sea in storms, a generator's hum at night, the river close up at its bank",
 		fair.has("ocean_shore") and rough.has("sea_storm") and not rough.has("sea") and gen_night.has("power_hum") and bank.has("river_bank"),
 		"fair=%s rough=%s gen=%s bank=%s" % [fair.keys(), rough.keys(), gen_night.keys(), bank.keys()])
+
+## Dec 7: Cedar Hollow, down the river past the bait shack
+func run_hollow() -> void:
+	var G = Game
+	start("adventure", 2)
+	var m: GameMap = G.maps.get("hollow")
+	var t: GameMap = G.maps.town
+	var to_h = null
+	for w in t.warps:
+		if w.get("to", "") == "hollow": to_h = w
+	var back = null
+	for w in m.warps:
+		if w.get("to", "") == "town": back = w
+	# walk out of town along the sand bank and arrive in the hollow
+	at("town", 52, 33)
+	G.player.pos = Vector2((Hollow.TOWN_EXIT.x - 3) * 16 + 8, Hollow.TOWN_EXIT.y * 16 + 12)
+	W.test_input = Vector2(1, 0)
+	for i in 120:
+		W.update_player(0.05)
+		if G.map.id == "hollow": break
+	W.test_input = Vector2.ZERO
+	var arrived: bool = G.map.id == "hollow"
+	check("Cedar Hollow (Dec 7): the sand bank past the bait shack walks you out of town into the hollow, and back",
+		to_h != null and back != null and arrived and t.get_obj(Hollow.TOWN_EXIT.x - 2, Hollow.TOWN_EXIT.y - 1) != null, "arrived=%s" % arrived)
+	# everything can be reached from the way in: every door, the crates, the fire pit, the dock, the bridge's far side
+	var seen := reach(m, Vector2i(1, Hollow.ENTRY_Y))
+	var bad := []
+	for st in m.structures:
+		if not seen.has(Vector2i(int(st.door_x), int(st.door_y) + 1)): bad.append(str(st.id))
+	for k in m.objects:
+		var o: Dictionary = m.objects[k]
+		if o.type in ["supply_crate", "campfire_ring", "sign", "log_pile"] and not reachable(seen, o): bad.append("%s %d,%d" % [o.type, o.x, o.y])
+	if not seen.has(Vector2i(33, 44)): bad.append("over the bridge")
+	var giants := 0
+	for k in m.objects:
+		if m.objects[k].type == "giant_tree": giants += 1
+	var rooms := Hollow.BUILDINGS.all(func(b): return G.maps.has(b.id))
+	check("Cedar Hollow (Dec 7): camp cabins, mess hall and office you can walk into; crates, fire pit, signs and the far bank all reachable; giant trees in the grove",
+		bad.is_empty() and giants >= 8 and rooms and m.fish_zone == "river" and ResourceLoader.exists("res://art/objects/giant_tree_autumn_3.png"), "bad=%s giants=%d rooms=%s" % [bad, giants, rooms])
+	# the grove's own forage grows by the giants, in season
+	G.state.day = 40      # summer
+	for k in m.objects.keys():
+		if m.objects[k].type == "forage": m.objects.erase(k)
+	var rr := RandomNumberGenerator.new(); rr.seed = 7
+	for i in 3: Hollow.daily(G.maps, rr)
+	var grove := []
+	for k in m.objects:
+		var o: Dictionary = m.objects[k]
+		if o.type == "forage" and Hollow.GROVE_FORAGE.has(str(o.get("item", ""))): grove.append(str(o.item))
+	check("Cedar Hollow (Dec 7): Lion's Mane grows under the giants in summer (at most 4 at once); the grove's forage are real items",
+		grove.size() >= 1 and grove.size() <= 4 and grove.all(func(i): return i == "lions_mane") and Data.items.has("chaga") and Data.items.chaga.cat == "forage", "%s" % [grove])
+	# a few infected by day, more at night
+	G.state.time = 600
+	G.change_map("hollow", 1, Hollow.ENTRY_Y, "right", {"silent": true})
+	var day_n: int = G.enemies.size()
+	G.state.time = 1250
+	G.change_map("town", Hollow.TOWN_EXIT.x - 1, Hollow.TOWN_EXIT.y, "left", {"silent": true})
+	G.change_map("hollow", 1, Hollow.ENTRY_Y, "right", {"silent": true})
+	var night_n: int = G.enemies.size()
+	G.enemies.clear()
+	check("Cedar Hollow (Dec 7): a few infected by day, more at night", day_n >= 3 and day_n <= 7 and night_n > day_n, "day=%d night=%d" % [day_n, night_n])
 
 ## Dec 7 evening: kids at play, survivors and new infected in the mine, rarer finds, mine dressing
 func run_dec7c() -> void:

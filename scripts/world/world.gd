@@ -1079,7 +1079,7 @@ func update_player(dt: float) -> void:
 const HARD_GROUND := ["road", "pave", "sidewalk", "bridge", "floor_concrete"]
 const ROCK_GROUND := ["road", "pave", "sidewalk", "stone_path", "stone", "rock"]
 const GRAVEL_GROUND := ["dirt", "gravel", "floor_gravel", "path"]
-const WILD_MAPS := ["riverlands", "mountain", "coast"]
+const WILD_MAPS := ["riverlands", "mountain", "coast", "hollow"]
 func step_surface() -> String:
 	var m: GameMap = Game.map
 	if m == null: return ""
@@ -1651,7 +1651,7 @@ func spawn_night_infected() -> void:
 	if m.foes.has("night"):
 		var F: Dictionary = m.foes
 		if spawn_roamers(m, Game.rng.randi_range(int(F.night[0]), int(F.night[1])), F.table, 0.0) > 0:
-			Game.toast("It's dark. More of them are moving in the streets.", "", "warn")
+			Game.toast(str(F.get("night_text", "It's dark. More of them are moving in the streets.")), "", "warn")
 		spawn_bosses(m)
 		return
 	var pt := player_tile()

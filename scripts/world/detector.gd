@@ -6,7 +6,7 @@ extends RefCounted
 ## with your hoe: junk, ore and bars by rarity, coins, ammo, now and then a weapon, relics, gems, or a buried
 ## infected that claws its way out.
 
-const MAPS := ["homestead", "mountain", "residential", "industrial", "riverlands", "halvorsen", "dry_creek", "coast"]
+const MAPS := ["homestead", "mountain", "residential", "industrial", "riverlands", "halvorsen", "dry_creek", "coast", "hollow"]
 const PER_TILES := 700        # one buried thing per this many tiles of map, between MIN and MAX
 const MIN := 3
 const MAX := 9

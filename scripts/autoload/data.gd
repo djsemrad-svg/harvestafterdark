@@ -1111,6 +1111,7 @@ func _init() -> void:
 	Festivals.register(self)
 	Refugees.register(self)
 	Coast.register(self)
+	Hollow.register(self)
 	Radio.register(self)
 
 

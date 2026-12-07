@@ -65,7 +65,7 @@ const AMB := ["rain_calm", "rain_strong", "wind_calm", "wind_forest", "forest_bi
 	"fire_big", "cave_drips", "cave_dark", "cave_deep", "sea",
 	"meadow", "rain_leaves", "drone_eerie", "bunker",      # Dec 7: Daniel's second batch
 	"ocean_shore", "sea_storm", "waterfall_far", "acid_hiss", "neon_hum", "computer_hum", "power_hum", "river_bank"]      # and the third
-const RIVER_MAPS := ["town", "riverlands"]       # their water is a river; elsewhere ponds and lakes (a calm stream)
+const RIVER_MAPS := ["town", "riverlands", "hollow"]       # their water is a river; elsewhere ponds and lakes (a calm stream)
 
 var _a: AudioStreamPlayer
 var _b: AudioStreamPlayer
@@ -154,7 +154,7 @@ func region_of(m: GameMap) -> String:
 	var d := str(m.district)
 	if d in ["residential", "industrial", "dry_creek"]: return "district"
 	if d == "halvorsen": return "lab" if not m.outdoor else "district"
-	if d == "riverlands" or m.id in ["riverlands", "mountain"] or d == "coast": return "wild"
+	if d == "riverlands" or m.id in ["riverlands", "mountain", "hollow"] or d == "coast": return "wild"
 	if m.id == "sandbox": return "district"
 	if m.id in ["homestead", "house", "cellar"] or m.farmable or str(m.id).begins_with("coop") or str(m.id).begins_with("barn") or str(m.id).begins_with("hutch"):
 		return "farm"
@@ -361,7 +361,7 @@ func ambience_targets() -> Dictionary:
 		return out
 	if rain:
 		# light rain in the woods falls through leaves (Dec 7)
-		var leafy: bool = m.id in ["mountain", "riverlands", "homestead"] and w == "rain"
+		var leafy: bool = m.id in ["mountain", "riverlands", "homestead", "hollow"] and w == "rain"
 		out["rain_strong" if w == "storm" else ("rain_leaves" if leafy else "rain_calm")] = 0.85
 	elif w == "blizzard":
 		out["wind_forest"] = 0.95; out["wind_calm"] = 0.7
@@ -380,7 +380,7 @@ func ambience_targets() -> Dictionary:
 	# Dec 7: something is wrong at Halvorsen, and the dead districts feel it at night
 	if m.id == "halvorsen": out["drone_eerie"] = 0.4
 	elif m.mood == "cold" and night: out["drone_eerie"] = 0.18
-	if m.id in ["mountain", "riverlands"] and not rain:
+	if m.id in ["mountain", "riverlands", "hollow"] and not rain:
 		out["wind_forest"] = maxf(float(out.get("wind_forest", 0.0)), 0.35)
 	# water and waterfalls, louder the closer you are
 	var pt := Vector2i(int(Game.player.pos.x) / 16, int(Game.player.pos.y - 4) / 16)

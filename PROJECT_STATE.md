@@ -1643,6 +1643,33 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
   (`Game.open_shop`; the forge opens the forge window). Also after the first-meeting lines. Gifts don't.
 - Tests: `run_dec7c` (12 checks); the fight-music check in `run_audio` rewritten for the new rules. Screenshot
   mode `minelights`.
+### Dec 7: Cedar Hollow, down the river (Daniel: "a nice, rich nature area with some loot ... a few zombies"; he picked the old-growth grove and the abandoned summer camp, a few infected with more at night, open from the start)
+- `scripts/world/hollow.gd` (Hollow), art `tools/hollow_art.py` (chained last in the importer). A 96 x 64 map built at its
+  real size. The sand bank past the bait shack runs off the east edge of town (`Hollow.TOWN_EXIT`, 111,66; warp and an
+  anchored sign added to the real town by `Hollow.link_town` after MapScale) into the hollow's west edge (row 31).
+- The river winds east and turns south (`RIVER`, a middle line 2.7 tiles either side); dirt trails along the north
+  bank to the camp, up into the grove and south over a footbridge (`TRAILS`, `BRIDGE`). Fish: river water.
+- Old-growth grove (north-west): nine giants (`giant_tree`, 2 tiles of trunk, not choppable), LimeZu Modern Zoo's
+  big trees: two tall, two broad, bark darkened, leaves dulled, fresher in spring, gold/orange/rust in autumn,
+  frosted in winter. Under them bushes, ferns, boulders, stumps. Forage only found here, 1 or 2 a morning at the foot
+  of a giant (at most 4, `Hollow.daily`): Goldenseal (spring), Lion's Mane (summer), Hen of the Woods (autumn),
+  Chaga (winter), 180-220 gold, edible. The hollow also gets the woods' usual forage (every forage that grows on the
+  Ridge).
+- Camp Kettlewood (north-east): three A-frame cabins (LimeZu Modern Zoo lodge, `buildings/hc_aframe.png`, its plaque
+  repainted as a pine) and the Mess Hall (same lodge, diner room), the Camp Office (Ranger Station picture, cabin
+  room); all searchable inside with infected waiting. Outside: the "Camping" arch, lean-to tarps, picnic tables, a
+  barbecue, log benches round a fire pit, an axe in a stump, an outhouse, a log pile, a supply crate, camp lanterns
+  still lit, a dock and two canoes on the bank (LimeZu Modern Exteriors camping set).
+- South over the bridge: deep woods and a meadow with a hunter's stash under a tarp (a supply crate with gun-store
+  loot) and an upturned boat.
+- Infected: 3 to 5 by day, 7 to 10 more after 8 pm ("It's dark in the hollow. Things are moving between the
+  trees.", `foes.night_text`), Stalkers among them; one usually by the fire pit and one in the meadow.
+- Also: raised ground and up to two waterfalls (`Terrain.PLANS` hollow), tall grass (150), badgers, beavers and otters,
+  river sound and the wild music, the metal detector, the journal map (Cedar Hollow at grid 7,5; Gull Point moved to
+  8,5). The object draw margin grew (11 rows, 6 columns) for the 10-tile giants.
+- Tests `run_hollow` (4 checks); screenshot mode `hollow` (env HOLLOW_ONLY). Full run 563 / 565: two refugee camp
+  checks (tarp count) failed by chance; the section passed 10 of 10 twice on rerun.
+
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).
 1. Terrain with height: done Nov 22 (two passes, see above).

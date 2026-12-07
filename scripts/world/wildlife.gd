@@ -38,7 +38,7 @@ static func table(m: GameMap) -> Dictionary:
 		if season == "winter": t.erase("squirrel"); t.crow = 2
 	if dusk: t.fox = 2; t.skunk = 1
 	elif m.mood != "cold": t.fox = 1      # by day a fox is asleep somewhere sheltered
-	if m.id in ["riverlands", "mountain", "homestead"] and season != "winter": t.badger = 1
+	if m.id in ["riverlands", "mountain", "homestead", "hollow"] and season != "winter": t.badger = 1
 	if _has_water(m) and season != "winter": t.beaver = 2; t.otter = 2
 	if rain:
 		t.erase("flyer")

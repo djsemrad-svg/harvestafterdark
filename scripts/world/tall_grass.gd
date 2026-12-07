@@ -8,7 +8,7 @@ class_name TallGrass
 ## It spreads a little each morning (not in winter) up to a cap per map. Pictures: tools/tall_grass_art.py.
 
 ## map id -> how many tufts it can hold
-const CAP := {"homestead": 60, "riverlands": 220, "mountain": 110, "coast": 50, "residential": 80, "industrial": 45,
+const CAP := {"homestead": 60, "hollow": 150, "riverlands": 220, "mountain": 110, "coast": 50, "residential": 80, "industrial": 45,
 	"halvorsen": 70, "dry_creek": 35}
 const GROUND := ["grass", "grass2", "grass3", "grass_dark", "dirt"]
 const REPLACES := ["weeds", "twig", "grass_tuft"]      # tall grass grows over these

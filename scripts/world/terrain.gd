@@ -34,6 +34,7 @@ const PLANS := {
 	"dry_creek": [["stone", 45, true]],
 	"halvorsen": [["stone", 30, true], ["turf", 25, false]],
 	"coast": [["stone", 40, true], ["boulder", 25, false]],
+	"hollow": [["earth", 45, true], ["boulder", 25, false], ["turf", 15, false]],      # Dec 7: Cedar Hollow
 	"riverside": [],
 }
 ## Rise sizes [min w, max w, min h, max h] where the default is too big (town has little open ground)
@@ -48,8 +49,8 @@ const FIXED := {"town": [[6, 74, 12, 3, "stone", "steps"], [24, 74, 12, 3, "ston
 ## How often the way up is a steep trail instead of steps, and how often a cliff gets a waterfall (one per map)
 const TRAIL := {"earth": 0.5, "turf": 0.5, "stone": 0.2, "boulder": 0.0}
 const FALL_CHANCE := 0.9      # Dec 7: was 0.65 (Daniel wants waterfalls); new maps only, old worlds keep their land
-const FALLS_MAX := {"riverlands": 2, "mountain": 2}      # Dec 7: the wild places can have two
-const MAX_RISES := {"riverside": 2, "coast": 3, "homestead": 3, "town": 4, "residential": 4, "industrial": 3, "riverlands": 5, "mountain": 5, "dry_creek": 3, "halvorsen": 3}
+const FALLS_MAX := {"riverlands": 2, "mountain": 2, "hollow": 2}      # Dec 7: the wild places can have two
+const MAX_RISES := {"riverside": 2, "coast": 3, "homestead": 3, "town": 4, "residential": 4, "industrial": 3, "riverlands": 5, "mountain": 5, "dry_creek": 3, "halvorsen": 3, "hollow": 4}
 
 # ================================================================ applying
 ## Make the planned rises for every outdoor map (planning them the first time), after saved objects are back.

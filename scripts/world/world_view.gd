@@ -287,8 +287,8 @@ func _draw() -> void:
 	var sorted := []
 	# objects are drawn upward from their base and can be wider than a tile (pack trees are up to 4 tiles
 	# tall and 3 wide), so look well past the screen edges or they pop in and out as the camera moves
-	for y in range(y0 - 1, min(m.h - 1, y1 + 6) + 1):
-		for x in range(x0 - 4, x1 + 5):
+	for y in range(y0 - 1, min(m.h - 1, y1 + 11) + 1):      # Dec 7: Cedar Hollow's giant trees are 10 tiles tall
+		for x in range(x0 - 6, x1 + 7):
 			var o = m.objects.get(GameMap.k(x, y))
 			if o == null or o.type == "part" or Data.obj_defs.get(o.type, {}).get("invisible", false):
 				continue

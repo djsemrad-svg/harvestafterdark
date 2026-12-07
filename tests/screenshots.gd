@@ -1459,6 +1459,23 @@ func _ready() -> void:
 		await shot("90_animals")
 		get_tree().quit()
 		return
+	if only == "hollow":
+		# Dec 7: Cedar Hollow: the way in, the grove in summer and autumn, the camp, the bridge and meadow
+		main.ui.close_all()
+		Game.state.weather = "sun"
+		Game.state.time = 640
+		var spots := [["entry", 40, 6, Hollow.ENTRY_Y, 0], ["grove", 40, 20, 14, 0], ["grove_autumn", 70, 20, 14, 0], ["camp", 40, 68, 18, 0],
+			["bridge", 40, 33, 34, 0], ["meadow", 40, 22, 50, 0], ["camp_winter", 100, 68, 18, 0]]
+		if OS.get_environment("HOLLOW_ONLY") != "": spots = spots.filter(func(sp): return sp[0] == OS.get_environment("HOLLOW_ONLY"))
+		for sp in spots:
+			Game.state.day = int(sp[1])
+			Game.change_map("hollow", int(sp[2]), int(sp[3]), "down", {"silent": true})
+			Game.enemies.clear()
+			Game.player.pos = Vector2(int(sp[2]) * 16 + 8, int(sp[3]) * 16 + 12)
+			main.world.view.snap_camera()
+			await frames(30)
+			await shot("hollow_%s" % sp[0])
+		return
 	if only == "minelights":
 		# Dec 7: torches and lanterns on a lit floor; a pitch-dark floor with nothing, with a hard hat, with a flashlight
 		main.ui.close_all()
