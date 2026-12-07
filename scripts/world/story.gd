@@ -16,6 +16,18 @@ class_name Story
 ##   - Summer 23 on (the Militia Trials): a Dry Creek scout was caught. Choice 2: hand him to Cole (flag scout_held,
 ##     Cole +30) or let him go with a message (flag scout_freed, Cole -30). Letting him go turns Dry Creek's first
 ##     raid on your farm into a note on your door (Story.raid_note, from Raiders.resolve_farm_raid).
+## Autumn (Dec 7):
+##   - Autumn 7 on: you catch Elias with a needle. Bitten the first winter, he's held off the turn with Halvorsen's
+##     serum ever since. Keep his secret, or say Ruth should know.
+##   - after the Clean Room vault: Elias reads his notes. The serum only slows the turn; what you carried out is
+##     enough for one person, one more year (the winter's last dose).
+##   - Autumn 18 on: Wren has heard Dry Creek's boss whistles up, up, down, and his name is Calloway. Go and whistle
+##     it at their gate (flag duncan_quest).
+##   - Dry Creek's gate (Story.on_enter): Dutch comes out. Choice 4. If you held his scout: he won't talk, so it's a
+##     fight. If you let the scout go but Wren isn't at 6 hearts yet: he waits for proof. Otherwise: bring Duncan
+##     home (Dry Creek's raids stop for good, Cole's job comes off the board, the camp empties) or fight him.
+##   - the morning after Duncan comes home: Wren's thanks.
+##   - Hollow Night (Autumn 25) evening on: Elias tells Ruth, with you there.
 ## A beat plays once, the first time you talk to that neighbour once it's due (before heart events); state.story.seen
 ## lists the ones played. Conversations are Dialogic timelines in res://dialogue/story_*.dtl.
 
@@ -29,7 +41,13 @@ const BEATS := [
 	{"id": "wren_whistle", "npc": "wren", "from": 39, "after": "wren_lantern"},
 	{"id": "elias_notes", "npc": "elias", "from": 42, "after": "elias_bites"},
 	{"id": "cole_scout", "npc": "cole", "from": 53},
+	{"id": "elias_secret", "npc": "elias", "from": 67, "after": "elias_notes"},
+	{"id": "elias_vault", "npc": "elias", "contract": "clean_room_2", "after": "elias_secret"},
+	{"id": "wren_duncan", "npc": "wren", "from": 78, "after": "wren_whistle"},
+	{"id": "wren_reunion", "npc": "wren", "flag": "duncan_home"},
+	{"id": "ruth_elias", "npc": "ruth", "from": 85, "time_from": 1080, "after": "elias_secret"},
 ]
+const WREN_HEARTS := 6
 
 ## The opening cards, shown over black before the first day.
 const OPENING := [
@@ -56,6 +74,8 @@ static func due(npc: String) -> Dictionary:
 		if b.has("after") and not seen(b.after): continue
 		if b.has("from") and day < int(b.from): continue
 		if b.has("time_from") and tm < int(b.time_from): continue
+		if b.has("contract") and not Game.contract_state().done.has(b.contract): continue
+		if b.has("flag") and not Game.state.flags.get(b.flag, false): continue
 		if b.has("flag_day"):
 			var fd := int(Game.state.flags.get(b.flag_day, 0))
 			if fd <= 0 or day < fd: continue
@@ -93,3 +113,43 @@ static func raid_note() -> Array:
 	Game.state.flags.dc_note = true
 	return ["Engines came up your road last night, idled at the gate, and went away again. Nothing was taken.",
 		"A note was nailed to your door: \"You let my man walk home. I don't forget a thing like that. Stay off Mill Road and we'll stay off your fields. For now. D.C.\" Under the initials, three little notes are drawn in pencil: up, up, down."]
+
+## On arriving on a map (World.spawn_map_enemies): Dutch at Dry Creek's gate once Wren has asked you to go; with
+## Duncan gone home, nobody left at Dry Creek wants a fight.
+static func on_enter(m: GameMap) -> void:
+	var F: Dictionary = Game.state.flags
+	if m.id != "dry_creek": return
+	if F.get("duncan_home", false):
+		Game.enemies = Game.enemies.filter(func(e): return not Data.enemies.get(str(e.type), {}).get("human", false))
+		return
+	if not F.get("duncan_quest", false) or F.get("duncan_decided", false): return
+	var tl := duncan_scene()
+	if dry_run: return
+	Talk.play(tl)
+
+## Which meeting with Dutch you get (Choice 4).
+static func duncan_scene() -> String:
+	var F: Dictionary = Game.state.flags
+	if F.get("scout_held", false): return "story_duncan_refuse"
+	var hearts := int(Game.state.npcs.get("wren", {}).get("points", 0)) / int(Balance.friendship.points_per_heart)
+	if not F.get("scout_freed", false) or hearts < WREN_HEARTS: return "story_duncan_wary"
+	return "story_duncan_meet"
+
+## Signals from story conversations ("story:<what>", Talk._on_signal).
+static func on_signal(what: String) -> void:
+	var F: Dictionary = Game.state.flags
+	match what:
+		"duncan_home":
+			F.duncan_decided = true
+			F.duncan_home = true
+			# Cole's job comes off the board; Dutch and his crew leave Dry Creek
+			var cs := Game.contract_state()
+			cs.active.erase("showdown_dry_creek")
+			if not cs.done.has("showdown_dry_creek"): cs.done.append("showdown_dry_creek")
+			Game.enemies = Game.enemies.filter(func(e): return not Data.enemies.get(str(e.type), {}).get("human", false))
+			Game.state.raider_raid = {}
+			Game.toast("Duncan Calloway is going home. Dry Creek won't trouble your farm again.", "", "gold")
+		"duncan_fight":
+			F.duncan_decided = true
+			F.duncan_fight = true
+			Game.toast("Dutch Calloway won't come quietly. Cole's \"Showdown at Dry Creek\" is how this ends.", "", "warn")

@@ -1462,8 +1462,18 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
   go turns Dry Creek's first farm raid into a note on your door signed "D.C." with three pencilled notes, up, up,
   down (`Story.raid_note`, called first in `Raiders.resolve_farm_raid`). New Dialogic character cole.
   `run_story` 7 checks. Full run 529 / 529.
-- Next: autumn (the vault reveal, Elias's secret, Duncan and Choice 4, Hollow Night), then the winter siege and the
-  ending.
+- Autumn (same day): you catch Elias with a needle (day 67+, after his notes; keep his secret or say Ruth should
+  know), Elias reads the vault notes once Clean Room: The Vault is done (the serum only slows the turn; enough left
+  for one person, one more year), Wren learns Dry Creek's boss is a Calloway who whistles up, up, down (day 78+,
+  flag `duncan_quest`), and Elias tells Ruth on Hollow Night evening (day 85+, 6 pm+). Choice 4 at Dry Creek's gate
+  (`Story.on_enter` from `World.spawn_map_enemies`, `Story.duncan_scene`): held scout = he won't talk (fight); let the
+  scout go but Wren under 6 hearts = he waits for proof (`story_duncan_wary`, asked again next visit); otherwise bring
+  Duncan home (`story:duncan_home`: Cole's job off the board, no more Dry Creek farm raids, no raiders at Dry Creek,
+  Wren's thanks next time you talk) or fight (`story:duncan_fight`). Talk signal `story:<what>` goes to
+  `Story.on_signal`. Beats can wait on a finished contract (`contract`) or a flag (`flag`). New Dialogic character
+  dutch. `run_story` 9 checks; screenshot mode `duncan`. Full run 529 / 531 (sprint check and Residential gate by
+  chance; both pass on rerun).
+- Next: winter (Frostlight's radio, the siege, the last dose, the Long Night Supper ending).
 
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).

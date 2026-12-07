@@ -1,0 +1,9 @@
+Elias: You brought it all back. I've been reading since dawn.
+Elias: My name's on the cover page. "Lead, clinical trials." I won't pretend it isn't.
+Elias: We were trying to stop it. What we made only slows it. Months per dose at first, less each time.
+- Is there any serum left?
+	Elias: What you carried out of the vault. Enough for one person, for one more year. Maybe.
+- Could it be finished? A real cure?
+	Elias: Not by me. Not here. Maybe not ever. I wanted to be the one with good news for once.
+Elias: Thank you for bringing it to me and not to the tavern.
+[signal arg="flag:elias_vault_read"]

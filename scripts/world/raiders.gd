@@ -53,6 +53,7 @@ static func roll_farm_raid(for_day: int) -> void:
 	var G = Game
 	G.state.raider_raid = {}
 	var met: int = int(G.state.flags.get("met_raiders_day", -1))
+	if G.state.flags.get("duncan_home", false): return      # Dec 7: Duncan went home (Story)
 	if met < 0 or for_day < met + int(B.after_days) or G.raid_tonight():
 		return
 	var chance: float = float(B.chance) * (1.0 if G.is_survivor() else float(B.adventure_mult))

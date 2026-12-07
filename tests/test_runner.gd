@@ -3918,15 +3918,17 @@ func run_story() -> void:
 	close_all()
 	# each conversation exists and reads as a Dialogic timeline with its flag
 	var bad := []
-	for b in Story.BEATS:
-		var nm: String = "story_" + b.id
+	var names := []
+	for b in Story.BEATS: names.append("story_" + b.id)
+	names.append_array(["story_duncan_meet", "story_duncan_wary", "story_duncan_refuse"])
+	for nm in names:
 		var txt := FileAccess.get_file_as_string("res://dialogue/%s.dtl" % nm)
-		if not Talk.has(nm) or not txt.contains("[signal arg=\"flag:"): bad.append(nm)
+		if not Talk.has(nm) or not (txt.contains("[signal arg=\"flag:") or txt.contains("[signal arg=\"story:")): bad.append(nm)
 		for line in txt.split("\n"):
 			var who := line.strip_edges().get_slice(":", 0)
-			if line.strip_edges() != "" and not line.strip_edges().begins_with("-") and not line.strip_edges().begins_with("[") and not FileAccess.file_exists("res://dialogue/characters/%s.dch" % who.to_lower()):
+			if line.contains(":") and not line.strip_edges().begins_with("-") and not line.strip_edges().begins_with("[") and not FileAccess.file_exists("res://dialogue/characters/%s.dch" % who.to_lower()):
 				bad.append(nm + ":" + who)
-	check("Story: every spring conversation is there, names a known speaker and sets its flag", bad.is_empty(), str(bad))
+	check("Story: every story conversation is there, names a known speaker and sets its flag or outcome", bad.is_empty(), str(bad))
 	# beats come in order, once each, the first time you talk to that neighbour once due
 	start("adventure", 2)
 	Story.dry_run = true
@@ -4003,6 +4005,50 @@ func run_story() -> void:
 	G.state.raider_raid = {"day": int(G.state.day), "size": 3, "warned": true}
 	var second: Array = Raiders.resolve_farm_raid()
 	var raided: bool = not second.is_empty() and str(second[0]).contains("Raiders from Dry Creek hit your farm")
+	# autumn: Elias's secret (after his notes), the vault talk only once the vault job's done, Wren and Dutch
+	G.state.day = 70
+	G.state.story.seen.append_array(["elias_notes"])
+	var secret: String = str(Story.due("elias").get("id", ""))
+	G.state.story.seen.append("elias_secret")
+	var no_vault: bool = Story.due("elias").is_empty()
+	G.contract_state().done.append("clean_room_2")
+	var vault: String = str(Story.due("elias").get("id", ""))
+	G.state.day = 80
+	G.state.story.seen.append("wren_whistle")
+	var duncan: String = str(Story.due("wren").get("id", ""))
+	G.state.day = 86; G.state.time = 1100
+	G.state.story.seen.append("ruth_ledger")
+	var ruth_eve: String = str(Story.due("ruth").get("id", ""))
+	check("Story: autumn talks: Elias's secret, then the vault talk once the vault's done, Wren's Dutch Calloway, Elias tells Ruth on Hollow Night",
+		secret == "elias_secret" and no_vault and vault == "elias_vault" and duncan == "wren_duncan" and ruth_eve == "ruth_elias",
+		"secret=%s no_vault=%s vault=%s duncan=%s ruth=%s" % [secret, no_vault, vault, duncan, ruth_eve])
+	# Choice 4: which meeting you get, and what bringing Duncan home does
+	var F: Dictionary = G.state.flags
+	F.duncan_quest = true
+	F.erase("scout_freed"); F.scout_held = true
+	var s_held := Story.duncan_scene()
+	F.erase("scout_held"); F.scout_freed = true
+	G.state.npcs.wren.points = 300
+	var s_wary := Story.duncan_scene()
+	G.state.npcs.wren.points = 650
+	var s_meet := Story.duncan_scene()
+	G.contract_state().active.append("showdown_dry_creek")
+	Talk._on_signal("story:duncan_home")
+	var off_board: bool = not G.contract_state().active.has("showdown_dry_creek") and not G.contract_available(Contracts.get_def("showdown_dry_creek"))
+	F.met_raiders_day = 1
+	var any_raid := false
+	for i in 40:
+		Raiders.roll_farm_raid(int(G.state.day) + 1)
+		if not G.state.raider_raid.is_empty(): any_raid = true
+	at("dry_creek", 25, 20)
+	var humans: int = G.enemies.filter(func(e): return Data.enemies.get(str(e.type), {}).get("human", false)).size()
+	G.state.day = int(G.state.day) + 1
+	G.state.story.seen.append("wren_duncan")
+	var reunion: String = str(Story.due("wren").get("id", ""))
+	check("Story: Choice 4: held scout means a fight, no proof means Dutch waits, otherwise Duncan can come home: off Cole's board, no more raids, Dry Creek empty, Wren's thanks",
+		s_held == "story_duncan_refuse" and s_wary == "story_duncan_wary" and s_meet == "story_duncan_meet" and off_board and not any_raid and humans == 0 and reunion == "wren_reunion",
+		"held=%s wary=%s meet=%s off=%s raid=%s humans=%d reunion=%s" % [s_held, s_wary, s_meet, off_board, any_raid, humans, reunion])
+	close_all()
 	Story.dry_run = false
 	check("Story: let the scout go and Cole trusts you less; Dry Creek's first raid leaves a signed note instead, later ones raid",
 		trust and noted and raided, "trust=%s first=%s second=%s" % [trust, str(raid1).left(120), str(second).left(80)])

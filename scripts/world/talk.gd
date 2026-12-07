@@ -10,6 +10,7 @@ extends RefCounted
 ##   gold:<amount>             give the player gold
 ##   friend:<npc id>:<points>  friendship points with a neighbour
 ##   flag:<name>               set a story flag (Game.state.flags)
+##   story:<what>              a main story outcome (Story.on_signal)
 ##   quest:<quest id>          start a quest
 ##   toast:<text>              a message at the top of the screen
 
@@ -99,6 +100,8 @@ static func _on_signal(arg) -> void:
 			if Game.state.npcs.has(p[1]): Game.state.npcs[p[1]].points = int(Game.state.npcs[p[1]].points) + int(p[2])
 		"flag":
 			Game.state.flags[p[1]] = true
+		"story":
+			Story.on_signal(p[1])
 		"quest":
 			if Game.has_method("start_quest"): Game.start_quest(p[1])
 		"toast":

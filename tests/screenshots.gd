@@ -122,6 +122,23 @@ func _ready() -> void:
 		await frames(40); await shot("story_wren")
 		get_tree().quit()
 		return
+	if only == "duncan":
+		# Dec 7: Dutch at Dry Creek's gate (Choice 4): the opening line, then on to the first choice
+		main.ui.close_all()
+		for id in Game.state.npcs: Game.state.npcs[id].met = true
+		Game.state.flags.duncan_quest = true; Game.state.flags.scout_freed = true
+		Game.state.npcs.wren.points = 700
+		Game.state.day = 80; Game.state.time = 700
+		var t := MapScale.t("dry_creek", 24, 15)
+		Game.change_map("dry_creek", t.x, t.y, "down", {"silent": true})
+		await frames(40); await shot("duncan_1")
+		var dlg = get_tree().root.get_node_or_null("Dialogic")
+		for i in 4:
+			if dlg != null: dlg.handle_next_event()
+			await frames(30)
+		await shot("duncan_2")
+		get_tree().quit()
+		return
 	if only == "zoowild":
 		# Dec 6: the new wild animals, set out round the player by the Riverlands water, then a fox asleep by day
 		main.ui.close_all()

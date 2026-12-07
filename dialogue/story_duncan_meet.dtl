@@ -1,0 +1,17 @@
+You whistle three notes at the gate. Up, up, down.
+Dutch: Who taught you that?
+Dutch: Nobody whistles that but me. And my sister. She's dead. Everyone downriver's dead.
+- She's alive. She runs the bait shack in Brightwater.
+	Dutch: Wren. Wren's alive.
+	Dutch: You let my scout walk home. That's the only reason I'm still listening.
+	Dutch: Four years I've run this place. I've done things she'd never forgive.
+	- She lets a lantern go for you every spring.
+		Dutch: ...
+		Dutch: Tell Cole to take my name off his board. I'll be in Brightwater by morning. Whoever wants to follow me can. The rest can keep this place.
+		[signal arg="story:duncan_home"]
+	- Then answer for them. Draw.
+		Dutch: Should've known. Fine. Let's see what you've got.
+		[signal arg="story:duncan_fight"]
+- I'm here for Cole. Draw.
+	Dutch: Then you're a fool with a nice tune.
+	[signal arg="story:duncan_fight"]

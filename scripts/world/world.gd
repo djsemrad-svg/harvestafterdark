@@ -1432,6 +1432,7 @@ func spawn_map_enemies() -> void:
 	if not m.foes.is_empty():
 		spawn_district_foes(m)
 	Radio.spawn_on_map(m, self)      # a horde or a cache the radio told you about (Dec 2)
+	Story.on_enter(m)      # Dec 7: Dutch at Dry Creek's gate; Dry Creek empties once Duncan goes home
 
 ## Districts: infected roam outside (more after 8 pm) and wait inside buildings.
 ## They come back each time you walk in, like the mine.

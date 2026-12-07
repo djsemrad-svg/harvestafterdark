@@ -1,0 +1,9 @@
+Wren: People who trade with Dry Creek say their boss whistles to call his crew. Three notes. Up, up, down.
+Wren: Dutch Calloway, they call him. Calloway. Like me.
+Wren: I can't go down Mill Road. If it isn't him, they'd kill me. If it is him, I don't know what I'd do.
+- I'll go.
+	Wren: Go to their gate and whistle it. Up, up, down. If he's Duncan, he'll come out. If he isn't, run.
+- It might not be him.
+	Wren: I know. I need to know either way. Go to their gate and whistle it. Up, up, down.
+Wren: Be careful. And if it is him, tell him I still let the lanterns go.
+[signal arg="flag:duncan_quest"]
