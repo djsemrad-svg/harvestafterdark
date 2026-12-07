@@ -1432,6 +1432,11 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
   walk, sleep loop), raccoons at night (more in town and the districts), skunks at dusk and night, the odd badger
   (Riverlands, Ridge, farm), beavers and otters by water. They amble and bolt when you come close (`_amble`).
   Fix: flipped critters were drawn a picture-width off their shadows (now flipped with a transform).
+  Same evening (Daniel: "the animals ... seem too big compared to the human models"): the pack draws them for close
+  zoo viewing (31 to 45 px long). `zoo_art.shrink` now makes them about life size beside a 30 px person, a little
+  larger so they read (fox 24, raccoon 19, skunk 16, badger 18, beaver 20, otter 23 px long): each new pixel takes
+  the colour that covers most of its patch (so the skunk's stripe survives), and the outline is put back. The blue
+  "z"s are taken off the sleeping fox.
 - Screenshot modes `zoo` (before and after at nine spots; set SHOT_SEED for the same world, ZOO_SPOT for one) and
   `zoowild`. `Game.new_game` takes an optional `seed` (screenshots only). Test `run_zoo` (5 checks; 15 of 15 over 9
   worlds). Full run 522 / 522.

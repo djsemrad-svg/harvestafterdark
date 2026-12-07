@@ -126,20 +126,94 @@ else:
     walk = [fox.crop((i * 48, 48, i * 48 + 48, 96)) for i in range(8)]
     sleep = [fox.crop((i * 48, 7 * 48, i * 48 + 48, 8 * 48)) for i in range(8)]
 
+    def no_zzz(f):
+        # the pack draws little blue "z"s over the sleeping fox; they'd shrink to a blue smudge
+        f = f.copy(); p2 = f.load()
+        for y in range(f.height):
+            for x in range(f.width):
+                r, g, b, a = p2[x, y]
+                if a and b > 140 and b > r + 40:
+                    p2[x, y] = (0, 0, 0, 0)
+        return f
+    sleep = [no_zzz(f) for f in sleep]
+
+    # Dec 6 (Daniel: "the animals ... seem too big compared to the human models"): the pack draws them for a zoo
+    # where you look at them up close. People here are about 30 px tall, so each animal is shrunk to its real size
+    # beside a person (length including the tail), a little larger than life so they still read: fox 24 px, raccoon
+    # 19, skunk 16, badger 18, beaver 20, otter 23 (they were 31 to 45).
+    WIDTH = {"fox": 24, "raccoon": 19, "skunk": 16, "badger": 18, "beaver": 20, "otter": 23}
+
+    def shrink(im, w):
+        """Pixel art made smaller without smearing: each new pixel takes the colour that covers most of its patch
+        of the old picture (so a raccoon's mask and a skunk's stripe survive), and a patch that is mostly empty
+        stays empty. The pack's own dark outline is put back round the new shape."""
+        im = im.convert("RGBA")
+        h = max(1, round(im.height * w / im.width))
+        px = im.load()
+        sx = im.width / float(w); sy = im.height / float(h)
+        out = Image.new("RGBA", (w + 2, h + 2), (0, 0, 0, 0))
+        op = out.load()
+        darkest = None
+        for y in range(h):
+            for x in range(w):
+                x0, x1 = int(x * sx), max(int(x * sx) + 1, int((x + 1) * sx))
+                y0, y1 = int(y * sy), max(int(y * sy) + 1, int((y + 1) * sy))
+                count, n = {}, 0
+                for yy in range(y0, min(y1, im.height)):
+                    for xx in range(x0, min(x1, im.width)):
+                        c = px[xx, yy]
+                        n += 1
+                        if c[3] < 128:
+                            continue
+                        k = (c[0] // 8, c[1] // 8, c[2] // 8)
+                        count[k] = count.get(k, 0) + 1
+                filled = sum(count.values())
+                if filled * 2 < n:
+                    continue
+                # outline pixels (very dark) count for less inside the shape, so the fill colour wins there
+                k = max(count, key=lambda c: count[c] * (0.6 if sum(c) < 12 else 1.0))
+                col = (k[0] * 8 + 4, k[1] * 8 + 4, k[2] * 8 + 4, 255)
+                op[x + 1, y + 1] = col
+                if darkest is None or sum(col[:3]) < sum(darkest[:3]):
+                    darkest = col
+        line = darkest or (30, 24, 20, 255)
+        edge = []
+        for y in range(h + 2):
+            for x in range(w + 2):
+                if op[x, y][3]:
+                    continue
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    nx, ny = x + dx, y + dy
+                    if 0 <= nx < w + 2 and 0 <= ny < h + 2 and op[nx, ny][3] == 255:
+                        edge.append((x, y)); break
+        for x, y in edge:
+            op[x, y] = line
+        return trim(out)
+
     def same_box(frames):
         # one box round all frames, so the animal doesn't jump about between them
         boxes = [f.getbbox() for f in frames if f.getbbox()]
         x0 = min(b[0] for b in boxes); y0 = min(b[1] for b in boxes); x1 = max(b[2] for b in boxes); y1 = max(b[3] for b in boxes)
         return [dull(f.crop((x0, y0, x1, y1))) for f in frames]
 
-    for i, f in enumerate(same_box(walk)):
+    wf = same_box(walk)
+    scale_w = WIDTH["fox"] / float(wf[0].width)
+    def pad_shrink(frames, w_full):
+        # every frame shrunk by the same amount, then set on one canvas at the bottom so it doesn't jump
+        outs = [shrink(f, max(4, round(f.width * scale_w))) for f in frames]
+        W = max(o.width for o in outs); H = max(o.height for o in outs)
+        res = []
+        for o in outs:
+            c = Image.new("RGBA", (W, H), (0, 0, 0, 0)); c.alpha_composite(o, ((W - o.width) // 2, H - o.height)); res.append(c)
+        return res
+    for i, f in enumerate(pad_shrink(wf, WIDTH["fox"])):
         put(f, "critters/fox_%d.png" % i)
-    for i, f in enumerate(same_box(sleep)):
+    for i, f in enumerate(pad_shrink(same_box(sleep), WIDTH["fox"])):
         put(f, "critters/fox_s%d.png" % i)
     for name, kind in [("Raccoon", "raccoon"), ("Skunk", "skunk"), ("Badger", "badger"), ("Beaver", "beaver"), ("River_Otter", "otter")]:
         sh = Image.open(os.path.join(PACK, "Animals", name + ".png")).convert("RGBA")
         fw = sh.width // 4
-        still = dull(trim(sh.crop((0, 0, fw, sh.height))))
+        still = shrink(dull(trim(sh.crop((0, 0, fw, sh.height)))), WIDTH[kind])
         put(still, "critters/%s_0.png" % kind)
         # moving: the same picture a pixel up, so it bobs as it goes
         bob = Image.new("RGBA", (still.width, still.height + 1), (0, 0, 0, 0))
