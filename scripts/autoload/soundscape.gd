@@ -9,9 +9,12 @@ extends Node
 ## Every list is plain track names, easy to change after listening.
 
 const PLAYLISTS := {
-	"title": ["last_journey", "world_wanderer"],
+	"title": ["title_screen"],      # Dec 7: Daniel's own tracks, named for where they play
 	"farm": ["happy_walking", "joyful", "world_wanderer", "magic_cliffs", "up_and_right", "going_up", "exploration"],
-	"farm_winter": ["lost_in_thought", "distalgia", "world_wanderer", "hurt_and_heart"],
+	"farm_summer": ["summer_1", "summer_2"],
+	"farm_autumn": ["fall_1", "fall_2"],
+	"farm_winter": ["winter_1", "winter_2", "winter_3"],
+	"shop": ["shopping_1", "shopping_2"],
 	"evening": ["summer_nights", "lost_in_thought", "hurt_and_heart", "last_journey"],
 	"town": ["dark_happy_world", "joyful", "happy_walking", "going_up", "up_and_right", "world_wanderer"],
 	"night": ["lost_in_thought", "last_journey", "distalgia", "hurt_and_heart", "mystery"],
@@ -19,13 +22,21 @@ const PLAYLISTS := {
 	"district": ["lost_and_notfound", "industrial", "dark_ambient_1", "expansion", "mystery"],
 	"danger_night": ["dark_ambient_2", "dark_ambient_3", "anxiety", "magic_fx_6", "dark_ambient_1"],
 	"lab": ["anxiety", "dark_ambient_3", "expansion", "magic_fx_6"],
-	"mine": ["dark_dungeon", "warped_caves", "dark_ambient_2", "expansion", "magic_fx_6"],
+	"mine": ["mine_1", "mine_2"],
 	"festival": ["joyful", "jump_run_duck", "arcade", "happy_walking"],
 	"combat": ["battle_encounter", "long_preparation", "hurry_up_and_run", "maniac", "never_ending_race", "nesquence", "outrunner", "moonlight"],
 	"boss": ["boss_battle", "fantasy_dragon", "magic_fx_7"],
 }
 ## Quiet between tracks, in seconds (min, max); fights and festivals have none
-const GAP := {"combat": [0, 0], "boss": [0, 0], "festival": [2, 6], "title": [3, 6]}
+const GAP := {"combat": [0, 0], "boss": [0, 0], "festival": [2, 6], "title": [0, 0], "shop": [4, 10]}
+## Dec 7: Daniel's tracks are short loops made to repeat: each plays whole loops for about this long (seconds),
+## then fades out into the usual quiet gap. 0 = keep looping (the title screen).
+const LOOPED := {"title_screen": 0, "summer_1": 150, "summer_2": 150, "fall_1": 150, "fall_2": 150, "winter_1": 150,
+	"winter_2": 150, "winter_3": 150, "town_1": 180, "mine_1": 120, "mine_2": 140, "shopping_1": 100, "shopping_2": 100}
+## Town by day: Daniel's town theme, with the season's tracks mixed in (spring keeps the older town music)
+const TOWN_SEASON := {"summer": ["summer_1", "summer_2"], "autumn": ["fall_1", "fall_2"], "winter": ["winter_1", "winter_2", "winter_3"]}
+var _loop_t := 0.0
+var _out_t := 0.0
 const DEFAULT_GAP := [25, 70]
 const FADE := 2.5               # seconds to fade between playlists
 const COMBAT_TILES := 9.0       # an attacker this close and after you starts the fight music
@@ -104,6 +115,7 @@ func pick_list() -> String:
 	var region := region_of(m)
 	match region:
 		"mine": return "mine"
+		"shop": return "shop"
 		"lab": return "lab"
 		"district", "wild":
 			return "danger_night" if night else region
@@ -112,12 +124,13 @@ func pick_list() -> String:
 	if night: return "night"
 	if t >= 18 * 60 and Game.season() in ["summer", "spring"]: return "evening"
 	if region == "farm":
-		return "farm_winter" if Game.season() == "winter" else "farm"
+		return {"summer": "farm_summer", "autumn": "farm_autumn", "winter": "farm_winter"}.get(Game.season(), "farm")
 	return "town"
 
 ## The kind of place a map is: farm, town, district, wild, lab or mine.
 func region_of(m: GameMap) -> String:
 	if m.mine: return "mine"
+	if not m.outdoor and _is_shop(m): return "shop"
 	var d := str(m.district)
 	if d in ["residential", "industrial", "dry_creek"]: return "district"
 	if d == "halvorsen": return "lab" if not m.outdoor else "district"
@@ -126,6 +139,15 @@ func region_of(m: GameMap) -> String:
 	if m.id in ["homestead", "house", "cellar"] or m.farmable or str(m.id).begins_with("coop") or str(m.id).begins_with("barn") or str(m.id).begins_with("hutch"):
 		return "farm"
 	return "town"
+
+## Dec 7: a room with a shop counter (the store, forge, ranch, clinic, guild, workshop, Curio Cabinet...).
+var _shops := {}
+func _is_shop(m: GameMap) -> bool:
+	var k := m.get_instance_id()
+	if not _shops.has(k):
+		if _shops.size() > 60: _shops.clear()
+		_shops[k] = m.objects.values().any(func(o): return o.has("shop"))
+	return _shops[k]
 
 func _boss_near() -> bool:
 	for e in Game.enemies:
@@ -156,6 +178,14 @@ func _process(dt: float) -> void:
 	elif not _cur.playing and _fade_t <= 0.0:
 		_gap -= dt
 		if _gap <= 0.0: _next(false)
+	# Dec 7: a looping track has had its turn: fade it out, then the quiet gap
+	if _loop_t > 0.0 and _cur.playing and _fade_t <= 0.0:
+		_loop_t -= dt
+		if _loop_t <= 0.0: _out_t = 3.0
+	if _out_t > 0.0:
+		_out_t = maxf(0.0, _out_t - dt)
+		_cur.volume_db = linear_to_db(maxf(_out_t / 3.0, 0.001))
+		if _out_t <= 0.0: _cur.stop()
 	if _fade_t > 0.0:
 		_fade_t = maxf(0.0, _fade_t - dt)
 		var k := 1.0 - _fade_t / FADE
@@ -191,6 +221,8 @@ func _switch(want: String) -> void:
 
 func _next(crossfade: bool) -> void:
 	var names: Array = PLAYLISTS.get(_list, [])
+	if _list == "town" and ResourceLoader.exists("res://audio/music/town_1.ogg"):
+		names = ["town_1", "town_1"] + TOWN_SEASON.get(Game.season(), PLAYLISTS.town)
 	var choices := names.filter(func(n): return n != _track and ResourceLoader.exists("res://audio/music/%s.ogg" % n))
 	if choices.is_empty(): choices = names.filter(func(n): return ResourceLoader.exists("res://audio/music/%s.ogg" % n))
 	if choices.is_empty():
@@ -199,7 +231,15 @@ func _next(crossfade: bool) -> void:
 	_track = str(choices[randi() % choices.size()])
 	var g: Array = GAP.get(_list, DEFAULT_GAP)
 	_gap = randf_range(float(g[0]), float(g[1]))
-	var s := _stream("res://audio/music/%s.ogg" % _track, int(g[1]) == 0)
+	var looped: bool = LOOPED.has(_track)
+	var s := _stream("res://audio/music/%s.ogg" % _track, int(g[1]) == 0 or looped)
+	_out_t = 0.0
+	_loop_t = 0.0
+	if looped and int(LOOPED[_track]) > 0 and s != null:
+		var ln: float = maxf(1.0, s.get_length())
+		_loop_t = ceilf(float(LOOPED[_track]) / ln) * ln - 0.05      # whole loops, then fade
+	elif looped and int(LOOPED[_track]) > 0:
+		_loop_t = float(LOOPED[_track])
 	if crossfade and _cur.playing:
 		_cur = _b if _cur == _a else _a
 		_cur.stream = s

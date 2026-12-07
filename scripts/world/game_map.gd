@@ -187,4 +187,6 @@ func can_step(ax: int, ay: int, bx: int, by: int) -> bool:
 	return is_ramp(ax, ay) or is_ramp(bx, by)
 
 func tile_free(x: int, y: int) -> bool:
-	return in_bounds(x, y) and not is_solid(x, y) and not objects.has(k(x, y)) and not soil.has(k(x, y))
+	if not in_bounds(x, y) or is_solid(x, y) or soil.has(k(x, y)): return false
+	var o = objects.get(k(x, y))
+	return o == null or str(o.type) == "tall_grass"      # Dec 7: tall grass gives way to anything put or spawned there

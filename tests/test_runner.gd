@@ -32,6 +32,9 @@ func _ready() -> void:
 	main.set_process(false)   # the tests drive time themselves
 	W = main.world
 	U = main.ui
+	# Dec 7: searches can come up empty in play; tests that check what a search finds need it to find something
+	# (run_dec7b checks the empty chance itself through Arsenal.roll_loot)
+	Balance.loot.search_empty_chance = 0.0
 	var only := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--only="): only = a.substr(7)
@@ -1326,6 +1329,7 @@ func run_all() -> void:
 	run_audio2()
 	run_voices()
 	await run_dec7b()
+	run_music2()
 
 	# ---------- title screens render
 	G.quit_to_title()
@@ -2243,7 +2247,10 @@ func run_districts() -> void:
 		if G.map.objects[k].type == "loot_locker": locker = G.map.objects[k]
 	G.enemies.clear()
 	G.map.drops.clear()
+	var empty0: float = Balance.loot.search_empty_chance
+	Balance.loot.search_empty_chance = 0.0      # this check is about what kind of loot, not how often there's none
 	W.search(locker, locker.loot, "the locker", float(locker.quality), Districts.CONTAINERS.loot_locker.rolls)
+	Balance.loot.search_empty_chance = empty0
 	var got: Array = G.map.drops.map(func(d): return d.id)
 	var police_ok := true
 	for id in got:
@@ -3982,6 +3989,28 @@ func run_audio2() -> void:
 		fair.has("ocean_shore") and rough.has("sea_storm") and not rough.has("sea") and gen_night.has("power_hum") and bank.has("river_bank"),
 		"fair=%s rough=%s gen=%s bank=%s" % [fair.keys(), rough.keys(), gen_night.keys(), bank.keys()])
 
+## Dec 7 (afternoon): Daniel's music, by place and season
+func run_music2() -> void:
+	var G = Game
+	start("adventure", 2)
+	var miss := []
+	for n in ["title_screen", "summer_1", "summer_2", "fall_1", "fall_2", "winter_1", "winter_2", "winter_3", "town_1", "mine_1", "mine_2", "shopping_1", "shopping_2"]:
+		if not ResourceLoader.exists("res://audio/music/%s.ogg" % n): miss.append(n)
+	G.state.time = 600
+	var got := {}
+	for sd in [[40, "summer"], [70, "autumn"], [100, "winter"], [10, "spring"]]:
+		G.state.day = sd[0]
+		at("homestead", 20, 20)
+		got[sd[1]] = Soundscape.pick_list()
+	G.state.day = 40
+	at("store", 6, 6)
+	got.shop = Soundscape.pick_list()
+	G.change_map("mine", 0, 0, "down", {"floor": 3, "silent": true})
+	got.mine = Soundscape.pick_list()
+	check("Music (Dec 7): Daniel's tracks are in; the farm plays the season's music, shops their own, the mine its own",
+		miss.is_empty() and got.summer == "farm_summer" and got.autumn == "farm_autumn" and got.winter == "farm_winter" and got.spring == "farm"
+		and got.shop == "shop" and got.mine == "mine" and Soundscape.PLAYLISTS.title == ["title_screen"], "%s %s" % [miss, got])
+
 ## Dec 7: voices
 func run_voices() -> void:
 	var G = Game
@@ -4038,7 +4067,7 @@ func run_dec7b() -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = 3
 	var none: Array = Arsenal.roll_loot(["home"], rng, 3, 0.0, 1.0)
 	var some := 0
-	for i in 200: some += Arsenal.roll_loot(["home"], rng, 2, 0.0, float(Balance.loot.search_empty_chance)).size()
+	for i in 200: some += Arsenal.roll_loot(["home"], rng, 2, 0.0, 0.35).size()      # the game's value (the runner turns it off for other tests)
 	check("Loot (Dec 7): search rolls can come up empty (about a third)", none.is_empty() and some > 200 and some < 340, "stacks in 200 searches of 2 rolls: %d" % some)
 	# the scythe is a tool again; the weapon is the War Scythe
 	var sf: Dictionary = G.item_flags("scythe")
@@ -5557,7 +5586,7 @@ func run_audio() -> void:
 	at("residential", 30, 20, "down"); G.enemies.clear()
 	var district: String = S.pick_list()
 	check("Music fits the place and time: farm by day, night music at night, district music in the districts",
-		farm_day in ["farm", "farm_winter"] and farm_night == "night" and district == "district", "%s %s %s" % [farm_day, farm_night, district])
+		str(farm_day).begins_with("farm") and farm_night == "night" and district == "district", "%s %s %s" % [farm_day, farm_night, district])
 	# an infected coming for you brings in the fight music, and it stays a moment after
 	var e: Dictionary = W.spawn_enemy("shambler", int(G.player.pos.x / 16) + 3, int(G.player.pos.y / 16))
 	e.state = "chase"

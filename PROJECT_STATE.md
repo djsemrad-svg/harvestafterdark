@@ -1544,7 +1544,15 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
 - Zombie voices (Daniel's ZOMBIE VOICES Free Starter Pack, the Cinematic takes; the Retro folder has lo-fi copies):
   `Sfx.zombie(kind, pos)`, files `zvoice_<idle|walk|chase|attack|hurt|dead>_NN`, quieter with distance, none past 14
   tiles. Moans now and then, a snarl when one starts chasing you, attacks, hurts and deaths.
-- Tests `run_dec7b` (8 checks). Full run 543 / 545 (fish journal size and LimboAI pack drift by chance; pack drift
+- Daniel's music (afternoon; `tools/import_audio.py` last section, levelled to -16 LUFS, quality 4, 7.3 MB; lengths
+  unchanged so the loops stay seamless): TITLE_SCREEN on the title, SUMMER_1-2 / FALL_1-2 / WINTER_1-3 on the farm by
+  day in their season (spring keeps the older farm list), TOWN_1 in town by day with the season's tracks mixed in,
+  MINE_1-2 in the mine, SHOPPING_1-2 in any room with a shop counter (`Soundscape._is_shop`, playlist "shop"). They
+  are short loops: each plays whole loops for about 2 to 3 minutes (`Soundscape.LOOPED`), fades out, then the usual
+  quiet gap; the title loops for as long as you're there. Test `run_music2`.
+- Tall grass counts as free ground (`GameMap.tile_free`): anything placed or spawned there replaces the tuft (a
+  radio horde was being pushed out of its spot by it). Tests turn off empty searches (`Balance.loot` in the runner).
+- Tests `run_dec7b` (8 checks). Full run 546 / 546 after the music. Earlier: 543 / 545 (fish journal size and LimboAI pack drift by chance; pack drift
   passed 5 of 5 on rerun). Screenshot mode `tallgrass` (tall grass, a mine waterfall, cliff waterfalls).
 
 ### Agreed with Daniel on Nov 22 (the order after item 29)

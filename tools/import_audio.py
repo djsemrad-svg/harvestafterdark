@@ -196,3 +196,13 @@ for f in sorted(glob.glob(os.path.join(ZV, "**", "Cinematic*", "*", "zombie_*_dr
     encode(f, os.path.join(OUT, "sfx", "zvoice_%s_%s.ogg" % (m.group(1), m.group(2))), 0, 3, mono=True, peak_only=True)
     nz += 1
 print("zombie voices:", nz)
+
+# ---- Dec 7 (afternoon): Daniel's own tracks, named for where they play (TITLE_SCREEN, SUMMER_1, ...). Short loops
+# made to repeat; levelled to -16 LUFS like the rest, quality 4 (the uploads are 500 kbps). audio/music/<name>.ogg
+ns = 0
+for f in sorted(glob.glob(os.path.join(SRC, "*.ogg"))):
+    m = re.search(r"(TITLE_SCREEN|SUMMER_\d|FALL_\d|WINTER_\d|SPRING_\d|TOWN_\d|MINE_\d|SHOPPING_\d)\.ogg$", os.path.basename(f))
+    if not m: continue
+    encode(f, os.path.join(OUT, "music", m.group(1).lower() + ".ogg"), -16.0, 4)
+    ns += 1
+print("Daniel's tracks:", ns)
