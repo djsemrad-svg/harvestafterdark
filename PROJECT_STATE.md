@@ -1751,3 +1751,16 @@ Order of 3 to 5 against 1 and 2 still to be confirmed with Daniel.
        5. Moving water: rolling waves, a white foam line on the sand, ripples round the dock posts. About 2 hours.
      - Fishing tackle (7 today, all working): about 12 more sold by Wren. Hooks: Circle Hook (+15% bite chance), Barbed Hook (fewer escapes). Lines: Braided Line (bigger fish), Fluorocarbon Line (better in clear water). Lures: Crankbait (bass), Spoon (pike and pickerel), Jig (sea fish), Popper (dawn and dusk), a stronger night lure. Bait: Shrimp (sea), Minnows (predators). About 2 to 3 hours.
      - Total for the Nov 20 list: roughly 45 to 60 hours.
+10. Roadmap, added Dec 7 (Daniel: "not at the moment, add to roadmap"). LimeZu character pieces not in the game yet:
+   - Modern Farm farmer outfits (13: braces in 3 colours, dungarees in 4, labourer in 3, vests in 3) for the
+     character creator. Drawn for the farm pack's pose sheet (walk, dig, water, chop, fish), so they need converting
+     to the generator layout and borrowing the sit, punch, stab and hurt poses from the closest regular outfit.
+     About 1 hour with screenshots of every pose.
+   - Modern Exteriors add-ons: the Postman outfit with its hat, Pumpkin Head (Hollow Night?), Black Cylinder top
+     hat, ghost bodies (green, white). Quick.
+   - Modern Interiors kids set (child bodies, eyes, hair, 7 outfits including frog and tiger pajamas) for Ilse and
+     other children in the story (everyone is adult-sized now). Quick to import; children need their own sizes in
+     MiChars.
+   - Also waiting from Dec 7: bubbling fishing spots (offered, not asked for yet); sounds still on synth placeholders
+     (guns, melee hits, explosions, tools, eating, fishing, menus besides the click, animals, thunder, ladders, the
+     lift, radio static, the Screamer and Spitter).
