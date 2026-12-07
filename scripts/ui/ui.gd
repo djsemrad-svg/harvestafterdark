@@ -2731,6 +2731,7 @@ func recipe_unlocked(r: Dictionary) -> bool:
 	if r.unlock.type == "friend": return Game.hearts(r.unlock.npc) >= r.unlock.hearts
 	if r.unlock.type == "has_item": return Game.count_item(r.unlock.item) > 0
 	if r.unlock.type == "reward": return Game.state.flags.get("recipe_" + r.out, false)
+	if r.unlock.type == "contract": return Game.contract_state().done.has(r.unlock.contract)      # Dec 7
 	return false
 
 func unlock_text(r: Dictionary) -> String:
@@ -2738,6 +2739,7 @@ func unlock_text(r: Dictionary) -> String:
 	if r.unlock.type == "friend": return "Locked: become friends with %s (%d hearts)." % [Data.npcs[r.unlock.npc].name.split(" ")[0], r.unlock.hearts]
 	if r.unlock.type == "has_item": return "Locked: needs a %s in your pack." % Data.items[r.unlock.item].name
 	if r.unlock.type == "reward": return "Locked: %s." % str(r.unlock.get("text", "a recipe reward"))
+	if r.unlock.type == "contract": return "Locked: %s." % str(r.unlock.get("text", "a job first"))
 	return "Locked."
 
 const STATION_NAMES := {"stove": "Stove, Campfire or Cookstove", "hand": "By hand, anywhere", "ammo_bench": "Ammo Bench", "armory_bench": "Armory Bench",
@@ -3474,7 +3476,7 @@ func _animals_box() -> Control:
 
 func _tab_crafting() -> Control:
 	var v := K.vbox(2)
-	v.add_child(K.label("Hand recipes can be made anywhere. Ammunition is made at an Ammo Bench; cooking at the stove in your house. New recipes unlock as your skills grow.", 6, K.INK_SOFT, true))
+	v.add_child(K.label("Hand recipes can be made anywhere. Ammunition is made at an Ammo Bench, weapons at the Armory Bench, bombs at the Chemistry Station; cooking at the stove in your house. New recipes unlock as your skills grow.", 6, K.INK_SOFT, true))
 	v.add_child(_recipes_view("hand", true, 160))
 	if overlay.get("err", "") != "": v.add_child(K.label(overlay.err, 7, K.DANGER))
 	return v
@@ -3615,6 +3617,17 @@ func _settings_box(in_game: bool) -> Control:
 		h.add_child(sl)
 		h.add_child(val)
 		v.add_child(h)
+	# Dec 7: hold the run key, or press it to start and stop running
+	var rr := K.hbox(3)
+	rr.add_child(K.label("Run key:", 7))
+	for opt in [["hold", "Hold to run"], ["toggle", "Press to start and stop"]]:
+		var key6: String = opt[0]
+		var b6 := K.button(("> " if str(s.get("run_mode", "hold")) == key6 else "") + str(opt[1]), func():
+			Game.settings.run_mode = key6
+			Game.save_settings()
+			render_overlay(), "small")
+		rr.add_child(b6)
+	v.add_child(rr)
 	# Dec 7: your character's voice (cries when hurt, grunts, gasps, coughs)
 	var vr := K.hbox(3)
 	vr.add_child(K.label("Your voice:", 7))

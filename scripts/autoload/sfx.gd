@@ -106,6 +106,45 @@ const VOICE_GAP := {"hit": 0.45, "pain": 1.2, "attack": 0.9, "effort": 0.8, "gas
 var _voices := {}
 var _voice_t := {}
 var last_voice := ""      # for tests: the last line asked for ("<who>_<kind>")
+
+## Dec 7: the infected's voices (Daniel's ZOMBIE VOICES pack): zvoice_<kind>_NN, kinds idle, walk, chase, attack,
+## hurt, dead. Quieter the farther away (nothing past 14 tiles). Each kind waits a moment between sounds so a horde
+## doesn't drown everything out.
+const ZGAP := {"idle": 2.5, "walk": 3.0, "chase": 0.9, "attack": 0.5, "hurt": 0.25, "dead": 0.2}
+var _zv := {}
+var _zt := {}
+var last_zombie := ""      # for tests
+func zombie(kind: String, at: Vector2) -> bool:
+	var tiles: float = at.distance_to(Game.player.pos) / 16.0 if not Game.state.is_empty() else 0.0
+	if tiles > 14.0: return false
+	var now := Time.get_ticks_msec() / 1000.0
+	if now < float(_zt.get(kind, -99.0)): return false
+	_zt[kind] = now + float(ZGAP.get(kind, 0.5))
+	last_zombie = kind
+	if _zv.is_empty():
+		var da := DirAccess.open("res://audio/sfx")
+		if da != null:
+			for f in da.get_files():
+				if not f.ends_with(".ogg") and not f.ends_with(".ogg.import"): continue
+				var nm := f.trim_suffix(".import").trim_suffix(".ogg")
+				if not nm.begins_with("zvoice_"): continue
+				var k := nm.substr(7, nm.rfind("_") - 7)
+				if not _zv.has(k): _zv[k] = []
+				if not _zv[k].has(nm): _zv[k].append(nm)
+		if _zv.is_empty(): _zv["_none"] = []
+	var list: Array = _zv.get(kind, [])
+	if list.is_empty(): return false
+	var path := "res://audio/sfx/%s.ogg" % list[randi() % list.size()]
+	if not _file_cache.has(path): _file_cache[path] = load(path) if ResourceLoader.exists(path) else null
+	if _file_cache[path] == null: return false
+	for p in _players:
+		if not p.playing:
+			p.stream = _file_cache[path]
+			p.volume_db = -4.0 - tiles * 1.4
+			p.pitch_scale = randf_range(0.9, 1.08)
+			p.play()
+			return true
+	return false
 func voice(kind: String, who := "") -> bool:
 	if who == "": who = str(Game.settings.get("voice", "m1"))
 	if who == "off": return false

@@ -1459,6 +1459,72 @@ func _ready() -> void:
 		await shot("90_animals")
 		get_tree().quit()
 		return
+	if only == "tallgrass":
+		# Dec 7: tall grass on the Ridge, the Riverlands and the farm's edge, in summer and autumn; standing in it
+		main.ui.close_all()
+		Game.state.weather = "sun"
+		for sd in [[40, "summer"]]:
+			Game.state.day = sd[0]
+			for mid in ["riverlands"]:
+				Game.change_map(mid, 20, 20, "down", {"silent": true})
+				Game.enemies.clear()
+				Game.state.time = 720
+				var best = null
+				var best_n := -1
+				var total := 0
+				for k in Game.map.objects:
+					var o: Dictionary = Game.map.objects[k]
+					if o.type != "tall_grass": continue
+					total += 1
+					if int(o.x) < 16 or int(o.y) < 10 or int(o.x) > Game.map.w - 16 or int(o.y) > Game.map.h - 10: continue
+					var nn := 0
+					for dy in range(-2, 3):
+						for dx in range(-2, 3):
+							if TallGrass.is_grass(Game.map, int(o.x) + dx, int(o.y) + dy): nn += 1
+					if nn > best_n: best_n = nn; best = o
+				if best != null:
+					Game.change_map(mid, int(best.x), int(best.y), "down", {"silent": true})
+					Game.enemies.clear()
+					Game.player.pos = Vector2(int(best.x) * 16 + 8, int(best.y) * 16 + 12)
+					main.world.view.snap_camera()
+					TallGrass.brush(Game.map, Game.player.pos)
+					TallGrass.rustle["%d,%d" % [int(best.x) + 1, int(best.y)]] = 0.6
+				print("TALLGRASS %s %s total=%d best_n=%d at %s" % [sd[1], mid, total, best_n, str(Vector2i(int(best.x), int(best.y))) if best != null else "-"])
+				await frames(45)
+				await shot("tg_%s_%s" % [sd[1], mid])
+		# a waterfall pouring into a mine pool, and one on a cliff outside
+		Game.state.day = 40
+		for fl in range(5, 60):
+			Game.change_map("mine", 0, 0, "down", {"floor": fl, "silent": true})
+			var foam := Vector2i(-1, -1)
+			for k in Game.map.tov:
+				for pth in Game.map.tov[k]:
+					if str(pth).begins_with("terrain/fall_foam_1"):
+						var parts: PackedStringArray = str(k).split(",")
+						foam = Vector2i(int(parts[0]), int(parts[1]))
+			if foam.x >= 0:
+				print("MINEFALL floor %d at %s" % [fl, str(foam)])
+				Game.enemies.clear()
+				Game.player.pos = Vector2(foam.x * 16 + 8, (foam.y + 3) * 16 + 12)
+				Game.enemies.clear()
+				Game.player.pos = Vector2(foam.x * 16 + 8, (foam.y + 3) * 16 + 12)
+				main.world.view.snap_camera()
+				await frames(45)
+				await shot("minefall_%d" % fl)
+				break
+		for mid in ["homestead", "industrial"]:
+			if not Game.maps.has(mid): continue
+			var mm: GameMap = Game.maps[mid]
+			for r in mm.rises:
+				if int(r.get("fall", -1)) >= 0:
+					print("CLIFFFALL %s at %d,%d" % [mid, int(r.fall), int(r.y) + int(r.h)])
+					Game.change_map(mid, int(r.fall) + 1, int(r.y) + int(r.h) + 4, "down", {"silent": true})
+					Game.enemies.clear()
+					main.world.view.snap_camera()
+					await frames(45)
+					await shot("cliffall_%s" % mid)
+					break
+		return
 	if only == "scenes":
 		# daytime views of the farm, town, a district and the Riverlands, for colour checks
 		main.ui.close_all()

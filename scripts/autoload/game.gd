@@ -41,7 +41,7 @@ var shake := 0.0
 var hitstop := 0.0      # a melee hit freezes the action for a few hundredths of a second, so it lands with weight
 var rng := RandomNumberGenerator.new()
 
-var settings := {"sfx": 70, "music": 45, "ambience": 60, "pause_on_blur": true, "large_text": false, "show_target": true, "high_contrast": false, "detail_art": false, "effects": true, "light_shadows": true, "keys": {}, "hud": "compact", "text_style": "clear", "ui_theme": "warm", "text_default": 1, "voice": "m1"}
+var settings := {"sfx": 70, "music": 45, "ambience": 60, "pause_on_blur": true, "large_text": false, "show_target": true, "high_contrast": false, "detail_art": false, "effects": true, "light_shadows": true, "keys": {}, "hud": "compact", "text_style": "clear", "ui_theme": "warm", "text_default": 1, "voice": "m1", "run_mode": "hold"}
 
 func _ready() -> void:
 	rng.randomize()
@@ -965,10 +965,12 @@ func build_persistent_maps() -> void:
 	Terrain.setup(maps)
 	RiverPosts.setup(maps)      # Dec 5: guard posts on the town's riverbanks (needs the terrain)
 	ZooDress.setup(maps)        # Dec 6: Modern Zoo pieces about the world (needs the terrain)
+	TallGrass.setup(maps)       # Dec 7: tall grass in the wild places
 	Festivals.setup(maps)
 	Refugees.setup(maps)
 	Relics.migrate()
 	_fix_lift()
+	_fix_scythe()
 	Relics.daily()
 	# older saves: clear anything sitting where a newer building now stands
 	for id in ["homestead", "town"] + Districts.DISTRICTS.keys():
@@ -992,6 +994,25 @@ func build_persistent_maps() -> void:
 ## new grid; the other scaled maps are rebuilt fresh; farm buildings move with the farm.
 ## Dec 2: the lift by the mine is two tiles wide and set into the cliff (row 4). Older saves had a one-tile lift,
 ## or a two-tile one standing on the grass in front of the cliff.
+## Dec 7: the starting Scythe was taken over by a weapon of the same name, so it wore down, could break for good in
+## Survivor Mode and could be thrown away. It's a tool again (the weapon is now the War Scythe): stacks lose their
+## wear, and anyone who lost theirs gets one back, once.
+func _fix_scythe() -> void:
+	if inv().all(func(x): return x == null): return      # a new game: the starting kit comes after the world is built
+	var found := false
+	var stacks: Array = inv().duplicate()
+	for mid in maps:
+		for k in maps[mid].objects:
+			var o: Dictionary = maps[mid].objects[k]
+			if o.get("items") is Array: stacks.append_array(o.items)
+	for s in stacks:
+		if s is Dictionary and str(s.get("id", "")) == "scythe":
+			found = true
+			for key in ["dur", "broken", "mag"]: s.erase(key)
+	if not found and not state.flags.get("scythe_back", false) and not sandbox_on():
+		state.flags.scythe_back = true
+		add_item("scythe", 1, {"silent": true})
+
 func _fix_lift() -> void:
 	var mt: GameMap = maps.get("mountain")
 	if mt == null: return
@@ -2384,7 +2405,7 @@ func tool_energy_cost(tool: String, levels: int) -> float:
 	var skill: String = Data.tool_defs.get(tool, {}).get("skill", "")
 	var red = 1.0 - skill_level(skill) * Balance.energy.skill_cost_reduction_per_level if skill != "" else 1.0
 	if tool == "pickaxe" and DeepMine.has_perk("strongarm"): red *= 0.5
-	return max(1.0, snappedf(Balance.energy.tool_base_cost * levels * mode_cfg().tool_energy_mult * survival_mult("energy") * red, 0.1))
+	return max(0.5, snappedf(Balance.energy.tool_base_cost * levels * mode_cfg().tool_energy_mult * survival_mult("energy") * red, 0.1))
 
 func can_capacity() -> int:
 	return Balance.farming.can_base_capacity + tool_tier("watering_can") * Balance.farming.can_capacity_per_tier
@@ -4028,6 +4049,7 @@ func end_day(reason: String) -> void:
 	spawn_daily_content(false)
 	Festivals.setup(maps)
 	Relics.daily()
+	TallGrass.daily(maps)
 	# 8. relationships and events
 	if shipped:
 		quest_event("ship", {"n": shipped})

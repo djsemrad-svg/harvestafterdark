@@ -1325,6 +1325,7 @@ func run_all() -> void:
 	run_story()
 	run_audio2()
 	run_voices()
+	await run_dec7b()
 
 	# ---------- title screens render
 	G.quit_to_title()
@@ -4008,6 +4009,90 @@ func run_voices() -> void:
 	check("Voices: your character cries out in the voice from Settings (none when off), raiders keep one male voice each",
 		hurt_line == "f2_hit" and off_line == "" and rv in ["m1", "m2"] and Infected.raider_voice(e) == rv and shocked_ok,
 		"hurt=%s off=%s raider=%s" % [hurt_line, off_line, rv])
+
+## Dec 7 (Daniel's list): running, energy, loot, the scythe, zombie leftovers, tall grass, mine waterfalls
+func run_dec7b() -> void:
+	var G = Game
+	start("adventure", 2)
+	# running
+	var walk: float = Balance.player.walk_speed
+	var run: float = walk * float(Balance.movement.sprint_mult)
+	var fastest := 0.0
+	for t in Data.enemies:
+		if not Data.enemies[t].get("boss", false): fastest = maxf(fastest, float(Data.enemies[t].get("chase_speed", 0.0)))
+	G.settings.run_mode = "toggle"
+	W.run_on = true
+	W.test_input = Vector2(1, 0)
+	W.update_player(0.05)
+	var toggled: bool = G.player.get("sprinting", false)
+	W.run_on = false
+	W.update_player(0.05)
+	var stopped: bool = not G.player.get("sprinting", false)
+	W.test_input = Vector2.ZERO
+	G.settings.run_mode = "hold"
+	check("Running (Dec 7): walking is slower than Runners and Stalkers, running beats every infected, cheap; a toggle option works",
+		walk < 62.0 and run > fastest and float(Balance.movement.sprint_energy_per_sec) <= 0.3 and toggled and stopped,
+		"walk=%.0f run=%.0f fastest=%.0f toggled=%s stopped=%s" % [walk, run, fastest, toggled, stopped])
+	check("Energy (Dec 7): 160 energy, a basic pickaxe hit costs about 1.2", float(Balance.player.max_energy) == 160.0 and absf(G.tool_energy_cost("pickaxe", 1) - 1.2) < 0.05,
+		"cost=%s" % G.tool_energy_cost("pickaxe", 1))
+	var rng := RandomNumberGenerator.new(); rng.seed = 3
+	var none: Array = Arsenal.roll_loot(["home"], rng, 3, 0.0, 1.0)
+	var some := 0
+	for i in 200: some += Arsenal.roll_loot(["home"], rng, 2, 0.0, float(Balance.loot.search_empty_chance)).size()
+	check("Loot (Dec 7): search rolls can come up empty (about a third)", none.is_empty() and some > 200 and some < 340, "stacks in 200 searches of 2 rolls: %d" % some)
+	# the scythe is a tool again; the weapon is the War Scythe
+	var sf: Dictionary = G.item_flags("scythe")
+	G.state.inventory = G.state.inventory.map(func(st): return null if st != null and st.id == "scythe" else st)
+	G.state.flags.erase("scythe_back")
+	G._fix_scythe()
+	check("Scythe (Dec 7): the starting Scythe is a protected tool; the weapon is the War Scythe; a lost one comes back once",
+		str(Data.items.scythe.cat) == "tool" and sf.protected and Data.items.has("war_scythe") and Data.items.war_scythe.has("weapon") and G.count_item("scythe") == 1,
+		"cat=%s flags=%s" % [Data.items.scythe.cat, sf])
+	# zombie leftovers and benches
+	var st := {}
+	for r in Data.recipes:
+		if str(r.out) in ["molotov_cocktail", "pipe_bomb", "scrap_crossbow", "night_owl_helmet", "antiviral"]: st[str(r.out)] = str(r.station)
+	var vault_open: bool = G.ui.recipe_unlocked(Data.recipes.filter(func(r): return str(r.id) == "z_antiviral")[0])
+	check("Zombie leftovers (Dec 7): teeth and charred bones mill to bone meal, Brute hide tans to leather, Stalker eyes make a Night Owl Helmet, samples an antiviral (after the vault); bombs at the Chemistry Station, the Scrap Crossbow at the Workbench",
+		not G.machine_recipe_for("grain_mill", "zombie_tooth").is_empty() and not G.machine_recipe_for("grain_mill", "charred_bone").is_empty()
+		and not G.machine_recipe_for("tanning_rack", "brute_hide").is_empty() and st.get("molotov_cocktail") == "chem_station" and st.get("pipe_bomb") == "chem_station"
+		and st.get("scrap_crossbow") == "workbench" and st.get("night_owl_helmet") == "electronics_bench" and st.get("antiviral") == "chem_station" and not vault_open, str(st))
+	# tall grass
+	at("riverlands", 30, 20)
+	var m: GameMap = G.map
+	var tg = null
+	for k in m.objects:
+		if m.objects[k].type == "tall_grass": tg = m.objects[k]; break
+	var surf := ""
+	var hidden := false
+	var cut := false
+	if tg != null:
+		G.player.pos = Vector2(int(tg.x) * 16 + 8, int(tg.y) * 16 + 12)
+		surf = W.step_surface()
+		var d_in: float = W.cb.detect_mult()
+		G.player.crouching = true
+		var d_crouch: float = W.cb.detect_mult()
+		G.player.crouching = false
+		hidden = d_in < 1.0 and d_crouch < d_in
+		W.break_object(tg)
+		cut = m.get_obj(int(tg.x), int(tg.y)) == null
+	check("Tall grass (Dec 7): grows in the Riverlands, rustles underfoot, hides you (more when crouching), the scythe cuts it",
+		tg != null and surf == "tallgrass" and hidden and cut and Data.obj_defs.tall_grass.tool == "scythe", "surf=%s hidden=%s cut=%s" % [surf, hidden, cut])
+	# a waterfall pours into some mine pools
+	var found := -1
+	for fl in range(5, 80):
+		G.change_map("mine", 0, 0, "down", {"floor": fl, "silent": true})
+		for k in G.map.tov:
+			for pth in G.map.tov[k]:
+				if str(pth).begins_with("terrain/fall_foam_"):
+					var parts: PackedStringArray = str(k).split(",")
+					if G.map.tile_at(int(parts[0]), int(parts[1])) == "water": found = fl
+		if found >= 0: break
+	check("Mine waterfalls (Dec 7): some floors have a pool against the rock face with water pouring into it", found >= 0, "floor %d" % found)
+	Sfx.last_zombie = ""
+	Sfx._zt.clear()
+	Sfx.zombie("dead", G.player.pos)
+	check("Zombie voices (Dec 7): the infected moan, snarl, attack, hurt and die out loud", Sfx.last_zombie == "dead" and ResourceLoader.exists("res://audio/sfx/zvoice_dead_05.ogg"), Sfx.last_zombie)
 
 ## Dec 7: the main story, spring (Story)
 func _end_talk() -> void:

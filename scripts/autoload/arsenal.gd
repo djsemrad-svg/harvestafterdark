@@ -267,10 +267,11 @@ static func ammo_ids(w: Dictionary) -> Array:
 	return a.split("|")
 
 ## Loot for a container with these place tags. Returns [[id, qty], ...].
-static func roll_loot(tags: Array, rng: RandomNumberGenerator, rolls := 2, quality := 0.0) -> Array:
+static func roll_loot(tags: Array, rng: RandomNumberGenerator, rolls := 2, quality := 0.0, empty_chance := 0.0, amount_mult := 1.0) -> Array:
 	var out := []
 	var gear_chance := 0.3 + quality * 0.2
 	for i in rolls:
+		if empty_chance > 0.0 and rng.randf() < empty_chance: continue      # Dec 7: nothing in this corner
 		var tag: String = tags[rng.randi() % tags.size()]
 		if rng.randf() < gear_chance:
 			var pool: Array = Data.loot_tags.get(tag, []).duplicate()
@@ -293,7 +294,8 @@ static func roll_loot(tags: Array, rng: RandomNumberGenerator, rolls := 2, quali
 			if float(m[3]) > 0 and Data.items.has(m[0]): mw.append([m, float(m[3])])
 		var mp = _pick(mw, rng)
 		if mp is Array:
-			out.append([mp[0], rng.randi_range(int(mp[1]), int(mp[2]))])
+			var hi: int = maxi(int(mp[1]), int(round(float(mp[2]) * amount_mult)))
+			out.append([mp[0], rng.randi_range(int(mp[1]), hi)])
 	return out
 
 static func _pick(weighted: Array, rng: RandomNumberGenerator):

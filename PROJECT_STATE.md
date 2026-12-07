@@ -1504,6 +1504,49 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
   sex (Female 2 has no shocked or cold breaths). Not used: the plain breathing sequences.
 - Tests `run_audio2` (4 checks), `run_voices` (2). Full run 537 / 537.
 
+### Dec 7: Daniel's list (tall grass, waterfalls, running, energy, loot, zombie leftovers, the scythe, weeds, fiber)
+- Running (`World.update_player`, `Balance.movement`): Shift was already "Sprint", but walking (66 px/s) outran every
+  infected but the Runner. Walk is now 60, running 1.6x (96, faster than anything), running costs 0.3 energy a second
+  (was 1.0). The key is called "Run" (still action `sprint`). Settings "Run key": Hold to run, or Press to start and
+  stop (`settings.run_mode`, `World.run_on`; stops when energy runs out). Day 4's first-week tip mentions it.
+- Energy: max 160 (was 120), `tool_base_cost` 1.2 (was 1.6), smallest tool cost 0.5 (was 1.0, so skill levels count),
+  `stamina_to_energy` 0.10 (was 0.13). A basic pickaxe on a floor-1 rock: 3.6 energy (was 4.8), about 44 rocks a day.
+- Loot (`Balance.loot`): each search roll comes up empty 35% of the time and material stacks top out at 60%
+  (`Arsenal.roll_loot` empty_chance, amount_mult, from `World.search` only); cloth and scrap from kills x0.55.
+  Radio caches and nests are unchanged.
+- The Scythe: the weapons sheet's base "Scythe" (my Nov 13 addition) had the same id as the starting tool and
+  replaced it, so it wore out, could break for good in Survivor Mode and could be thrown away. The weapon is now the
+  War Scythe (`war_scythe`, darker blade, red grip, `tools/weapon_touchups.py`); Balanced Scythe, Gleaner and Last
+  Harvest upgrade from it. Older saves: `Game._fix_scythe` strips wear from scythe stacks and gives one back once if
+  it was lost (not in new games).
+- Zombie leftovers (`Catalog._dec7`, the item sheet's planned uses): Zombie Tooth x3 or Charred Bone x2 -> Bone Meal
+  (Grain Mill), Brute Hide -> 2 Leather (Tanning Rack), Spike Trap from 5 wood + 6 teeth (Workbench), Night Owl
+  Helmet from a Military Helmet + 3 Stalker Eyes + circuit board + 4 copper wire (Electronics Bench), Experimental
+  Antiviral from 5 Infected Samples + 2 antiseptic + glass bottle (Chemistry Station; unlock type "contract":
+  Clean Room: The Vault done). Rotten Flesh already composts and makes bait; Cracked Phone, Polaroid, Wedding Ring,
+  Hospital Wristband and Dog Tags are artifacts for the Curio Cabinet desk.
+- Benches: only 3 of 131 weapons were made at the Ammo Bench (44 at the Armory Bench). Molotov and Pipe Bomb moved
+  to the Chemistry Station, the Scrap Crossbow to the Workbench; the Ammo Bench makes only ammunition.
+- Tall grass (`scripts/world/tall_grass.gd`, art `tools/tall_grass_art.py`: three LimeZu Modern Farm tufts layered
+  per clump, lightened, four seasons, frost in winter): patches on the farm's edges, Riverlands, Ridge, coast,
+  districts, Halvorsen and Dry Creek (`TallGrass.CAP`); grows over weeds and twigs; spreads a little each morning
+  except in winter. Not solid; it covers you to the waist, sways in the breeze and shivers when anyone walks through
+  (`TallGrass.brush`, sheared drawing in `WorldView._draw_tall_grass`), and rustles underfoot (tallgrass steps; plain
+  grass now always plays grass steps). Standing in it the infected notice you from 3/4 as far, crouching in it half.
+  The scythe cuts it (25% fiber, 4% a seed packet in season, hay with animals). Planted on load in maps built fresh
+  (`flags.tgrass_<map>`).
+- Waterfalls: cliffs already had animated falls; `Terrain.FALL_CHANCE` 0.9 (was 0.65) and up to two in the
+  Riverlands and on the Ridge, for new maps (old worlds keep their land). Every fall now has white water: churning
+  foam, droplets thrown up and a mist (`WorldView._fall_spray`, found from the foam overlays). Mine: 75% of still
+  pools now sit against the back wall with the stone fall pouring down the rock face (`DeepMine._add_fall_pool`).
+- Weeds and Fiber (`tools/weeds_fiber_art.py`): weeds are LimeZu garden and camping sprouts (spring, summer,
+  autumn); the Fiber icon is a tied sheaf of dried strands (Daniel: it looked like broccoli).
+- Zombie voices (Daniel's ZOMBIE VOICES Free Starter Pack, the Cinematic takes; the Retro folder has lo-fi copies):
+  `Sfx.zombie(kind, pos)`, files `zvoice_<idle|walk|chase|attack|hurt|dead>_NN`, quieter with distance, none past 14
+  tiles. Moans now and then, a snarl when one starts chasing you, attacks, hurts and deaths.
+- Tests `run_dec7b` (8 checks). Full run 543 / 545 (fish journal size and LimboAI pack drift by chance; pack drift
+  passed 5 of 5 on rerun). Screenshot mode `tallgrass` (tall grass, a mine waterfall, cliff waterfalls).
+
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).
 1. Terrain with height: done Nov 22 (two passes, see above).

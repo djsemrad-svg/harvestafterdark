@@ -260,11 +260,12 @@ func _draw() -> void:
 			if s != null:
 				draw_texture(Art.get_soil(int(s.w) == 1, season), pos)
 				_soil_extras(s, pos)
-			if not m.height.is_empty():
+			if not m.height.is_empty() or (m.mine and not m.tov.is_empty()):
 				_terrain(m, x, y, pos, season)
 	_t = Prof.add("ground", _t)
 	for w in wd:
 		_water_detail(m, w.x, w.y, Vector2(w.x * 16, w.y * 16), season)
+	_fall_spray(m, x0, y0, x1, y1)
 	_t = Prof.add("water", _t)
 	for dd in m.dress_flat:      # Dresser (Dec 2): rugs on the floor, pictures on the back wall
 		var dtx: Texture2D = Art.override("decor/%s.png" % dd.n)
@@ -563,7 +564,7 @@ func _swing_pose(keys: Array, pr: float) -> Array:
 	return [(a[1] as Vector2).lerp(b[1], k), lerpf(float(a[2]), float(b[2]), k)]
 
 ## Curved blades sweep low instead of chopping or thrusting.
-const SWEEPERS := ["scythe", "balanced_scythe", "gleaner", "last_harvest", "sickle"]
+const SWEEPERS := ["scythe", "war_scythe", "balanced_scythe", "gleaner", "last_harvest", "sickle"]
 
 ## Axe, pickaxe, hoe and watering can use the farmer generator's chop, dig and water poses (see MiChars).
 func _farm_anim(sw: Dictionary) -> String:
@@ -815,6 +816,9 @@ func _draw_obj(o: Dictionary, m: GameMap, e: Dictionary) -> void:
 			var fw: int = int(Data.obj_defs.get(o.type, {}).get("w", 1))
 			draw_texture(at, Vector2(int(o.x) * 16 + int((fw * 16 - at.get_width()) / 2), int(o.y) * 16 + 16 - at.get_height()))
 			return
+	if o.type == "tall_grass":
+		_draw_tall_grass(o, e)
+		return
 	var sp = Art.get_obj(o, e.season, fr, nb)
 	if o.type == "ham_radio" and Radio.news() and int(anim_t * 2.0) % 2 == 0:      # today's bulletin not heard yet: the light blinks red
 		var nt: Texture2D = Art.override("objects/ham_radio_news.png")
@@ -1906,3 +1910,53 @@ func _ground_edges(m: GameMap, t: String, x: int, y: int, pos: Vector2, season: 
 			tex = Art.override("tiles/dirt_edge_%s_%s.png" % [season, sd[0]])
 		if tex != null:
 			draw_texture(tex, pos)
+
+## Dec 7: a tuft of tall grass, leaning with the breeze and shivering when someone brushes through (TallGrass.sway).
+## The picture is sheared about its base, so the roots stay put and the tips move.
+func _draw_tall_grass(o: Dictionary, e: Dictionary) -> void:
+	var tex: Texture2D = Art.override("objects/tall_grass_%s_%d.png" % [str(e.season), int(o.get("v", 0)) % 4])
+	if tex == null: return
+	var bx := int(o.x) * 16
+	var by := int(o.y) * 16 + 16
+	var sk: float = TallGrass.sway(int(o.x), int(o.y), anim_t) if Game.settings.get("effects", true) else 0.0
+	draw_set_transform_matrix(Transform2D(Vector2(1, 0), Vector2(-sk, 1), Vector2(bx + 8, by + 1)))
+	draw_texture(tex, Vector2(-tex.get_width() / 2, -tex.get_height()))
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+## Dec 7 (Daniel: "white water at the bottom where the falling water meets the body of water"): where a waterfall
+## lands (its foam tiles, Terrain and DeepMine), churning white water, droplets thrown up and a soft mist.
+var _foam_at := {}      # map id -> foam tile positions (found once per map)
+func _fall_spray(m: GameMap, x0: int, y0: int, x1: int, y1: int) -> void:
+	var mk := m.get_instance_id()
+	if not _foam_at.has(mk):
+		if _foam_at.size() > 40: _foam_at.clear()
+		var fl := []
+		for k in m.tov:
+			for pth in m.tov[k]:
+				if str(pth).begins_with("terrain/fall_foam_"):
+					var parts: PackedStringArray = str(k).split(",")
+					fl.append(Vector2i(int(parts[0]), int(parts[1])))
+		_foam_at[mk] = fl
+	var t := anim_t
+	for f in _foam_at[mk]:
+		if f.x < x0 - 1 or f.x > x1 + 1 or f.y < y0 - 2 or f.y > y1 + 2: continue
+		var base := Vector2(f.x * 16, f.y * 16)
+		# mist: a soft pale band over where the fall lands, breathing a little
+		var mist := 0.16 + sin(t * 1.7 + f.x) * 0.04
+		draw_rect(Rect2(base + Vector2(-2, -10), Vector2(20, 14)), Color(1, 1, 1, mist * 0.6))
+		draw_rect(Rect2(base + Vector2(0, -4), Vector2(16, 10)), Color(1, 1, 1, mist))
+		if not Game.settings.get("effects", true): continue
+		# churning white water along the foot of the fall
+		for i in 7:
+			var h := Art.hash2(f.x * 7 + i, f.y, 41)
+			var ph := fmod(t * (1.6 + h) + h * 6.0, 1.0)
+			var px := base.x + 1 + int(h * 14)
+			var py := base.y + 2 + int(ph * 6)
+			var a := 0.9 * (1.0 - ph)
+			draw_rect(Rect2(Vector2(px, py), Vector2(2 if h > 0.5 else 1, 1)), Color(1, 1, 1, a))
+		# droplets thrown up and falling back
+		for i in 3:
+			var h2 := Art.hash2(f.x * 13 + i, f.y, 43)
+			var ph2 := fmod(t * (0.9 + h2 * 0.6) + h2 * 4.0, 1.0)
+			var lift := sin(ph2 * PI) * (6.0 + h2 * 5.0)
+			draw_rect(Rect2(Vector2(base.x + 2 + int(h2 * 12) + int(ph2 * 3), base.y + 1 - lift), Vector2(1, 1)), Color(0.92, 0.97, 1.0, 0.85 * (1.0 - ph2 * 0.5)))

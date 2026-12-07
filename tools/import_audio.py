@@ -185,3 +185,14 @@ for sex, letter in [("Male", "m"), ("Female", "f")]:
                 encode(f, os.path.join(OUT, "sfx", "voice_%s%s_%s_%02d.ogg" % (letter, v, kind, i + 1)), 0, 3, mono=True, peak_only=True)
                 nv += 1
 print("voice files:", nv)
+
+# ---- Dec 7: ZOMBIE VOICES Free Starter Pack (unpacked folder in SRC, or ZV=<folder>): the clean "Cinematic" takes
+# (the "Retro" folder has the same sounds lo-fi). zvoice_<idle|walk|chase|attack|hurt|dead>_NN
+ZV = os.environ.get("ZV", SRC)
+nz = 0
+for f in sorted(glob.glob(os.path.join(ZV, "**", "Cinematic*", "*", "zombie_*_dry.wav"), recursive=True)):
+    m = re.search(r"zombie_([a-z]+)_(\d+)_dry\.wav$", os.path.basename(f))
+    if not m: continue
+    encode(f, os.path.join(OUT, "sfx", "zvoice_%s_%s.ogg" % (m.group(1), m.group(2))), 0, 3, mono=True, peak_only=True)
+    nz += 1
+print("zombie voices:", nz)

@@ -206,6 +206,43 @@ static func shape_floor(m: GameMap, r: RandomNumberGenerator) -> void:
 		_add_pool(m, r)
 
 static func _add_pool(m: GameMap, r: RandomNumberGenerator) -> void:
+	if r.randf() < 0.75 and _add_fall_pool(m, r): return
+	_add_still_pool(m, r)
+
+## Dec 7 (Daniel: "Can we throw an animated waterfall into the mine?"): a pool set against the back wall, with water
+## pouring down the rock face into it (the stone waterfall pictures, drawn over the wall) and white water where it
+## lands. The pool keeps floor on its sides and below, so it never cuts the floor off.
+static func _add_fall_pool(m: GameMap, r: RandomNumberGenerator) -> bool:
+	var cands: Array = m.floor_tiles.filter(func(t): return abs(t.x - m.entry.x) + abs(t.y - m.entry.y) > 7)
+	cands.shuffle()
+	for c in cands:
+		var ok := true
+		for dx in 3:
+			if not (str(m.tile_at(c.x + dx, c.y - 1)).begins_with("mwall") and str(m.tile_at(c.x + dx, c.y - 2)).begins_with("mwall")): ok = false
+		if not ok: continue
+		var cells := []
+		for dy in 2:
+			for dx in 3: cells.append(Vector2i(c.x + dx, c.y + dy))
+		var ring := [Vector2i(c.x - 1, c.y), Vector2i(c.x - 1, c.y + 1), Vector2i(c.x + 3, c.y), Vector2i(c.x + 3, c.y + 1)]
+		for dx in range(-1, 4): ring.append(Vector2i(c.x + dx, c.y + 2))
+		if not ring.all(func(t): return m.floor_tiles.has(t)): continue
+		if not cells.all(func(t): return m.floor_tiles.has(t) and (not m.objects.has(GameMap.k(t.x, t.y)) or m.objects[GameMap.k(t.x, t.y)].type in ["rock"])): continue
+		if not ring.all(func(t): return not m.objects.has(GameMap.k(t.x, t.y)) or not m.objects[GameMap.k(t.x, t.y)].type in ["ladder_up", "mine_lift", "sign"]): continue
+		for t in cells:
+			m.remove_obj(t.x, t.y)
+			m.set_tile(t.x, t.y, "water")
+			m.decor.erase(GameMap.k(t.x, t.y))
+		for dx in 3:
+			Terrain._ov(m, c.x + dx, c.y - 2, "terrain/fall_stone_0_%d.png" % dx)
+			Terrain._ov(m, c.x + dx, c.y - 1, "terrain/fall_stone_1_%d.png" % dx)
+			Terrain._ov(m, c.x + dx, c.y, "terrain/fall_foam_%d.png" % dx)
+			m.decor.erase(GameMap.k(c.x + dx, c.y - 1))
+		m.fish_zone = "mine"
+		m.floor_tiles = m.floor_tiles.filter(func(t): return not cells.has(t))
+		return true
+	return false
+
+static func _add_still_pool(m: GameMap, r: RandomNumberGenerator) -> void:
 	var cands: Array = m.floor_tiles.filter(func(t): return abs(t.x - m.entry.x) + abs(t.y - m.entry.y) > 7)
 	cands.shuffle()
 	for c in cands:

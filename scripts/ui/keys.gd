@@ -9,7 +9,7 @@ extends RefCounted
 const ACTIONS := [
 	["up", "Move up", KEY_W], ["down", "Move down", KEY_S], ["left", "Move left", KEY_A], ["right", "Move right", KEY_D],
 	["use", "Use tool or item", KEY_SPACE], ["interact", "Interact, talk, harvest", KEY_E], ["eat", "Eat selected item", KEY_F],
-	["reload", "Reload", KEY_R], ["shove", "Shove", KEY_V], ["sprint", "Sprint (double-tap to dash)", KEY_SHIFT], ["crouch", "Crouch", KEY_CTRL], ["dodge", "Dodge roll", KEY_Z],
+	["reload", "Reload", KEY_R], ["shove", "Shove", KEY_V], ["sprint", "Run (double-tap to dash)", KEY_SHIFT], ["crouch", "Crouch", KEY_CTRL], ["dodge", "Dodge roll", KEY_Z],
 	["next_slot", "Next toolbar slot", KEY_Q], ["journal", "Journal", KEY_TAB], ["map", "Map", KEY_M], ["tasks", "Tasks", KEY_J], ["goals", "Today's goals (show all)", KEY_H],
 	["crafting", "Crafting", KEY_C], ["decorate", "Move furniture (at home)", KEY_G], ["pause", "Pause", KEY_ESCAPE],
 ]

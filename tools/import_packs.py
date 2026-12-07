@@ -2262,6 +2262,9 @@ if os.path.isdir(WV):
         held = Image.open(os.path.join(WV, w["held_right"])).convert("RGBA")
         if wid in WT.SCYTHE_PAL:
             icon, held = WT.scythe_icon(wid), WT.scythe_held(wid)
+            if wid == "war_scythe":      # Dec 7: the tool keeps the plain scythe's pictures
+                save(WT.scythe_icon("scythe"), "icons/scythe.png")
+                save(WT.scythe_held("scythe"), "held/scythe.png")
         elif wid in WT.CROWBAR_PAL:
             held = WT.crowbar_held(wid)
         elif wid in WT.RECOLOUR_BOWS:
@@ -2503,3 +2506,9 @@ runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "river_p
 
 # Dec 6: LimeZu Modern Zoo: log walls, dead trees, rock caves, outhouses, hay, rusted jeeps, wild animals
 runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "zoo_art.py"), init_globals={"SRC": SRC, "OUT": OUT, "save": save})
+
+# ---- Dec 7: tall grass in four seasons (LimeZu Modern Farm tufts)
+import subprocess as _sp
+_sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "tall_grass_art.py"), SRC, OUT], check=True)
+# ---- Dec 7: LimeZu sprouts as weeds, and a Fiber icon that looks like rope-making fiber
+_sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "weeds_fiber_art.py"), SRC, OUT], check=True)

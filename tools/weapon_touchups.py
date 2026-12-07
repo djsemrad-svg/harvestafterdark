@@ -47,6 +47,8 @@ def _paint(size, cells, pal):
 # ---------------------------------------------------------------- scythes
 SCYTHE_PAL = {
     "scythe": {"c": "#707988", "e": "#ccd4de", "d": "#a87b56", "b": "#5e3f2a", "x": "#707988"},
+    # Dec 7: the weapon is the War Scythe (the starting Scythe is a tool again): darker steel, red-wrapped grip
+    "war_scythe": {"c": "#4f5864", "e": "#ccd4de", "d": "#6a4a32", "b": "#8a2a24", "x": "#4f5864"},
     "balanced_scythe": {"c": "#707988", "e": "#ccd4de", "d": "#a87b56", "b": "#5e3f2a", "x": "#7fa7e1"},
     "gleaner": {"c": "#d5b754", "e": "#eef1f5", "d": "#a87b56", "b": "#5e3f2a", "x": "#d5b754"},
     "last_harvest": {"c": "#815bab", "e": "#eef1f5", "d": "#a87b56", "b": "#5e3f2a", "x": "#d5b754"},

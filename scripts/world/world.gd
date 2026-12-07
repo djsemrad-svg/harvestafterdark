@@ -89,6 +89,7 @@ func handle_event(e: InputEvent) -> void:
 			"sprint":
 				# double-tap sprint to dash (with the right shoes)
 				var now := Time.get_ticks_msec() / 1000.0
+				run_on = not run_on
 				if now - _last_shift < 0.3: dash()
 				_last_shift = now
 			"use": held_use = true; use_pressed(false); return
@@ -174,6 +175,12 @@ func step(dt: float) -> void:
 	_repeat_tool()
 	update_aim(dt)
 	Coast.tick(dt)
+	# Dec 7: tall grass sways round whoever walks through it
+	TallGrass.tick(dt)
+	if Game.map != null and Game.map.outdoor:
+		if Keys.move_dir() != Vector2.ZERO or test_input != Vector2.ZERO: TallGrass.brush(Game.map, Game.player.pos)
+		for en in Game.enemies:
+			if en.get("vel", Vector2.ZERO) != Vector2.ZERO: TallGrass.brush(Game.map, en.pos)
 	update_fishing(dt)
 	var mini: bool = Game.fishing != null and Game.fishing.phase == "mini"
 	if not mini:
@@ -424,7 +431,7 @@ func apply_tool(tool: String, tier: int, tiles: Array) -> void:
 		"scythe":
 			for t in tiles:
 				var o = m.get_obj(t.x, t.y)
-				if o != null and Data.obj_defs[o.type].get("tool", "") == "any":
+				if o != null and Data.obj_defs[o.type].get("tool", "") in ["any", "scythe"]:
 					break_object(o)
 					tool_did = true
 				var s = m.soil.get(GameMap.k(t.x, t.y))
@@ -491,6 +498,8 @@ func break_object(o: Dictionary) -> void:
 	m.remove_obj(ox, oy)
 	if o.type == "detector_mark":
 		Detector.dig(m, ox, oy, self)
+	if o.type == "tall_grass":
+		TallGrass.cut(c, self)      # Dec 7
 	if o.type == "weeds" and not Game.state.get("buildings", []).is_empty():
 		var silo = Game.maps.homestead.objects.values().any(func(q): return q.type == "hay_silo")
 		if rng.randf() < (Balance.animals.silo_hay_chance if silo else Balance.animals.hay_from_weeds_chance):
@@ -942,7 +951,11 @@ func update_player(dt: float) -> void:
 	dir = dir.clamp(Vector2(-1, -1), Vector2(1, 1))
 	# sprint (Shift), crouch (Ctrl), grabbed by a Crawler, dash
 	var gfx: Dictionary = Game.gear_total().fx
+	# Dec 7: hold to run, or (Settings) press once to start running and again to walk
 	var sprint_key: bool = Keys.held("sprint") or test_sprint
+	if str(Game.settings.get("run_mode", "hold")) == "toggle":
+		sprint_key = run_on or test_sprint
+		if Game.state.energy <= 0: run_on = false
 	var crouch_key: bool = Keys.held("crouch") or test_crouch
 	p.crouching = crouch_key and not sprint_key
 	var broken: bool = Game.conditions().has("fracture") and Game.buff("painkillers") <= 0
@@ -1052,7 +1065,7 @@ func update_player(dt: float) -> void:
 ## decides the sound (Sfx.step finds the recordings, step_<surface>_<walk|run>_NN):
 ##   winter outdoors: soft snow, packed snow on roads and paving
 ##   rain: mud on bare ground, splashing elsewhere
-##   grass: grass; tall grass (walking) in the wild places; crunching leaves in autumn
+##   grass: grass, or the rustle of tall grass when you're in it (Dec 7); crunching leaves in autumn
 ##   roads, paving and stone paths: rock; dirt, tilled ground and gravel: gravel; beaches: sand; mines: rock
 ##   bridges and plank floors: wood; lab floors: metal; concrete: rock; other hard floors indoors: tile; carpet: quiet
 const HARD_GROUND := ["road", "pave", "sidewalk", "bridge", "floor_concrete"]
@@ -1066,6 +1079,7 @@ func step_surface() -> String:
 	var tl := str(m.tile_at(pt.x, pt.y))
 	if tl == "water": return ""
 	if m.mine: return "rock"
+	if m.outdoor and TallGrass.is_grass(m, pt.x, pt.y): return "tallgrass"      # Dec 7: rustling through tall grass
 	if m.outdoor:
 		if tl == "bridge" and Game.season() != "winter": return "wood"      # bridges, the pier and docks
 		if Game.season() == "winter": return "snow_hard" if HARD_GROUND.has(tl) else "snow"
@@ -1076,7 +1090,7 @@ func step_surface() -> String:
 		if bare: return "gravel"
 		if tl.begins_with("grass") or tl == "":
 			if Game.season() == "autumn": return "leaves"
-			return "tallgrass" if WILD_MAPS.has(m.id) and not Game.player.get("sprinting", false) else "grass"
+			return "grass"
 		return "gravel"
 	if tl in ["floor", "floor_oak"] or tl.contains("wood"): return "wood"
 	if tl == "floor_carpet": return ""
@@ -1090,6 +1104,7 @@ func _footstep() -> void:
 	var sf := step_surface()
 	if sf != "": Sfx.step(sf, Game.player.get("sprinting", false))
 
+var run_on := false      # Dec 7: running in toggle mode
 ## Tests set these to walk, sprint and crouch without a keyboard.
 var test_input := Vector2.ZERO
 var test_sprint := false
@@ -1122,7 +1137,8 @@ func search(o: Dictionary, tags: Array, what: String, quality := 0.0, rolls := [
 	if o.type in ["car_wreck", "police_car"]:
 		if not (Game.state.stats.get("wrecks") is Dictionary): Game.state.stats.wrecks = {}
 		Game.state.stats.wrecks["%s:%d,%d" % [Game.map.id, int(o.x), int(o.y)]] = true
-	var got := Arsenal.roll_loot(tags, Game.rng, Game.rng.randi_range(int(rolls[0]), int(rolls[1])), quality)
+	var got := Arsenal.roll_loot(tags, Game.rng, Game.rng.randi_range(int(rolls[0]), int(rolls[1])), quality,
+		float(Balance.loot.search_empty_chance), float(Balance.loot.search_amount_mult))
 	for extra in Game.contract_collect_roll(tags):
 		got.append([extra, 1])
 	var relic := Relics.roll_search(tags, Game.rng)      # now and then a relic from that kind of place
@@ -1384,13 +1400,15 @@ func kill_enemy(e: Dictionary) -> void:
 		nest_destroyed(e)
 		return
 	if d.get("human", false): Sfx.voice("pain", Infected.raider_voice(e))      # Dec 7
+	elif not d.get("nest", false): Sfx.zombie("dead", e.pos)
 	if d.get("human", false):
 		raider_down(e, d)
 		return
 	if e.type == "boss_foreman":
 		DeepMine.foreman_down(e.pos, self)
 	for dr in d.drops:
-		if Game.rng.randf() < dr[1]:
+		var ch: float = float(dr[1]) * (float(Balance.loot.kill_common_mult) if dr[0] in ["cloth", "scrap"] else 1.0)
+		if Game.rng.randf() < ch:
 			spawn_drop(dr[0], 1, e.pos + Vector2(0, -6))
 	# drops from the item sheet (every infected, then this type)
 	for dr in Data.enemy_drops.get("*", []) + Data.enemy_drops.get(e.type, []):

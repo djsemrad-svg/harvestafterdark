@@ -22,9 +22,9 @@ var calendar := {
 }
 
 var player := {
-	"walk_speed": 66.0,   # pixels per second
+	"walk_speed": 60.0,   # pixels per second (Dec 7: was 66; walking no longer outruns everything, running does)
 	"max_health": 100,
-	"max_energy": 120,
+	"max_energy": 160,      # Dec 7: was 120 (Daniel: tapped out 2-3 floors into the mine)
 	"start_money": 500,
 	"swing_sec": 0.26,
 	"tool_speed_per_tier": 0.05,      # Dec 2: each tool upgrade swings 5% faster (Aurium, tier 5: 25%)
@@ -50,7 +50,7 @@ var inventory := {
 }
 
 var energy := {
-	"tool_base_cost": 1.6,        # Nov 30: was 2.0 (Daniel: energy drained a little fast)
+	"tool_base_cost": 1.2,        # Dec 7: was 1.6 (Nov 30: 2.0); Daniel: still drained too fast
 	"skill_cost_reduction_per_level": 0.04,
 	"late_sleep_restore": 0.75,
 	"pass_out_restore": 0.5,
@@ -144,7 +144,7 @@ var combat := {
 ## Weapons. Stats per weapon live in design/weapons.csv (see tools/build_gear.py).
 var weapons := {
 	"crit_mult": 2.0,             # critical hits do this much damage
-	"stamina_to_energy": 0.13,    # the sheet's Stamina Cost x this = energy per attack (Nov 30: was 0.15)
+	"stamina_to_energy": 0.10,    # the sheet's Stamina Cost x this = energy per attack (Dec 7: was 0.13; Nov 30: 0.15)
 	"sneak_mult": 1.5,            # any hit on an infected that hasn't noticed you
 	"noise_tiles": 2.8,           # gunshot heard this many tiles away per point of Noise
 	"melee_noise_tiles": 1.0,
@@ -204,12 +204,15 @@ var trees := {"grow_days": 28,
 }
 
 ## Searching wrecks, suitcases and crates.
-var loot := {"respawn_days": 7}
+var loot := {"respawn_days": 7,
+	# Dec 7 (Daniel: "a TON of drops from searching cars and stuff"): each search roll can come up empty, and
+	# material stacks from searches are smaller; common leftovers (cloth, scrap) drop less often from kills.
+	"search_empty_chance": 0.35, "search_amount_mult": 0.6, "kill_common_mult": 0.55}
 
 ## Moving around.
 var movement := {
-	"sprint_mult": 1.45,
-	"sprint_energy_per_sec": 1.0,   # Nov 30: was 1.2
+	"sprint_mult": 1.6,             # Dec 7: running (was 1.45 as "sprint"): 96 px/s, faster than any infected
+	"sprint_energy_per_sec": 0.3,   # Dec 7: was 1.0 (Nov 30: 1.2); running away should be a real choice
 	"sprint_detect_mult": 1.35,   # infected notice you from farther while you run
 	"crouch_mult": 0.6,
 	"crouch_detect_mult": 0.6,

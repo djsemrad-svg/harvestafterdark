@@ -541,6 +541,7 @@ func damage(e: Dictionary, dmg: float, push: Vector2, opts := {}) -> bool:
 	elif opts.get("kind", "") == "": Sfx.play("hit")
 	var d: Dictionary = Data.enemies[e.type]
 	if d.get("human", false) and amt > 0 and float(e.hp) > 0: Sfx.voice("hit", Infected.raider_voice(e))      # Dec 7
+	elif amt > 0 and float(e.hp) > 0 and not d.get("nest", false): Sfx.zombie("hurt", e.pos)
 	if push != Vector2.ZERO and e.state != "down":
 		var kim: float = 0.15 if d.get("knock_immune", false) else 1.0
 		e.vel = push * kim
@@ -1041,6 +1042,8 @@ func detect_mult() -> float:
 		m *= Balance.movement.crouch_detect_mult * (1.0 - float(g.fx.get("crouch_detect", 0.0)))
 	if p.get("sprinting", false) and not g.fx.get("silent_sprint", false):
 		m *= Balance.movement.sprint_detect_mult
+	elif Game.map != null and TallGrass.is_grass(Game.map, int(p.pos.x) / 16, int(p.pos.y - 2) / 16):
+		m *= TallGrass.CROUCH_HIDE_MULT if p.get("crouching", false) else TallGrass.HIDE_MULT      # Dec 7: hidden in tall grass
 	return clampf(m, 0.2, 2.5)
 
 ## Shove (V): push the nearest infected in front of you away, or stomp one that's down.

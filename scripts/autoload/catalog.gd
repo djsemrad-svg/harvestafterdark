@@ -136,6 +136,29 @@ static func register(d) -> void:
 	_geodes(d)
 	_shops(d)
 	_prices(d)
+	_dec7(d)
+
+## Dec 7 (Daniel: "do we have a use for everything zombies drop?" and "weapons ... should be made using a
+## different bench"). The item sheet's planned uses for zombie leftovers, and the Ammo Bench keeps to ammunition.
+static func _dec7(d) -> void:
+	d.obj_defs["tall_grass"] = {"solid": false, "hp": 1, "tool": "scythe", "drops": [], "xp": ["foraging", 1], "name": "Tall grass",
+		"text": "Tall grass, waist high. Crouch in it and the infected have a hard time seeing you. A scythe cuts it."}
+	d.machines.grain_mill.recipes.append({"in": "zombie_tooth", "qty": 3, "out": "bone_meal", "out_qty": 1, "min": 120})
+	d.machines.grain_mill.recipes.append({"in": "charred_bone", "qty": 2, "out": "bone_meal", "out_qty": 1, "min": 120})
+	d.machines.grain_mill.hint = "grain, beets, bones, zombie teeth or charred bones"
+	d.machines.tanning_rack.recipes.append({"in": "brute_hide", "qty": 1, "out": "leather", "out_qty": 2, "min": 1440})
+	d.recipes.append({"id": "z_tooth_trap", "group": "Defense", "out": "spike_trap", "qty": 1, "station": "workbench",
+		"inputs": [["wood", 5], ["zombie_tooth", 6]], "unlock": {"type": "start"}, "note": "Teeth instead of nails."})
+	d.recipes.append({"id": "z_night_owl", "group": "Equipment", "out": "night_owl_helmet", "qty": 1, "station": "electronics_bench",
+		"inputs": [["military_helmet", 1], ["stalker_eye", 3], ["circuit_board", 1], ["copper_wire", 4]], "unlock": {"type": "start"},
+		"note": "Stalker eyes in a night vision mount."})
+	d.recipes.append({"id": "z_antiviral", "group": "Medical", "out": "antiviral", "qty": 1, "station": "chem_station",
+		"inputs": [["infected_sample", 5], ["antiseptic", 2], ["glass_bottle", 1]],
+		"unlock": {"type": "contract", "contract": "clean_room_2", "text": "finish Clean Room: The Vault for Dr. Elias"},
+		"note": "Dr. Halvorsen's method, from the vault notes."})
+	var moves := {"molotov_cocktail": "chem_station", "pipe_bomb": "chem_station", "scrap_crossbow": "workbench"}
+	for r in d.recipes:
+		if moves.has(str(r.out)) and str(r.station) == "ammo_bench": r.station = moves[str(r.out)]
 
 # ================================================================ items
 static func _rename_items(d) -> void:

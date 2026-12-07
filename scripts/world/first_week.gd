@@ -14,7 +14,7 @@ const DAYS := {
 	3: {"goals": [["Make 8 Wood Fences at your Workbench", "have:fence:8"], ["Water your crops", "watered"], ["Forage 3 wild plants (press E on them)", "forage:3"]],
 		"reward": [["fence", 6]], "tip": ""},
 	4: {"goals": [["Raids can start tonight: fence in your crops", "placed:fence:8"], ["Keep a weapon on your toolbar", "weapon"], ["Water your crops", "watered"]],
-		"reward": [["money", 200]], "tip": "From tonight the infected can come out of the trees at 10 pm. Fences and a weapon help."},
+		"reward": [["money", 200]], "tip": "From tonight the infected can come out of the trees at 10 pm. Fences and a weapon help. Hold Shift to run: walking, the fast ones catch you; running, nothing does."},
 	5: {"goals": [["Harvest your radishes", "harvested:radish"], ["Ship something in the trade crate", "shipped"]],
 		"reward": [["money", 200]], "tip": ""},
 	6: {"goals": [["Take the ridge path to the old mine", "mine:1"], ["Mine 5 copper ore", "item:copper_ore:5"]],

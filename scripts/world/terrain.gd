@@ -47,7 +47,8 @@ const FIXED := {"town": [[6, 74, 12, 3, "stone", "steps"], [24, 74, 12, 3, "ston
 	"riverside": [[2, 1, 16, 5, "turf"], [25, 1, 17, 5, "turf"]]}      # the Row's garden terraces, either side of the path down
 ## How often the way up is a steep trail instead of steps, and how often a cliff gets a waterfall (one per map)
 const TRAIL := {"earth": 0.5, "turf": 0.5, "stone": 0.2, "boulder": 0.0}
-const FALL_CHANCE := 0.65
+const FALL_CHANCE := 0.9      # Dec 7: was 0.65 (Daniel wants waterfalls); new maps only, old worlds keep their land
+const FALLS_MAX := {"riverlands": 2, "mountain": 2}      # Dec 7: the wild places can have two
 const MAX_RISES := {"riverside": 2, "coast": 3, "homestead": 3, "town": 4, "residential": 4, "industrial": 3, "riverlands": 5, "mountain": 5, "dry_creek": 3, "halvorsen": 3}
 
 # ================================================================ applying
@@ -356,7 +357,7 @@ static func _try2(m: GameMap, c: Dictionary, r: RandomNumberGenerator, reach0: D
 	c2.stairs = opts[mini(opts.size() - 1, r.randi() % 3)]
 	c2["way"] = str(c.way) if c.has("way") else ("trail" if r.randf() < float(TRAIL.get(c.style, 0.0)) else "steps")
 	c2["fall"] = -1
-	if c.style in ["earth", "stone"] and lv == 1 and int(c.h) >= 4 and r.randf() < FALL_CHANCE and not m.rises.any(func(q): return int(q.get("fall", -1)) >= 0):
+	if c.style in ["earth", "stone"] and lv == 1 and int(c.h) >= 4 and r.randf() < FALL_CHANCE and m.rises.filter(func(q): return int(q.get("fall", -1)) >= 0).size() < int(FALLS_MAX.get(m.id, 1)):
 		var falls := []
 		for fx in range(x0 + 1, x1 - 2):
 			if fx + 2 >= int(c2.stairs) - 1 and fx <= int(c2.stairs) + 2: continue      # keep the fall away from the way up

@@ -99,9 +99,13 @@ func update(dt: float) -> void:
 		if ps != e.state:
 			if ps in ["wander", "asleep"] and e.state == "chase":
 				Game.emote(e, "alert" if e.get("raider", false) else "alarm", 1.2)
+				if not d.get("human", false): Sfx.zombie("chase", e.pos)      # Dec 7: a snarl as it comes for you
 			e._ps = e.state
 		elif not e.has("_ps"):
 			e._ps = e.state
+		# Dec 7: moans now and then from wandering infected, groans from ones on the move
+		if not d.get("human", false) and ai != "nest" and randf() < dt * 0.05:
+			Sfx.zombie("walk" if e.state == "chase" else "idle", e.pos)
 		e.zap = maxf(0.0, e.get("zap", 0.0) - dt)
 		e.alert_t = maxf(0.0, float(e.get("alert_t", 0.0)) - dt)
 		e.spit_cd = maxf(0.0, float(e.get("spit_cd", 0.0)) - dt)
@@ -350,6 +354,7 @@ func _attack_player(e: Dictionary, d: Dictionary, ai: String) -> void:
 		Sfx.voice("attack", raider_voice(e))      # Dec 7: raiders shout as they swing
 		w.cb.player_hurt(e.pos, dmg, "hit", e)     # people hit; they don't bite
 		return
+	Sfx.zombie("attack", e.pos)      # Dec 7
 	if p.get("grab_by") == e:
 		return       # already holding you: the bite comes if you don't break free (Combat.update_grab)
 	# Dec 2: a grab that turns into a bite, or a claw. Brutes and bosses punch.
