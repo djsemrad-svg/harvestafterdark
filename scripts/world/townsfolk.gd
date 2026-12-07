@@ -8,7 +8,7 @@ extends RefCounted
 ## Who lives where. "repair" stands at a barricade, sandbag or rubble pile; "guard" at a gate; "chat" in
 ## pairs; "walk" wanders. Camps gather around a campfire.
 const PLACES := {
-	"town": {"repair": 3, "chat": 2, "walk": 3, "tend": 3, "patrol": 2, "queue": 1, "drill": 1, "fireside": 4},      # plus an armed guard at every road in (TownDress.POSTS)
+	"town": {"repair": 3, "chat": 2, "walk": 3, "kid": 2, "tend": 3, "patrol": 2, "queue": 1, "drill": 1, "fireside": 4},      # plus an armed guard at every road in (TownDress.POSTS)
 	"residential": {"camp": 3},
 	"riverlands": {"camp": 2},
 	# shoppers and patients: they browse the shop floor, away from the counter
@@ -51,6 +51,14 @@ const LINES := {
 		"Brightwater's got walls? Maybe we'll head that way.", "Got any spare food? No? That's all right."],
 }
 const EMOTES := ["dots", "music", "question", "heart", "dots", "sweat"]
+## Dec 7: Ilse Voss, Mara's young daughter (the Modern Interiors kids set), and what she says
+const ILSE := {"child": true, "skin": "#e8b48f", "mi_body": "kid_2", "mi_eyes": "kid_3", "mi_outfit": "kid_2", "mi_hair": "kid_3_2", "mi_acc": ""}
+const ILSE_LINES := ["Mama says I have to stay where she can see me.", "I'm not scared of the dark. I just don't like it.",
+	"Do you have a dog? I wish I had a dog.", "I drew a picture of the bridge. It's for you, maybe."]
+const KID_NAMES := ["Pip", "Rory", "Tilly", "Max", "Nora", "Finn", "Lulu", "Sam", "Wren Jr.", "Theo"]
+const KID_LINES := ["Mom says I can't go past the wall. I wasn't going to. Much.", "Do you have any candy? No? OK.",
+	"I'm on lookout. If I see a zombie I yell really loud.", "My dad fixes the fence every day. He's the best at it.",
+	"Tag! You're it. ...You're not going to play, are you."]
 const SKIN := ["#f2c9a6", "#e8b48f", "#d39a72", "#b57a52", "#8d5a3a", "#6a4028"]
 const WALKABLE := ["grass", "road", "pave", "dirt", "sand", "bridge", "floor", "floor_oak", "floor_tile", "floor_carpet", "floor_concrete"]
 
@@ -240,6 +248,16 @@ static func refresh(m: GameMap) -> void:
 					var spot := _random_spot(m, r, used, ["pave", "road"])
 					if spot.x < 0: continue
 					folk.append(_make(r, "walk", spot, "down"))
+				"kid":
+					# Dec 7: town children (the Modern Interiors kids set), wandering about by day like the walkers
+					var spot := _random_spot(m, r, used, ["pave", "road", "grass"])
+					if spot.x < 0: continue
+					var kf := _make(r, "walk", spot, "down")
+					kf.look = MiChars.child_look(r.randi() % 1000)
+					kf.name = KID_NAMES[r.randi() % KID_NAMES.size()]
+					kf.lines = KID_LINES
+					kf.hours = [480, 1140]      # home before dark
+					folk.append(kf)
 				"fireside":
 					# two people warming their hands at a watch fire, at two of the fires each day (Dec 2)
 					if anchors.fire.is_empty(): continue
@@ -270,6 +288,7 @@ static func _camp_folk(m: GameMap, r: RandomNumberGenerator, used: Dictionary) -
 			var b: Array = Refugees.BRIDGE[i]
 			var f := _make(r, "arrival_lead" if i == 0 else "arrival", Vector2i(int(b[0]), int(b[1])), str(b[2]))
 			f.name = Refugees.FAMILY[i] + " Voss"
+			if Refugees.FAMILY[i] == "Ilse": f.look = ILSE.duplicate(true); f.lines = ILSE_LINES      # Dec 7: Mara's young daughter
 			f.look.grimy = true
 			f.hours = [0, 1440]
 			used[Vector2i(int(b[0]), int(b[1]))] = true
@@ -292,6 +311,8 @@ static func _camp_folk(m: GameMap, r: RandomNumberGenerator, used: Dictionary) -
 		var f := _make(r, "refugee", spot, dir)
 		f.look.grimy = true
 		if i == 0: f.name = "Mara"; f.mara = true
+		if i == 1:      # Dec 7: Ilse by the fire, close to her mother
+			f.name = "Ilse"; f.look = ILSE.duplicate(true); f.look.grimy = true; f.lines = ILSE_LINES
 		if curfew: f.hours = [360, 1260]
 		if _supper_today(): f.hours = [0, Festivals.FEST["Long Night Supper"].open]
 		folk.append(f)
@@ -401,7 +422,8 @@ static func _make(r: RandomNumberGenerator, role: String, tile: Vector2i, dir: S
 	for part in ["body", "eyes", "outfit", "hair"]:
 		var ks: Array = MiChars.keys(part)
 		# leave out the add-on uniforms (soldier, firefighter...) and keep townsfolk in everyday clothes
-		ks = ks.filter(func(k): return not (part == "outfit" and int(str(k).substr(0, 2)) >= 40))
+		# (Dec 7: the Modern Farm work clothes, 50 and up, are everyday clothes too)
+		ks = ks.filter(func(k): return not (part == "outfit" and int(str(k).substr(0, 2)) >= 40 and int(str(k).substr(0, 2)) < 50))
 		if not ks.is_empty(): look["mi_" + part] = ks[r.randi() % ks.size()]
 	var accs: Array = MiChars.keys("acc").filter(func(k): return int(str(k).substr(0, 2)) < 20)
 	look.mi_acc = accs[r.randi() % accs.size()] if (r.randf() < 0.35 and not accs.is_empty()) else ""

@@ -1565,6 +1565,26 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
 - Tests `run_dec7b` (8 checks). Full run 546 / 546 after the music. Earlier: 543 / 545 (fish journal size and LimboAI pack drift by chance; pack drift
   passed 5 of 5 on rerun). Screenshot mode `tallgrass` (tall grass, a mine waterfall, cliff waterfalls).
 
+### Dec 7: LimeZu character pieces (Daniel: "are there any more limezu character outfits that aren't in-game yet?")
+- `tools/char_extras.py` (run last by the importer): every part sheet is 9 rows (still, idle, walk, hit, punch, stab,
+  hurt, pick up, sit). Adds to `art/characters/mi/` and `index.json`:
+  - Modern Exteriors extras: outfit 45 (Postman with his hat), accessories 24 Pumpkin Head and 25 Black Cylinder,
+    bodies 10_Ghost_Green and 10_Ghost_White. The ghosts are two extra skin swatches in the creator
+    (`MiChars.GHOST`, swatch colour = the body's own colour, so the skin recolour leaves it as drawn).
+  - Modern Farm farmer outfits 50 Braces (3 colours), 51 Dungarees (4), 52 Laborer (3), 53 Vest (3). Their still,
+    idle and walk rows are in the generator's cells (checked); the other six rows come from the generator outfit with
+    the closest shape (01 or 20) recoloured by position (each colour becomes the farm outfit's colour at the same
+    pixels in the walk rows). Townsfolk can wear them too (`Townsfolk._make` skips only the uniforms 40-49).
+  - Kids set: bodies kid_1-4, eyes kid_1-6, hair kid_<style>_<colour> (30), outfits kid_1-7 (frog and tiger pajamas
+    need no hair). Only still, idle and walk exist; the other rows repeat idle and `MiChars.compose` draws children
+    (`look.child`) idling or walking. `MiChars.keys` leaves kids and ghosts out unless asked by prefix, so they're
+    not in the creator or the random townsfolk. Children get no grown-up portrait (their sprite's face is used).
+- Ilse Voss is a child now (`Townsfolk.ILSE`, her own lines `ILSE_LINES`): at the bridge with her family and by
+  the camp fire next to Mara. Two town children wander Brightwater 8 am to 7 pm (`PLACES.town.kid`,
+  `MiChars.child_look`, `KID_NAMES`, `KID_LINES`).
+- Test `run_charextras` (every pose of the new pieces draws; with CHAR_GRID=<png> it saves a picture sheet of them).
+  Full run 549 / 549.
+
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).
 1. Terrain with height: done Nov 22 (two passes, see above).
@@ -1751,7 +1771,8 @@ Order of 3 to 5 against 1 and 2 still to be confirmed with Daniel.
        5. Moving water: rolling waves, a white foam line on the sand, ripples round the dock posts. About 2 hours.
      - Fishing tackle (7 today, all working): about 12 more sold by Wren. Hooks: Circle Hook (+15% bite chance), Barbed Hook (fewer escapes). Lines: Braided Line (bigger fish), Fluorocarbon Line (better in clear water). Lures: Crankbait (bass), Spoon (pike and pickerel), Jig (sea fish), Popper (dawn and dusk), a stronger night lure. Bait: Shrimp (sea), Minnows (predators). About 2 to 3 hours.
      - Total for the Nov 20 list: roughly 45 to 60 hours.
-10. Roadmap, added Dec 7 (Daniel: "not at the moment, add to roadmap"). LimeZu character pieces not in the game yet:
+10. Roadmap, added Dec 7 (Daniel: "not at the moment, add to roadmap"; minutes later "actually just do it now":
+   the three character items below are DONE Dec 7, see "Dec 7: LimeZu character pieces"). LimeZu character pieces:
    - Modern Farm farmer outfits (13: braces in 3 colours, dungarees in 4, labourer in 3, vests in 3) for the
      character creator. Drawn for the farm pack's pose sheet (walk, dig, water, chop, fish), so they need converting
      to the generator layout and borrowing the sit, punch, stab and hurt poses from the closest regular outfit.

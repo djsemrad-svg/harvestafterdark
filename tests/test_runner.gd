@@ -1330,6 +1330,7 @@ func run_all() -> void:
 	run_voices()
 	await run_dec7b()
 	run_music2()
+	run_charextras()
 
 	# ---------- title screens render
 	G.quit_to_title()
@@ -3988,6 +3989,42 @@ func run_audio2() -> void:
 	check("Ambience (Dec 7): surf near the shore, a storm sea in storms, a generator's hum at night, the river close up at its bank",
 		fair.has("ocean_shore") and rough.has("sea_storm") and not rough.has("sea") and gen_night.has("power_hum") and bank.has("river_bank"),
 		"fair=%s rough=%s gen=%s bank=%s" % [fair.keys(), rough.keys(), gen_night.keys(), bank.keys()])
+
+## Dec 7: LimeZu character pieces (farmer outfits, Exteriors extras, kids)
+func run_charextras() -> void:
+	var G = Game
+	start("adventure", 2)
+	var opts: Dictionary = MiChars.creator_options({"mi_outfit_style": "51"})
+	var styles: Array = opts.mi_outfit_style
+	var accs: Array = opts.mi_acc_style
+	var leaks: bool = styles.any(func(st): return str(st).begins_with("kid")) or MiChars.keys("body").any(func(k): return str(k).begins_with("kid") or str(k).begins_with("10"))
+	# every pose of the new pieces draws something (and a picture sheet when CHAR_GRID is set)
+	var looks := []
+	for o in ["50_01", "51_02", "52_01", "53_03", "45_01"]: looks.append({"skin": "#e8b48f", "mi_body": "02", "mi_eyes": "01", "mi_outfit": o, "mi_hair": "05_02", "mi_acc": ""})
+	looks.append({"skin": "#e8b48f", "mi_body": "02", "mi_eyes": "01", "mi_outfit": "01_01", "mi_hair": "05_02", "mi_acc": "24_Pumpkin_Head_01"})
+	looks.append({"skin": "#e8b48f", "mi_body": "02", "mi_eyes": "01", "mi_outfit": "01_01", "mi_hair": "05_02", "mi_acc": "25_Black_Cylinder_01"})
+	looks.append({"skin": MiChars.GHOST.keys()[0], "mi_eyes": "01", "mi_outfit": "01_01", "mi_hair": "05_02", "mi_acc": ""})
+	looks.append(Townsfolk.ILSE.duplicate())
+	for n in 4: looks.append(MiChars.child_look(n))
+	var anims := [["walk", 0], ["walk", 1], ["idle", 2], ["hit", 3], ["punch", 2], ["stab", 3], ["hurt", 1], ["pickup", 5], ["sit", 2]]
+	var dirs := ["down", "right", "up", "left"]
+	var grid := Image.create(16 * anims.size() * dirs.size() + 8, 32 * looks.size(), false, Image.FORMAT_RGBA8)
+	grid.fill(Color(0.55, 0.62, 0.5))
+	var blanks := []
+	for li in looks.size():
+		for ai in anims.size():
+			for di in dirs.size():
+				var im: Image = MiChars.compose(looks[li], dirs[di], int(anims[ai][1]), str(anims[ai][0]))
+				if im == null or im.get_used_rect().size.x == 0:
+					blanks.append("%d:%s:%s" % [li, anims[ai][0], dirs[di]])
+					continue
+				grid.blend_rect(im, Rect2i(0, 0, 16, 32), Vector2i((ai * dirs.size() + di) * 16 + (ai / 3) * 0, li * 32))
+	if OS.get_environment("CHAR_GRID") != "": grid.save_png(OS.get_environment("CHAR_GRID"))
+	check("Characters (Dec 7): farmer outfits, Postman with hat, Pumpkin Head, top hat and ghost skins in the creator; kids kept out of it; every pose draws",
+		styles.has("50") and styles.has("51") and styles.has("52") and styles.has("53") and styles.has("45") and accs.has("24_Pumpkin_Head") and accs.has("25_Black_Cylinder")
+		and MiChars.parts({"skin": MiChars.GHOST.keys()[1]}).body == "10_Ghost_White" and opts.skin.has(MiChars.GHOST.keys()[0]) and not leaks and blanks.is_empty(),
+		"blanks=%s leaks=%s" % [blanks.slice(0, 6), leaks])
+	check("Characters (Dec 7): Ilse is a child, with no grown-up portrait", Townsfolk.ILSE.child and MiChars.portrait(Townsfolk.ILSE) == null)
 
 ## Dec 7 (afternoon): Daniel's music, by place and season
 func run_music2() -> void:

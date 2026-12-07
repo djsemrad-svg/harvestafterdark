@@ -14,6 +14,9 @@ const DIRS := {"right": 0, "up": 1, "left": 2, "down": 3}
 const STEP := [0, 1, 3, 4]       # 4 of the 6 walk frames: stand, step, stand, other step
 ## Animations kept by the importer: [row in the part sheet, frames per direction]. "walk" (the default)
 ## maps a 0-3 frame counter onto 4 of the 6 walk frames; the others take the frame number as it is.
+## Dec 7: two ghostly skins from the Modern Exteriors add-ons, offered as skin swatches; they pick the ghost body
+## (whose own colour is that swatch, so the skin recolour leaves it as drawn).
+const GHOST := {"#b4dfad": "10_Ghost_Green", "#dbf0f3": "10_Ghost_White"}
 const ANIMS := {"sit": [8, 6], "idle": [1, 6], "walk6": [2, 6], "hit": [3, 6], "punch": [4, 6], "stab": [5, 6], "hurt": [6, 3], "pickup": [7, 12]}
 const OUTLINE := [Color8(70, 70, 94), Color8(58, 58, 80)]
 
@@ -57,6 +60,8 @@ static func sheet(part: String, key: String) -> Image:
 static func keys(part: String, prefix := "") -> Array:
 	var out := []
 	for k in index().get(part, {}):
+		# Dec 7: children's parts and the ghost bodies only when asked for by name (prefix "kid" or "10")
+		if prefix == "" and (str(k).begins_with("kid") or (part == "body" and str(k).begins_with("10"))): continue
 		if prefix == "" or str(k).begins_with(prefix): out.append(k)
 	out.sort()
 	return out
@@ -80,6 +85,7 @@ static func parts(look: Dictionary) -> Dictionary:
 	var extra: Dictionary = EXTRA.get(str(look.get("extra", "")), {}) if look.get("infected", false) else {}
 	var p := {}
 	p.body = str(look.get("mi_body", "02"))
+	if GHOST.has(str(look.get("skin", ""))): p.body = GHOST[str(look.skin)]      # Dec 7: the ghost skins
 	p.eyes = str(look.get("mi_eyes", nearest("eyes", "", look.get("eyes", "#3b2a1a"))))
 	var hs: String = str(look.get("mi_hair_style", HAIR_STYLE.get(str(look.get("hair_style", "Short")), "01")))
 	p.hair = str(look.get("mi_hair", nearest("hair", hs + "_", look.get("hair", "#5a3a22"))))
@@ -124,7 +130,7 @@ static func creator_options(look := {}) -> Dictionary:
 		for i in n: a.append(str(i + 1))
 		return a
 	return {
-		"skin": ["#ffcbb0", "#f6d3b3", "#f0ae80", "#e8b48f", "#c98e66", "#a26a45", "#7a4a2c", "#553220"],
+		"skin": ["#ffcbb0", "#f6d3b3", "#f0ae80", "#e8b48f", "#c98e66", "#a26a45", "#7a4a2c", "#553220"] + GHOST.keys(),
 		"eyes": eye_cols,
 		"mi_hair_style": styles.call("hair"),
 		"hair": hair_cols,
@@ -171,6 +177,7 @@ static func complete(look: Dictionary) -> void:
 static func compose(look: Dictionary, dir: String, frame: int, anim := "walk", no_body := false) -> Image:
 	if not available():
 		return null
+	if look.get("child", false) and not anim in ["walk", "walk6", "idle"]: anim = "idle"      # Dec 7: kids stand, idle, walk
 	if FARM_ANIMS.has(anim) and not no_body:
 		var fm := compose_farm(look, dir, frame, anim)
 		if fm != null: return fm
@@ -416,8 +423,8 @@ static func _pg_name(key: String) -> String:
 
 ## The look's portrait head, 24x24 (frame 0-9 of the idle loop; frame 2 blinks), or null for the infected.
 static func portrait(look: Dictionary, frame := 0) -> Image:
-	if not pg_available() or look.get("infected", false):
-		return null
+	if not pg_available() or look.get("infected", false) or look.get("child", false):
+		return null      # (Dec 7: the portrait parts are all grown-ups; children use their sprite's face)
 	var p := parts(look)
 	var cell := Rect2i(posmod(frame, 10) * 32, 0, 32, 32)
 	var out := Image.create(32, 32, false, Image.FORMAT_RGBA8)
@@ -484,3 +491,14 @@ static func _avg(im: Image) -> Color:
 	if n == 0: return Color(0.5, 0.5, 0.5)
 	t /= n
 	return Color(t.x, t.y, t.z)
+
+## Dec 7: a child's look from the Modern Interiors kids set, picked from a number (the same n, the same child).
+static func child_look(n: int, extra := {}) -> Dictionary:
+	var pick := func(part: String) -> String:
+		var ks := keys(part, "kid")
+		return "" if ks.is_empty() else str(ks[posmod(n * 7 + part.length() * 3, ks.size())])
+	var look := {"child": true, "skin": ["#ffcbb0", "#f0ae80", "#e8b48f", "#c98e66", "#a26a45", "#7a4a2c"][posmod(n, 6)],
+		"mi_body": pick.call("body"), "mi_eyes": pick.call("eyes"), "mi_outfit": pick.call("outfit"), "mi_hair": pick.call("hair"), "mi_acc": ""}
+	if "pajama" in look.mi_outfit: look.mi_hair = ""      # the frog and tiger pajamas have their own hoods
+	look.merge(extra, true)
+	return look

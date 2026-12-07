@@ -2512,3 +2512,5 @@ import subprocess as _sp
 _sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "tall_grass_art.py"), SRC, OUT], check=True)
 # ---- Dec 7: LimeZu sprouts as weeds, and a Fiber icon that looks like rope-making fiber
 _sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "weeds_fiber_art.py"), SRC, OUT], check=True)
+# ---- Dec 7: LimeZu character pieces not in yet: Exteriors extras, Modern Farm farmer outfits, the kids set
+runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "char_extras.py"), init_globals={"SRC": SRC, "OUT": OUT, "save": save})
