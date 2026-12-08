@@ -807,6 +807,38 @@ func _ready() -> void:
 				if t != null: t.get_image().save_png(out + "bg_%s_%d.png" % [k, c])
 		get_tree().quit()
 		return
+	if only == "limp":
+		# Dec 8: two far-gone limpers with blood trails and two fresh walkers crossing the street, for a GIF
+		main.ui.close_all()
+		main.ui.visible = false
+		Game.state.time = 760; Game.state.weather = "sun"
+		Game.change_map("residential", 30, 22, "down", {"silent": true})
+		Townsfolk.folk = []
+		Game.enemies.clear()
+		var t := Vector2i(int(Game.player.pos.x) / 16, int(Game.player.pos.y) / 16)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 9
+		var ws := []
+		for k in 4:
+			var e: Dictionary = main.world.inf.spawn("shambler", t.x - 9, t.y - 3 + k * 2)
+			ZombieDecay.roll(e.look, rng, 3 if k % 2 == 0 else 0, "reach")
+			e.look.limp = k % 2 == 0
+			e.look.trail = true
+			e.look.wounds = e.look.wounds.filter(func(x): return not str(x).begins_with("no_arm"))
+			e.hp = float(e.max_hp)
+			ZombieDecay.apply_stats(e)
+			ws.append(e)
+		for f in 70:
+			for k in 2:
+				for e in ws:
+					e.state = "wander"; e.wt = 99.0; e.notice = 0.0
+					e.wander = Vector2(24.0, 0.0)
+				Game.state.health = Game.max_health()
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			if f % 2 == 0: get_viewport().get_texture().get_image().save_png(out + "limp_%02d.png" % (f / 2))
+		get_tree().quit()
+		return
 	if only == "decay2":
 		# Dec 8: posture before and after, then a street of them walking at you (frames for a GIF), hits, bodies, night
 		var save_atlas := func(lk: Dictionary, path: String):

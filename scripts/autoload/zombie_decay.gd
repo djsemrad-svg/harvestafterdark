@@ -35,6 +35,11 @@ const WOUNDS := {
 const STATS := [{"spd": 1.15, "tele": 0.8, "hp": 0.85}, {"spd": 1.0, "tele": 1.0, "hp": 1.0}, {"spd": 0.93, "tele": 1.05, "hp": 1.0}, {"spd": 0.82, "tele": 1.15, "hp": 0.8}]
 ## voice pitch by stage (fresh more human and higher, far gone low and gurgling), times the type's own pitch
 const VOICE := [1.08, 1.0, 0.94, 0.88]
+## Dec 8 (Daniel): some leave a trail of blood as they walk, and many of the rotten ones limp (slower, a halting step
+## with a dip on the bad leg). Chance by stage, and how much slower a limper is.
+const TRAIL := [0.3, 0.22, 0.14, 0.08]
+const LIMP := [0.0, 0.1, 0.45, 0.75]
+const LIMP_SPEED := 0.82
 ## chance a heavy blow tears an arm off, by stage
 const TEAR := [0.12, 0.2, 0.3, 0.5]
 ## posture by behaviour: reach (both arms out front), reach1 (one arm out, the other hanging), lean (head pushed forward)
@@ -60,10 +65,21 @@ static func apply_stats(e: Dictionary) -> void:
 	var lk: Dictionary = e.get("look", {})
 	if not enabled or not lk.has("rot"): return
 	var st: Dictionary = STATS[clampi(int(lk.rot), 0, 3)]
-	e.spd = float(st.spd)
+	e.spd = float(st.spd) * (LIMP_SPEED if lk.get("limp", false) else 1.0)
 	e.tele = float(st.tele)
 	e.hp = maxf(1.0, round(float(e.hp) * float(st.hp)))
 	e.max_hp = e.hp
+
+## A limper's step: the bad leg takes a short slow step, the good one a quicker one (one cycle per 4 walk frames).
+static func limp_step(e: Dictionary) -> float:
+	var ph := fmod(float(e.get("walk_t", 0.0)), 0.8) / 0.8
+	return 0.55 if ph < 0.5 else 1.3
+
+## How far a limper dips on its bad leg (pixels down), for drawing.
+static func limp_dip(e: Dictionary) -> int:
+	if not e.get("look", {}).get("limp", false) or not e.get("moving_now", false): return 0
+	var ph := fmod(float(e.get("walk_t", 0.0)), 0.8) / 0.8
+	return 1 if ph > 0.12 and ph < 0.45 else 0
 
 static func _h(seed: int, salt: int) -> int:
 	return absi(hash(seed * 7919 + salt * 104729))
@@ -88,6 +104,8 @@ static func roll(look: Dictionary, rng: RandomNumberGenerator, stage := -1, pose
 			if k == "no_arm" or k == "no_eye": w.append(k + ("_l" if rng.randf() < 0.5 else "_r"))
 			else: w.append(k)
 	look.wounds = w
+	look.trail = rng.randf() < float(TRAIL[stage])
+	look.limp = rng.randf() < float(LIMP[stage])
 	if not look.has("skin_base"): look.skin_base = str(look.get("skin", "#8fa58a"))
 	look.skin = stage_skin(Color(str(look.skin_base)), stage).to_html(false)
 
@@ -354,26 +372,6 @@ static func finish(out: Image, look: Dictionary, dir: String, masks: Dictionary)
 			out.set_pixel(p.x, p.y, Color(PUS[0]))
 			if skin_vis.call(p.x + 1, p.y): out.set_pixel(p.x + 1, p.y, Color(PUS[1]))
 			if i == 0: _paint(out, p.x, p.y + 1, Color(PUS[2]))
-	# --- arrows and bolts still stuck in it (Gore.stick, from a hit that didn't put it down)
-	var stuck: Array = look.get("stuck", []) if gore() != "off" else []
-	for i in stuck.size():
-		var bolt: bool = str(stuck[i]) == "bolt"
-		var ex := cx + (_h(seed, 301 + i) % 5) - 2
-		var ey := chest + (_h(seed, 311 + i) % 3)
-		var shaft := Color(WOOD[1] if bolt else WOOD[0])
-		if dir == "down":
-			_paint(out, ex, ey, Color(HOLE))
-			for k in (2 if bolt else 3):
-				_paint(out, ex - 1 - k, ey - 1 - k, shaft, false)
-			_paint(out, ex - (3 if bolt else 4), ey - (3 if bolt else 4), Color(WOOD[2] if bolt else WOOD[3]), false)
-			if not bolt: _paint(out, ex - 4, ey - 3, Color(WOOD[2]), false)
-		elif side:
-			var sx := _face_front(out, ey, cx, front)
-			for k in (2 if bolt else 3):
-				_paint(out, sx + front * (1 + k), ey - (1 if k == 2 else 0), shaft, false)
-			_paint(out, sx + front * (3 if bolt else 4), ey - 1, Color(WOOD[2] if bolt else WOOD[3]), false)
-		elif dir == "up" and not bolt:
-			_paint(out, W - 1 - ex, ey, Color("#9a9aa2"))      # the arrowhead poking out of its back
 	# --- posture: head sunk into the shoulders and pushed forward, arms reaching out in front
 	var pose: String = str(look.get("pose", ""))
 	if pose != "" and collar > 6 and not look.get("lying", false):
@@ -383,6 +381,27 @@ static func finish(out: Image, look: Dictionary, dir: String, masks: Dictionary)
 		out.blend_rect(head, Rect2i(0, 0, W, collar), Vector2i(front if side else 0, 1))
 		if pose == "reach" or pose == "reach1":
 			out = _reach(out, look, dir, masks, collar, cx, chest, front, wounds, pose == "reach1")
+	# --- arrows and bolts still stuck in it (Gore.stick, from a hit that didn't put it down); drawn last, over the arms
+	var ow := (out.get_width() - W) / 2
+	var stuck: Array = look.get("stuck", []) if gore() != "off" else []
+	for i in stuck.size():
+		var bolt: bool = str(stuck[i]) == "bolt"
+		var ex := cx + ow + (_h(seed, 301 + i) % 5) - 2
+		var ey := chest + (_h(seed, 311 + i) % 3)
+		var shaft := Color(WOOD[1] if bolt else WOOD[0])
+		if dir == "down":
+			_paint(out, ex, ey, Color(HOLE))
+			for k in (2 if bolt else 3):
+				_paint(out, ex - 1 - k, ey - 1 - k, shaft, false)
+			_paint(out, ex - (3 if bolt else 4), ey - (3 if bolt else 4), Color(WOOD[2] if bolt else WOOD[3]), false)
+			if not bolt: _paint(out, ex - 4, ey - 3, Color(WOOD[2]), false)
+		elif side:
+			var sx := _face_front(out, ey, cx + ow, front)
+			for k in (2 if bolt else 3):
+				_paint(out, sx + front * (1 + k), ey - (1 if k == 2 else 0), shaft, false)
+			_paint(out, sx + front * (3 if bolt else 4), ey - 1, Color(WOOD[2] if bolt else WOOD[3]), false)
+		elif dir == "up" and not bolt:
+			_paint(out, out.get_width() - 1 - ex, ey, Color("#9a9aa2"))      # the arrowhead poking out of its back
 	return out
 
 ## Arms out in front, the way the infected come at you. Side on, the near arm is held out level at the shoulder

@@ -118,12 +118,15 @@ static func tick(dt: float) -> void:
 		return
 	if level() == "full" and dt > 0:
 		for en in Game.enemies:
-			if not en.has("look") or Data.enemies.get(en.type, {}).get("nest", false): continue
-			if float(en.hp) > float(en.get("max_hp", 1.0)) * 0.6 or en.state in ["down", "asleep"]: continue
+			if not en.has("look") or Data.enemies.get(en.type, {}).get("nest", false) or en.state in ["down", "asleep"]: continue
+			# badly hurt ones drip; some always leave a trail (Dec 8, Daniel) - only while they're moving
+			var hurt: bool = float(en.hp) <= float(en.get("max_hp", 1.0)) * 0.6
+			var trail: bool = en.look.get("trail", false)
+			if not (hurt or trail) or not en.get("moving_now", false): continue
 			en.drip_t = float(en.get("drip_t", randf() * 0.5)) - dt
 			if float(en.drip_t) <= 0.0:
-				en.drip_t = randf_range(0.35, 0.8)
-				drops.append({"pos": en.pos + Vector2(randf_range(-3, 3), randf_range(-2, 1)), "t": DROP_SECS, "c": blood(en, randf() < 0.5), "s": 1 + (1 if randf() < 0.3 else 0)})
+				en.drip_t = randf_range(0.35, 0.8) if hurt else randf_range(0.5, 1.1)
+				drops.append({"pos": en.pos + Vector2(randf_range(-3, 3), randf_range(-2, 1)), "t": DROP_SECS, "c": blood(en, randf() < 0.5), "s": 1 + (1 if randf() < 0.55 else 0)})
 		while drops.size() > DROP_CAP: drops.pop_front()
 	for i in range(drops.size() - 1, -1, -1):
 		drops[i].t = float(drops[i].t) - dt

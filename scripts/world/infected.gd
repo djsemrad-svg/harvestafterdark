@@ -240,7 +240,10 @@ func _move(e: Dictionary, mv: Vector2, dt: float) -> void:
 		var ph := fmod(float(e.walk_t), 0.8) / 0.8      # one cycle: reach, pull, reach, pull (frames 0-3)
 		var half := fmod(ph * 2.0, 1.0)
 		mv *= 0.35 if half < 0.5 else 1.65
-	if e.state != "lunge": mv *= float(e.get("spd", 1.0))      # Dec 8: stage of decay
+	if e.state != "lunge":
+		mv *= float(e.get("spd", 1.0))      # Dec 8: stage of decay
+		if mv != Vector2.ZERO and e.get("look", {}).get("limp", false): mv *= ZombieDecay.limp_step(e)      # a halting limp
+	e.moving_now = mv != Vector2.ZERO
 	if mv != Vector2.ZERO:
 		var before: Vector2 = e.pos
 		w.move_entity(e, mv * dt, 4, 5)

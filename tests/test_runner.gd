@@ -4012,6 +4012,7 @@ func run_decay() -> void:
 	for st in 4:
 		var e0: Dictionary = W.inf.spawn("shambler", t.x + 3, t.y)
 		e0.look.rot = st
+		e0.look.limp = false
 		e0.hp = float(Data.enemies.shambler.hp); e0.max_hp = e0.hp
 		ZombieDecay.apply_stats(e0)
 		es.append(e0)
@@ -4069,9 +4070,35 @@ func run_decay() -> void:
 	Gore.tick(31.0)
 	var hurt: Dictionary = es[3]
 	hurt.hp = 1.0
+	hurt.moving_now = true
 	Gore.drops.clear()
 	Gore.tick(1.0)
 	Gore.tick(1.0)
+	# a trail from an unhurt one while it walks, none while it stands; limpers slower, dipping on the bad leg
+	hurt.moving_now = false
+	var tr: Dictionary = es[0]
+	tr.look.trail = true
+	tr.hp = tr.max_hp
+	tr.moving_now = false
+	var n_before: int = Gore.drops.size()
+	Gore.tick(2.0); Gore.tick(2.0)
+	var still_none: bool = Gore.drops.size() == n_before
+	tr.moving_now = true
+	Gore.tick(2.0); Gore.tick(2.0)
+	var trail_ok: bool = still_none and Gore.drops.size() > n_before
+	var lp: Dictionary = W.inf.spawn("shambler", t.x + 4, t.y)
+	lp.look.rot = 3; lp.look.limp = false
+	ZombieDecay.apply_stats(lp)
+	var sp_ok: float = float(lp.spd)
+	lp.look.limp = true
+	ZombieDecay.apply_stats(lp)
+	var dips := {}
+	lp.moving_now = true
+	for k in 8:
+		lp.walk_t = k * 0.1
+		dips[ZombieDecay.limp_dip(lp)] = true
+	check("Blood trails and limps (Dec 8): some drip a trail while they walk (not standing); limpers are slower and dip on the bad leg",
+		trail_ok and float(lp.spd) < sp_ok and dips.size() == 2, "trail=%s spd %.2f<%.2f dips=%s" % [trail_ok, float(lp.spd), sp_ok, dips.keys()])
 	check("Bodies (Dec 8): a downed infected leaves its body and a pool for about a minute; the badly hurt drip blood as they go",
 		left == 1 and still == 1 and Gore.bodies.is_empty() and not Gore.drops.is_empty(), "left=%d at30=%d at61=%d drops=%d" % [left, still, Gore.bodies.size(), Gore.drops.size()])
 	# eyes in the dark

@@ -1553,6 +1553,34 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
   blow, `hit_kill` (hitfx_kill_01-10), Kenney Impact Sounds (CC0); crit keeps only its ping. Shove hits use
   hit_flesh; the tesla turret arc plays zap; festival dummies keep the old beep. Credits in `audio/CREDITS.md`.
   Test `run_dec8`.
+- Zombies that rot and bleed (Dec 8, Daniel: "make the existing zombies more scary ... different stages of decomp,
+  some more fresh, with fresher clothes, clothes with holes, missing arms, eyes, blood, puss, gun and stab wounds").
+  `scripts/autoload/zombie_decay.gd` (ZombieDecay) and `scripts/world/gore.gd` (Gore); bosses keep their own looks.
+  - Stages (`look.rot`, rolled in `Infected.make_look`): Fresh 25% (pallid skin, clothes still their colours, red
+    blood), Turning 35% (the old look), Rotting 27% (yellow-green blotchy skin, bald patches, faded torn clothes, brown
+    blood, flies), Far gone 13% (dark olive skin, rags with ribs showing, flies and green stink). The type's own skin
+    tint is kept (`stage_skin`); clothes fade by stage (`cloth`, in place of `MiChars._dead`).
+  - Wounds (`look.wounds`, chances by stage in `WOUNDS`), painted over the finished picture by `ZombieDecay.finish`,
+    the same place in every direction: mouth blood, blood-soaked shirt (also on the back), gunshot (bigger exit wound
+    behind), stab, bite on the neck, pus blisters, holes in clothes, bare yellow teeth (no lips), missing arm, missing
+    eye. Placement comes from `look.dseed`.
+  - Posture (`look.pose`, `_reach`): head sunk into the shoulders and pushed forward; side on an arm held straight out
+    (side-view pictures are 20 wide), from the front the hands together at the chest, from behind upper arms only.
+    Lurchers reach with one arm, runners and stalkers lean, crawlers have none.
+  - Fighting: `ZombieDecay.STATS` (fresh 1.15x speed, 0.8x lunge wind-up, 0.85x health; far gone 0.82x speed, 0.8x
+    health), voice pitch by stage (`VOICE`). Some limp (`LIMP`: rotting 45%, far gone 75%): 0.82x speed, a short slow
+    step on the bad leg and a quicker one on the good (`limp_step`), dipping a pixel on the bad leg (`limp_dip`).
+  - Hits (`Gore.on_hit` from `Combat.damage`): blood spray in the stage's colour; gun hits leave bullet wounds (up to
+    two), blades and thrown weapons stab wounds; heavy blows (Heavy/Blunt melee, melee crits, 40% of max health) can
+    tear an arm off (`TEAR`, more when rotten); arrows, bolts and harpoons stay stuck in (`Gore.stick`, up to 3).
+  - Left behind (not saved, cleared when you change map): bodies with a spreading pool of blood for 60 s
+    (`Gore.on_kill`), drops of blood from the badly hurt and from the ones that always trail blood (`look.trail`:
+    fresh 30%, far gone 8%), only while they move.
+  - Night: eyes glow through the dark (`Gore.draw_eyes`, on the overlay layer above the darkness).
+  - Settings "Gore:" Full (default), Mild (torn clothes, bare teeth and sores; no blood, wounds or missing parts),
+    Off (the old colours, no wounds; posture stays). `Art.look_key` includes the Gore level for zombies.
+  - Tests `run_decay` (7 checks); screenshot modes `decay` (every stage and wound), `decay2` (posture, a street fight,
+    night, the Gore levels; frames for GIFs), `limp`.
 - Daniel's music (afternoon; `tools/import_audio.py` last section, levelled to -16 LUFS, quality 4, 7.3 MB; lengths
   unchanged so the loops stay seamless): TITLE_SCREEN on the title, SUMMER_1-2 / FALL_1-2 / WINTER_1-3 on the farm by
   day in their season (spring keeps the older farm list), TOWN_1 in town by day with the season's tracks mixed in,

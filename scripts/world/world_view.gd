@@ -997,7 +997,7 @@ func _draw_enemy(en: Dictionary) -> void:
 	elif en.state == "stun" and en.get("stunned_fx", 0.0) > 0.5: mod = Color(1.1, 1.1, 1.4, alpha)
 	_shadow(en.pos, 10 * float(look.get("scale", 1.0)))
 	var ct: Texture2D = Art.get_char(look, en.dir, en.frame)
-	draw_texture(ct, (en.pos + Vector2(jx, 0) - Vector2(ct.get_width() / 2, ct.get_height() - 1)).round(), mod)
+	draw_texture(ct, (en.pos + Vector2(jx, ZombieDecay.limp_dip(en)) - Vector2(ct.get_width() / 2, ct.get_height() - 1)).round(), mod)
 	if alpha > 0.3: Gore.draw_enemy_fx(self, en, ct.get_height())      # Dec 8: flies and stink round the rotting ones
 	# health bar once it's been hurt
 	if float(en.hp) < float(en.get("max_hp", d.hp)) and alpha > 0.3:
