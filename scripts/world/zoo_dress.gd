@@ -42,7 +42,7 @@ const SPOTS := [
 ## How many more dead trees each map gets.
 const DEAD := {"residential": 8, "industrial": 8, "halvorsen": 10, "riverlands": 5, "dry_creek": 4}
 
-const VERSION := 1
+const VERSION := 2      # 2 (Dec 8): re-planned once so nothing sits on a building's back rows
 
 static func setup(maps: Dictionary) -> void:
 	var seed_n := int(Game.state.get("seed", 0))
@@ -161,6 +161,8 @@ static func _put(m: GameMap, at: Vector2i, type: String, extra: Dictionary) -> b
 			if x < 1 or y < 1 or x >= m.w - 1 or y >= m.h - 1: return false
 			if not GROUND.has(str(m.tile_at(x, y))) or m.solid_mask[y * m.w + x] or m.level(x, y) != 0 or m.is_ramp(x, y): return false
 			if m.id == "town" and m.is_clear(x, y): return false      # town keeps its paths and neighbours' spots
+			for st in m.structures:      # Dec 8: a building's back rows are walkable now (walking behind), but not free
+				if x >= int(st.x) and x < int(st.x) + int(st.w) and y >= int(st.y) and y < int(st.y) + int(st.h): return false
 			for wp in m.warps:
 				if x >= int(wp.x) - 1 and x <= int(wp.x) + int(wp.get("w", 1)) and y >= int(wp.y) - 1 and y <= int(wp.y) + int(wp.get("h", 1)): return false
 			var o = m.objects.get(GameMap.k(x, y))

@@ -7196,6 +7196,7 @@ func run_corefeel() -> void:
 		var n0: int = G.toast_count
 		W.interact_object(o)
 		var said: bool = G.toast_count > n0 or (U.overlay_open() and (U.overlay_type() != "dialogue" or str(U.overlay.lines[0]).strip_edges().length() >= 4))
+		if ty == "shipping_box": said = Tutorial.ship_open_until > Time.get_ticks_msec()      # Dec 8: its lid lifts, then the window opens
 		if not said: quiet.append(ty)
 		U.close_all(); G.paused = false
 		if G.map != em: at("homestead", 20, 30, "right")

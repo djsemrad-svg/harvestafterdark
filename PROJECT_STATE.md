@@ -1595,6 +1595,9 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
     are filled in (`Keys.label`). A bouncing arrow points at Hal, a spot to dig, the soil, the crop and the crate, or
     sits at the edge of the screen pointing the way (`Tutorial.draw_arrow`, overlay). Flags `tut`, `tut_done`.
   - Tests `run_tutorial` (3 checks); screenshot mode `tutorial`.
+- Fix (Dec 8): the Modern Zoo decorations could land on a building's back rows (walkable since the Dec 7 walk-behind
+  change); `ZooDress._put` now refuses any tile inside a building's footprint, and `ZooDress.VERSION` 2 re-plans them
+  once in older saves.
 - Wild animals rarer, never popping in or out in view (Dec 8, Daniel: the Modern Zoo animals "appear out of nowhere
   and it happens WAY too often"). Foxes, raccoons, skunks, badgers, beavers and otters left the small critters'
   spawn timer (a try every 1.5-4 s, so one about every 10 s) for their own (`Wildlife._spawn_big`): a try every 35-70 s,
