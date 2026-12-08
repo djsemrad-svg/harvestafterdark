@@ -1792,6 +1792,15 @@ Order of 3 to 5 against 1 and 2 still to be confirmed with Daniel.
 - `scripts/ui/`: interface (`ui.gd`) and theme helpers (`ui_kit.gd`).
 - `tests/`: acceptance tests and a screenshot tool.
 
+## LimeZu recolour (branch limezu-recolour, Dec 8 2026, waiting for Daniel's approval)
+
+- Every non-LimeZu picture (1225: trees 28, ground tiles 56, objects 222, mine 20, critters 14, boulders 11, icons 751, held weapons 123) is recoloured toward LimeZu's measured style by `tools/limezu_recolour.py` using the rules in `tools/limezu_style.py`.
+- Rules: slate outline (#3a3a50 on the shadow side, #46465e elsewhere), lit edges left soft, colours muted to LimeZu's saturation, cool shadows and warm lights; foliage pulled to LimeZu's teal-green; warm wood and grey metal kept close to their own values. Mine pictures use a darker slate so they do not glow in the dark.
+- LimeZu pictures are left alone (found by their slate outline share, plus known source folders). Crop and seed icons are left alone.
+- The untouched originals are kept in `art_orig/` (Godot ignores it) with `manifest.json`. Re-running is safe. `tools/import_packs.py` runs the recolour at the end.
+- To undo: copy `art_orig/` back over `art/` and remove the last two lines of `tools/import_packs.py`.
+- Tests: 579 / 579 passed on the branch.
+
 ## Visual direction (agreed with Daniel)
 
 - Currency is gold (renamed from scrip on Nov 13).
