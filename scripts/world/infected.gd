@@ -47,6 +47,9 @@ static func make_look(type: String, rng: RandomNumberGenerator) -> Dictionary:
 	if d.get("ai", "") == "crawler":
 		look.crawl = true      # drawn crawling (Art.crawler_image), not lying on its side
 		look.lying = false
+	# Dec 8 pilot: a stage of decay and a few wounds (ZombieDecay); bosses keep their own looks
+	if ZombieDecay.enabled and not d.get("boss", false):
+		ZombieDecay.roll(look, rng)
 	return look
 
 # ================================================================ spawning

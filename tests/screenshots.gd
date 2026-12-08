@@ -807,6 +807,87 @@ func _ready() -> void:
 				if t != null: t.get_image().save_png(out + "bg_%s_%d.png" % [k, c])
 		get_tree().quit()
 		return
+	if only == "decay":
+		# Dec 8 pilot: zombies in stages of decay with wounds. Walk sheets (64x128: right, up, left, down x 4 frames)
+		# for every stage, each wound on its own, the old look for comparison, and a street scene in the game.
+		var save_atlas := func(lk: Dictionary, path: String):
+			var at := Image.create(64, 128, false, Image.FORMAT_RGBA8)
+			var rows := ["right", "up", "left", "down"]
+			for r in 4:
+				for c in 4:
+					var im: Image = Art.char_image(lk, rows[r], c)
+					im.convert(Image.FORMAT_RGBA8)
+					var w: int = mini(im.get_width(), 16)
+					var h: int = mini(im.get_height(), 32)
+					at.blend_rect(im, Rect2i(0, im.get_height() - h, w, h), Vector2i(c * 16, r * 32 + 32 - h))
+			at.save_png(path)
+		var types := ["shambler", "shambler", "lurcher", "runner", "shambler", "lurcher", "spitter", "stalker", "charred", "soldier"]
+		for s in 4:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 100 + s
+			for i in types.size():
+				var lk: Dictionary = Infected.make_look(types[i], rng)
+				ZombieDecay.roll(lk, rng, s)
+				save_atlas.call(lk, out + "st%d_%02d_%s__%s.png" % [s, i, types[i], "-".join(lk.wounds)])
+		# the old look, same types
+		ZombieDecay.enabled = false
+		var rng0 := RandomNumberGenerator.new()
+		rng0.seed = 100
+		for i in types.size():
+			save_atlas.call(Infected.make_look(types[i], rng0), out + "old_%02d_%s.png" % [i, types[i]])
+		ZombieDecay.enabled = true
+		# each wound on its own (a turning shambler, and a fresh one for the blood)
+		var rngw := RandomNumberGenerator.new()
+		rngw.seed = 7
+		var base: Dictionary = Infected.make_look("shambler", rngw)
+		base.shirt = "#7a8ea0"; base.face = "Plain"; base.shirt_style = "T-Shirt"; base.hair_style = "Short"
+		for wk in ["mouth_blood", "shirt_blood", "gunshot", "stab", "bite", "pus", "holes", "no_arm_r", "no_eye_l"]:
+			for s in [0, 2, 3]:
+				var lw: Dictionary = base.duplicate(true)
+				ZombieDecay.roll(lw, rngw, s)
+				lw.wounds = [wk]
+				save_atlas.call(lw, out + "w_%s_st%d.png" % [wk, s])
+		# a street in the Residential District with a crowd of them, frozen mid-walk
+		main.ui.close_all()
+		main.ui.visible = false
+		Game.state.time = 720; Game.state.weather = "sun"
+		Game.change_map("residential", 30, 22, "down", {"silent": true})
+		Townsfolk.folk = []
+		Game.enemies.clear()
+		var t := Vector2i(int(Game.player.pos.x) / 16, int(Game.player.pos.y) / 16)
+		var crowd := []
+		var rngc := RandomNumberGenerator.new()
+		rngc.seed = 31
+		var spots := [[-7, -4], [-4, -5], [-1, -4], [3, -5], [6, -4], [-6, -1], [-3, -2], [4, -1], [7, -2], [-7, 3], [-4, 2], [-1, 3], [3, 3], [6, 2]]
+		var ctypes := ["shambler", "lurcher", "runner", "shambler", "lurcher", "shambler", "runner"]
+		for k in spots.size():
+			var e: Dictionary = main.world.inf.spawn(ctypes[k % ctypes.size()], t.x + spots[k][0], t.y + spots[k][1])
+			if e.is_empty(): continue
+			ZombieDecay.roll(e.look, rngc, k % 4)
+			crowd.append(e)
+		for n in 30:
+			for k in crowd.size():
+				var e: Dictionary = crowd[k]
+				e.state = "wander"; e.wt = 99.0; e.wander = Vector2.ZERO
+				e.dir = ["down", "down", "right", "left", "up"][k % 5]; e.frame = k % 4
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(out + "scene_street.png")
+		# the same street with the old look
+		ZombieDecay.enabled = false
+		for e in crowd:
+			for kk in ["rot", "dseed", "wounds"]: e.look.erase(kk)
+			e.look.skin = str(e.look.get("skin_base", e.look.skin))
+		for n in 10:
+			for k in crowd.size():
+				var e: Dictionary = crowd[k]
+				e.state = "wander"; e.wt = 99.0; e.wander = Vector2.ZERO
+				e.dir = ["down", "down", "right", "left", "up"][k % 5]; e.frame = k % 4
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(out + "scene_street_old.png")
+		get_tree().quit()
+		return
 	if only == "zgallery":
 		# every infected type's look, three samples each, plus you, saved straight to the shots folder (Nov 23)
 		var rng := RandomNumberGenerator.new()
