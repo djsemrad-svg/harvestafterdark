@@ -39,7 +39,7 @@ static func homestead(world_seed: int) -> GameMap:
 	MapScale.fit_to_art(fh, 1)      # as big as its picture, standing on its door
 	m.add_structure(fh)
 	m.warps.append({"x": 49, "y": 18, "w": 1, "h": 3, "to": "town", "tx": 1, "ty": 19, "dir": "right"})
-	m.add_obj(int(fh.x) + int(fh.w) + 1, 8, "shipping_box")
+	m.add_obj(int(fh.x) + int(fh.w) + 1, 8, "shipping_box", {"w": 2})      # Dec 8: LimeZu's crate, two tiles wide
 	m.add_obj(6, 9, "pump")
 	m.add_obj(21, 5, "car_wreck", {"w": 4, "h": 2})
 	m.add_obj(46, 17, "sign", {"text": "$PROPERTY"})

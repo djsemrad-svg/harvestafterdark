@@ -1582,6 +1582,19 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
   - Tests `run_decay` (7 checks); screenshot modes `decay` (every stage and wound), `decay2` (posture, a street fight,
     night, the Gore levels; frames for GIFs), `limp`.
   - Knockback (a stunned zombie's slide) isn't scaled by its stage speed or limp.
+- Trade crate and first steps (Dec 8; Daniel: the bin "looks coded", and his daughter "didn't really know what to do"):
+  - The trade crate is LimeZu Modern Farm's animated wooden crate (`tools/ship_crate_art.py`, chained last in the
+    importer: `objects/shipping_box.png` shut, `shipping_box_f0-7.png` lid lifting), two tiles wide. Pressing E lifts the
+    lid part way (0.3 s, a wooden creak) and then the crate window opens; the lid settles when it closes
+    (`WorldView._draw_ship_crate`, `Tutorial.ship_open_until`). A signpost beside it says what it's for
+    (`Game.TRADE_SIGN`); `Game._fix_trade_crate` widens the crate and adds the sign in older saves when there's room.
+  - First steps tutorial (`scripts/world/tutorial.gd`): the first time you're out on the farm (day 1 or 2; older saves
+    never), nine steps in a box above the toolbar: walk and run, meet Hal at the gate, pick the hoe, dig, plant the
+    radishes, water them (and the pump), the trade crate, today's goals and the Journal, getting home before dark.
+    Steps you do move on by themselves (in any order); the last three have Next; Skip tutorial ends it. Your own keys
+    are filled in (`Keys.label`). A bouncing arrow points at Hal, a spot to dig, the soil, the crop and the crate, or
+    sits at the edge of the screen pointing the way (`Tutorial.draw_arrow`, overlay). Flags `tut`, `tut_done`.
+  - Tests `run_tutorial` (3 checks); screenshot mode `tutorial`.
 - Wild animals rarer, never popping in or out in view (Dec 8, Daniel: the Modern Zoo animals "appear out of nowhere
   and it happens WAY too often"). Foxes, raccoons, skunks, badgers, beavers and otters left the small critters'
   spawn timer (a try every 1.5-4 s, so one about every 10 s) for their own (`Wildlife._spawn_big`): a try every 35-70 s,

@@ -189,6 +189,7 @@ func step(dt: float) -> void:
 		update_aside(dt)
 		Festivals.update(dt)
 		Wildlife.update(dt)
+		Tutorial.update(dt)      # Dec 8: the first-steps tutorial
 		Game.update_animals(dt)
 		inf.update(dt)
 	if Game.overlay_open():
@@ -2370,7 +2371,12 @@ func interact_object(o: Dictionary) -> void:
 		"wardrobe":
 			Game.ui.open("chest", {"obj": o, "title": "Wardrobe"})
 		"shipping_box":
-			Game.ui.open("ship")
+			# Dec 8: the lid lifts a little, then the crate window opens; it settles back when you close it
+			Tutorial.saw_crate = true
+			if Time.get_ticks_msec() < Tutorial.ship_open_until: return
+			Tutorial.ship_open_until = Time.get_ticks_msec() + 320
+			Sfx.play("drawer")
+			get_tree().create_timer(0.3).timeout.connect(func(): if Game.ui.overlay_type() == "": Game.ui.open("ship"))
 		"chest":
 			Game.ui.open("chest", {"obj": o, "title": "Storage Chest"})
 		"fridge":

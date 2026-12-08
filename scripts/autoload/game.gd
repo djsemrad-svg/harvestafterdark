@@ -973,6 +973,7 @@ func build_persistent_maps() -> void:
 	Relics.migrate()
 	_fix_lift()
 	_fix_scythe()
+	_fix_trade_crate()
 	Relics.daily()
 	# older saves: clear anything sitting where a newer building now stands
 	for id in ["homestead", "town"] + Districts.DISTRICTS.keys():
@@ -1014,6 +1015,33 @@ func _fix_scythe() -> void:
 	if not found and not state.flags.get("scythe_back", false) and not sandbox_on():
 		state.flags.scythe_back = true
 		add_item("scythe", 1, {"silent": true})
+
+## Dec 8: the trade crate is two tiles wide now (LimeZu's crate), with a sign beside it saying what it's for.
+## Older saves: widen it if the tile to its right is free, and put the sign on a free tile next to it.
+const TRADE_SIGN := "TRADE CRATE: put in anything you want to sell. Hal collects it overnight and leaves the gold for you in the morning."
+func _fix_trade_crate() -> void:
+	var m: GameMap = maps.get("homestead")
+	if m == null: return
+	var box = null
+	for kk in m.objects.keys():
+		if str(m.objects[kk].get("type", "")) == "shipping_box": box = m.objects[kk]
+	if box == null: return
+	var bx := int(box.x)
+	var by := int(box.y)
+	var free := func(x: int, y: int) -> bool:
+		return m.in_bounds(x, y) and not m.objects.has(GameMap.k(x, y)) and not m.is_solid(x, y) and str(m.tile_at(x, y)) in ["grass", "dirt", "sand", "pave"]
+	if int(box.get("w", 1)) < 2 and free.call(bx + 1, by):
+		var keep: Dictionary = box.duplicate(true)
+		m.remove_obj(bx, by)
+		keep.w = 2
+		m.add_obj(bx, by, "shipping_box", keep)
+	for kk in m.objects.keys():
+		if m.objects[kk].get("trade_sign", false): return
+	var w := int(m.get_obj(bx, by).get("w", 1)) if m.get_obj(bx, by) != null else 1
+	for c in [Vector2i(bx + w, by), Vector2i(bx - 1, by), Vector2i(bx + w, by + 1), Vector2i(bx, by + 1)]:
+		if free.call(c.x, c.y):
+			m.add_obj(c.x, c.y, "sign", {"text": TRADE_SIGN, "trade_sign": true})
+			return
 
 func _fix_lift() -> void:
 	var mt: GameMap = maps.get("mountain")

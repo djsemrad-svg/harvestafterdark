@@ -811,6 +811,20 @@ const JOINED_FIXTURES := ["rail_fence", "salvage_wall", "post_fence", "palisade"
 const ANIMATED := {"mine_lamp": [4, 0.22], "camp_bonfire": [6, 0.12], "camp_cookpot": [6, 0.12], "laundry_line": [6, 0.2], "laundry_line_2": [6, 0.2],
 	"watch_fire": [6, 0.12, "camp_bonfire"]}      # a third entry: use another type's frames (Dec 2: the town's watch fires)
 
+## Dec 8: the trade crate's lid: up while its window is open (and just before), then down again.
+var _lids := {}
+func _draw_ship_crate(o: Dictionary) -> bool:
+	var key := GameMap.k(int(o.x), int(o.y))
+	var want := 1.0 if (Game.ui != null and Game.ui.overlay_type() == "ship") or Time.get_ticks_msec() < Tutorial.ship_open_until else 0.0
+	var lid: float = move_toward(float(_lids.get(key, 0.0)), want, get_process_delta_time() / 0.3)
+	_lids[key] = lid
+	var fr := int(round(lid * 7.0))
+	var t: Texture2D = Art.override("objects/shipping_box_f%d.png" % fr)
+	if t == null: return false
+	var w := int(o.get("w", 1)) * 16
+	draw_texture(t, Vector2(int(o.x) * 16 + int((w - t.get_width()) / 2), int(o.y) * 16 + 16 - t.get_height()))
+	return true
+
 func _draw_obj(o: Dictionary, m: GameMap, e: Dictionary) -> void:
 	var nb := 0
 	var is_bar: bool = Data.obj_defs.get(o.type, {}).get("barrier", false)
@@ -822,6 +836,7 @@ func _draw_obj(o: Dictionary, m: GameMap, e: Dictionary) -> void:
 				nb |= 1 << i
 			i += 1
 	var fr := (1 if is_night(e) else 0) if o.type == "window" else int(anim_t / 0.15) % 4
+	if o.type == "shipping_box" and _draw_ship_crate(o): return
 	if ANIMATED.has(o.type):
 		# animated pack sprites (the refugee camp's fire, cookpot and washing): objects/<type>_f<n>.png
 		var an: Array = ANIMATED[o.type]
@@ -1452,6 +1467,7 @@ func draw_overlay(ci: CanvasItem) -> void:
 		if n.map == Game.map.id and not Game.state.npcs[id].met and not n.has("emote"):
 			_text(ci, "!", n.pos + Vector2(-1, -35 + (int(anim_t / 0.3) % 2)), Color("#f8e070"), 9)
 	Gore.draw_eyes(ci, 1.0 - darkness.color.v)      # Dec 8: eyes glowing in the dark
+	Tutorial.draw_arrow(ci, anim_t, Rect2(cam.position, view_size()))      # Dec 8: the tutorial's arrow
 	for en in Game.enemies:
 		if en.state == "telegraph":
 			_text(ci, "!", en.pos + Vector2(-1, -35), Color("#ff4040"), 10)

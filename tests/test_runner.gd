@@ -1334,6 +1334,7 @@ func run_all() -> void:
 	run_dec7c()
 	run_hollow()
 	run_dec8()
+	await run_tutorial()
 	run_decay()
 
 	# ---------- title screens render
@@ -4123,6 +4124,86 @@ func run_decay() -> void:
 		mild_w == ["holes", "teeth"] and full_img.get_data() != mild_img.get_data() and mild_img.get_data() != off_img.get_data() and same_as_old,
 		"mild=%s off_same=%s" % [mild_w, same_as_old])
 	G.enemies.clear()
+
+## Dec 8: the trade crate (LimeZu's crate, two tiles, a sign beside it, the lid lifts) and the first-steps tutorial
+func run_tutorial() -> void:
+	var G = Game
+	start("adventure", 2)
+	var m: GameMap = G.maps.homestead
+	var box = null
+	var sign = null
+	for kk in m.objects:
+		var o: Dictionary = m.objects[kk]
+		if str(o.get("type", "")) == "shipping_box": box = o
+		if o.get("trade_sign", false): sign = o
+	var art_ok: bool = ResourceLoader.exists("res://art/objects/shipping_box_f0.png") and ResourceLoader.exists("res://art/objects/shipping_box_f7.png")
+	# an older save: a one-tile crate and no sign get fixed on load
+	var old_ok := false
+	if box != null:
+		var bx := int(box.x); var by := int(box.y)
+		var keep: Dictionary = box.duplicate(true)
+		keep.erase("w")
+		m.remove_obj(bx, by)
+		m.add_obj(bx, by, "shipping_box", keep)
+		if sign != null: m.remove_obj(int(sign.x), int(sign.y))
+		G._fix_trade_crate()
+		var nb = m.get_obj(bx, by)
+		var ns := false
+		for kk in m.objects:
+			if m.objects[kk].get("trade_sign", false): ns = true
+		old_ok = nb != null and int(nb.get("w", 1)) == 2 and ns
+	check("Trade crate (Dec 8): LimeZu's two-tile crate with its lid frames, a sign beside it saying what it's for; older saves get both",
+		box != null and int(box.get("w", 1)) == 2 and sign != null and "sell" in str(sign.get("text", "")) and art_ok and old_ok, "w=%s sign=%s art=%s old=%s" % [box.get("w", 1) if box != null else -1, sign != null, art_ok, old_ok])
+	# pressing E: the lid lifts, then the crate window opens
+	U.close_all()
+	Tutorial.ship_open_until = 0
+	W.interact_object(m.get_obj(int(box.x), int(box.y)))
+	var lifting: bool = Tutorial.ship_open_until > Time.get_ticks_msec()
+	await get_tree().create_timer(0.45).timeout
+	var opened: bool = U.overlay_type() == "ship"
+	U.close_all()
+	check("Trade crate (Dec 8): pressing E lifts the lid, then the crate window opens", lifting and opened, "lifting=%s opened=%s" % [lifting, opened])
+	# the tutorial: starts outside on the first day, moves on as you do each thing, Next for the rest
+	start("adventure", 2)
+	G.state.flags.erase("tut"); G.state.flags.erase("tut_done")
+	Tutorial.saw_crate = false
+	G.change_map("house", 2, 4, "down", {"silent": true})
+	Tutorial.update(0.1)
+	var not_inside: bool = not G.state.flags.has("tut")
+	at("homestead", 20, 12)
+	Tutorial.update(0.1)
+	var started: bool = Tutorial.active() and str(Tutorial.step().id) == "move" and Tutorial.text().contains(Keys.label("up"))
+	G.player.pos += Vector2(60, 0)
+	Tutorial.update(0.1)
+	var after_move: String = str(Tutorial.step().id)
+	G.state.npcs.hal.met = true
+	G.state.selected = select("hoe")
+	Tutorial.update(0.1)
+	var at_till: String = str(Tutorial.step().id)
+	var hm: GameMap = G.maps.homestead
+	var arrow: bool = Tutorial.target() != Vector2.INF
+	hm.soil["30,20"] = {"w": 0, "crop": null}
+	Tutorial.update(0.1)
+	var at_plant: String = str(Tutorial.step().id)
+	hm.soil["30,20"].crop = {"id": "radish", "g": 0}
+	Tutorial.update(0.1)
+	var at_water: String = str(Tutorial.step().id)
+	hm.soil["30,20"].w = 1
+	Tutorial.update(0.1)
+	var at_crate: String = str(Tutorial.step().id)
+	var crate_arrow: bool = Tutorial.target() != Vector2.INF
+	Tutorial.advance(); Tutorial.advance(); Tutorial.advance()
+	var finished: bool = G.state.flags.get("tut_done", false) and not Tutorial.active() and Tutorial.text() == ""
+	# an older save past day 2 never starts it
+	start("adventure", 2)
+	G.state.flags.erase("tut"); G.state.flags.erase("tut_done")
+	G.state.day = 9
+	at("homestead", 20, 12)
+	Tutorial.update(0.1)
+	var old_none: bool = not Tutorial.active() and G.state.flags.get("tut_done", false)
+	check("First steps tutorial (Dec 8): starts outside on day 1, moves on as you walk, meet Hal, pick the hoe, dig, plant and water; arrows point the way; Next for the rest; not in old saves",
+		not_inside and started and after_move == "hal" and at_till == "till" and arrow and at_plant == "plant" and at_water == "water" and at_crate == "crate" and crate_arrow and finished and old_none,
+		"inside=%s started=%s %s %s %s %s %s arrow=%s crate_arrow=%s done=%s old=%s" % [not_inside, started, after_move, at_till, at_plant, at_water, at_crate, arrow, crate_arrow, finished, old_none])
 
 ## Dec 8: zombie sounds: more death groans, no back-to-back repeats, a voice pitch per kind, recorded hit impacts
 func run_dec8() -> void:

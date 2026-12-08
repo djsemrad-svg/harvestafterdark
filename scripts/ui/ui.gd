@@ -15,6 +15,10 @@ var toasts := []
 var toast_box: VBoxContainer
 var clock_lbl: RichTextLabel
 var guide_panel: Control
+var tut_panel: PanelContainer      # Dec 8: the first-steps tutorial
+var tut_title: Label
+var tut_lbl: Label
+var tut_next: Button
 var guide_lbl: RichTextLabel
 var bars_box: VBoxContainer
 var status_box: HBoxContainer
@@ -600,6 +604,32 @@ func _build_common() -> void:
 	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	bottom.alignment = BoxContainer.ALIGNMENT_END
 	bottom.position.y = -4
+	# Dec 8: the first-steps tutorial, one step at a time above the toolbar
+	tut_panel = PanelContainer.new()
+	tut_panel.add_theme_stylebox_override("panel", K.tsb("panel_plain", 6, 4) if K.textured else K.sb(Color("#f2e6d0"), K.WOOD_DARK, 2, 4, K.OUTLINE, 1, 2))
+	var tv := K.vbox(2)
+	tut_title = K.label("", 7, K.INK_SOFT)
+	tv.add_child(tut_title)
+	tut_lbl = K.label("", 7, K.INK)
+	tut_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tut_lbl.custom_minimum_size = Vector2(250, 0)
+	tv.add_child(tut_lbl)
+	var tb := K.hbox(3)
+	tb.alignment = BoxContainer.ALIGNMENT_END
+	tut_next = K.button("Next", func():
+		Tutorial.advance()
+		_last.erase("tut"), "small")
+	tb.add_child(tut_next)
+	tb.add_child(K.button("Skip tutorial", func():
+		Tutorial.skip()
+		_last.erase("tut"), "small"))
+	tv.add_child(tb)
+	tut_panel.add_child(tv)
+	tut_panel.visible = false
+	var tcc := CenterContainer.new()
+	tcc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tcc.add_child(tut_panel)
+	bottom.add_child(tcc)
 	hint_lbl = K.label("", 7, Color("#fff4dc"))
 	hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint_lbl.add_theme_constant_override("outline_size", 3)
@@ -840,6 +870,16 @@ func _update_full_top(late: bool) -> void:
 
 func _update_common(dt: float) -> void:
 	var st: Dictionary = Game.state
+	if tut_panel != null and is_instance_valid(tut_panel):
+		var tt := Tutorial.text()
+		var tkey := "%s|%s" % [tt, str(st.get("flags", {}).get("tut", -1))]
+		if _last.get("tut") != tkey:
+			_last.tut = tkey
+			tut_panel.visible = tt != ""
+			if tt != "":
+				tut_title.text = "First steps (%d of %d)" % [int(st.flags.tut) + 1, Tutorial.STEPS.size()]
+				tut_lbl.text = tt
+				tut_next.visible = Tutorial.step().get("next", false)
 	if journal_pip != null and is_instance_valid(journal_pip):
 		journal_pip.visible = journal_news()
 	if meters == null: _fade_behind(dt)

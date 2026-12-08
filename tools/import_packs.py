@@ -2518,3 +2518,5 @@ runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "char_ex
 _sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "mine_extras_art.py"), SRC, OUT], check=True)
 _sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "mine_light_art.py"), SRC, OUT], check=True)
 _sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "hollow_art.py"), SRC, OUT], check=True)
+# ---- Dec 8: the trade crate is LimeZu's animated wooden crate (lid lifts when you open it)
+_sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "ship_crate_art.py"), SRC, OUT], check=True)

@@ -996,6 +996,45 @@ func _ready() -> void:
 		get_viewport().get_texture().get_image().save_png(out + "scene_street_old.png")
 		get_tree().quit()
 		return
+	if only == "tutorial":
+		# Dec 8: the trade crate (shut, lid lifting), its sign, and the first-steps tutorial at a few steps
+		main.ui.close_all()
+		Game.state.time = 370; Game.state.weather = "sun"; Game.state.day = 1
+		Game.state.flags.erase("tut"); Game.state.flags.erase("tut_done")
+		var m: GameMap = Game.maps.homestead
+		var box = null
+		for kk in m.objects:
+			if str(m.objects[kk].get("type", "")) == "shipping_box": box = m.objects[kk]
+		Game.change_map("homestead", int(box.x) - 3, int(box.y) + 3, "up", {"silent": true})
+		Game.enemies.clear()
+		Tutorial.saw_crate = false
+		await frames(20)
+		await shot("tut_1_move")
+		Game.player.pos += Vector2(60, 0)
+		await frames(10)
+		await shot("tut_2_hal")
+		Game.state.npcs.hal.met = true
+		await frames(5)
+		await shot("tut_3_hoe")
+		for i in Game.state.inventory.size():
+			var st = Game.state.inventory[i]
+			if st != null and str(st.id) == "hoe": Game.state.selected = i
+		await frames(10)
+		await shot("tut_4_till")
+		Game.state.flags.tut = 6
+		Game.change_map("homestead", int(box.x) - 2, int(box.y) + 3, "up", {"silent": true})
+		await frames(10)
+		await shot("tut_5_crate")
+		Tutorial.ship_open_until = Time.get_ticks_msec() + 3000
+		await frames(30)
+		await shot("crate_lid_up")
+		Tutorial.ship_open_until = 0
+		await frames(30)
+		Game.state.flags.tut = 7
+		await frames(5)
+		await shot("tut_6_goals")
+		get_tree().quit()
+		return
 	if only == "zgallery":
 		# every infected type's look, three samples each, plus you, saved straight to the shots folder (Nov 23)
 		var rng := RandomNumberGenerator.new()
