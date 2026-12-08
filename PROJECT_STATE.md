@@ -1581,6 +1581,15 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
     Off (the old colours, no wounds; posture stays). `Art.look_key` includes the Gore level for zombies.
   - Tests `run_decay` (7 checks); screenshot modes `decay` (every stage and wound), `decay2` (posture, a street fight,
     night, the Gore levels; frames for GIFs), `limp`.
+  - Knockback (a stunned zombie's slide) isn't scaled by its stage speed or limp.
+- Wild animals rarer, never popping in or out in view (Dec 8, Daniel: the Modern Zoo animals "appear out of nowhere
+  and it happens WAY too often"). Foxes, raccoons, skunks, badgers, beavers and otters left the small critters'
+  spawn timer (a try every 1.5-4 s, so one about every 10 s) for their own (`Wildlife._spawn_big`): a try every 35-70 s,
+  40% each, only one about at a time; about 2 to 7 every ten minutes. They start 16-48 px off the edge of the screen
+  (`Wildlife.screen`, set by WorldView; `_edge_spot`, on the shore for beavers and otters) and walk in to a spot in view
+  (state `arrive`); a daytime fox is put asleep under a tree off the screen. After 20-40 s they walk off the nearest
+  side (`leave`) and, like bolting ones, are only removed once off the screen. Small critters are unchanged. Test in
+  `run_wildlife`.
 - Daniel's music (afternoon; `tools/import_audio.py` last section, levelled to -16 LUFS, quality 4, 7.3 MB; lengths
   unchanged so the loops stay seamless): TITLE_SCREEN on the title, SUMMER_1-2 / FALL_1-2 / WINTER_1-3 on the farm by
   day in their season (spring keeps the older farm list), TOWN_1 in town by day with the season's tracks mixed in,

@@ -4840,6 +4840,29 @@ func run_wildlife() -> void:
 	var kinds := {}
 	for c in Wildlife.critters: kinds[c.kind] = true
 	check("Wildlife: animals come and go around you outdoors by day", Wildlife.critters.size() > 0 and Wildlife.critters.size() <= Wildlife.CAP, str(kinds.keys()))
+	# Dec 8: the bigger animals are rare, start off the screen and leave by walking off it
+	var pp0: Vector2 = G.player.pos
+	Wildlife.screen = Rect2(pp0 - Vector2(240, 135), Vector2(480, 270))
+	G.state.time = 1110      # dusk: foxes, skunks, badgers about
+	Wildlife.critters = []
+	Wildlife.big_spawns = []
+	Wildlife.big_t = 0.0
+	var on_screen_vanish := 0
+	var seen: Array = []
+	for i in 6000:      # ten minutes
+		var before: Array = Wildlife.critters.filter(func(c): return Wildlife.AMBLE.has(c.kind))
+		Wildlife.update(0.1)
+		for c in before:
+			if not Wildlife.critters.has(c) and not Wildlife.off_screen(c.pos, pp0, 8.0): on_screen_vanish += 1
+		if not before.is_empty() and not seen.has(before[0]): seen.append(before[0])
+	var all_off := true
+	for p in Wildlife.big_spawns:
+		if not Wildlife.off_screen(p, pp0, 8.0): all_off = false
+	G.state.time = 720
+	check("Wildlife (Dec 8): the bigger animals are rare (one at a time, a few every ten minutes), start off the screen and never vanish in view",
+		Wildlife.big_spawns.size() >= 1 and Wildlife.big_spawns.size() <= 12 and all_off and on_screen_vanish == 0,
+		"spawned=%d all_off=%s vanished_in_view=%d" % [Wildlife.big_spawns.size(), all_off, on_screen_vanish])
+	Wildlife.screen = Rect2()
 	# a pigeon takes off when you walk up to it; a rabbit runs
 	var pp: Vector2 = G.player.pos
 	Wildlife.critters = [{"kind": "pigeon", "pos": pp + Vector2(20, 0), "t": 0.0, "frame": 0, "state": "idle", "face": 1, "vel": Vector2.ZERO},

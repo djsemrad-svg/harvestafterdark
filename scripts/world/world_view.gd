@@ -217,6 +217,7 @@ func _draw() -> void:
 	var season: String = e.season
 	var c := cam.position
 	var vs := view_size()
+	if Game.map == m: Wildlife.screen = Rect2(c, vs)      # Dec 8: animals come and go off the screen
 	var x0: int = max(0, int(floor(c.x / 16)))
 	var y0: int = max(0, int(floor(c.y / 16)))
 	var x1: int = min(m.w - 1, int(floor((c.x + vs.x) / 16)))

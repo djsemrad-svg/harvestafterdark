@@ -14,6 +14,16 @@ const SCARE := 44.0            # how close you can get before they run or fly
 static var critters: Array = []
 static var map_id := ""
 static var spawn_t := 1.0
+## Dec 8 (Daniel: the zoo animals "appear out of nowhere and it happens WAY too often"): the bigger animals have their
+## own, much slower dice: a try every 35 to 70 seconds, 40% each (about one every two minutes or so), only one about
+## at a time. They start off the screen (or asleep under a tree off the screen) and walk in; when they've had their
+## time they walk off the screen again; nothing appears or vanishes where you can see it.
+const BIG_EVERY := [35.0, 70.0]
+const BIG_CHANCE := 0.4
+const BIG_STAY := [20.0, 40.0]
+static var big_t := 30.0
+static var screen := Rect2()      # the part of the map on screen, set by WorldView every frame
+static var big_spawns: Array = []      # for tests: where each big animal started
 
 ## Which animals turn up here and now, with weights.
 static func table(m: GameMap) -> Dictionary:
@@ -74,12 +84,18 @@ static func update(dt: float) -> void:
 		critters = []
 		map_id = m.id
 		spawn_t = 1.0
+		big_t = randf_range(20.0, 45.0)
 	var pp: Vector2 = Game.player.pos
 	spawn_t -= dt
 	if spawn_t <= 0:
 		spawn_t = randf_range(1.5, 4.0)
 		if critters.size() < CAP:
 			_spawn(m, pp)
+	big_t -= dt
+	if big_t <= 0:
+		big_t = randf_range(BIG_EVERY[0], BIG_EVERY[1])
+		if critters.filter(func(c): return AMBLE.has(c.kind)).is_empty() and randf() < BIG_CHANCE:
+			_spawn_big(m, pp)
 	for c in critters:
 		c.t = float(c.t) + dt
 		_move(m, c, pp, dt)
@@ -96,6 +112,7 @@ static func _pick(t: Dictionary) -> String:
 
 static func _spawn(m: GameMap, pp: Vector2) -> void:
 	var t := table(m)
+	for k in AMBLE: t.erase(k)      # the bigger animals have their own, slower dice (_spawn_big)
 	if t.is_empty(): return
 	var kind := _pick(t)
 	var c := {"kind": kind, "t": 0.0, "frame": 0, "vel": Vector2.ZERO, "state": "idle", "face": 1}
@@ -135,6 +152,75 @@ static func _spawn(m: GameMap, pp: Vector2) -> void:
 			if at2 == Vector2.ZERO: return
 			c.pos = at2
 	c.face = 1 if randf() < 0.5 else -1
+	critters.append(c)
+
+## What's on screen now (the camera's view, or the screen-sized box round you before anything is drawn).
+static func view_rect(pp: Vector2) -> Rect2:
+	if screen.size.x > 0: return screen
+	return Rect2(pp - Vector2(240, 135), Vector2(480, 270))
+
+static func off_screen(p: Vector2, pp: Vector2, margin := 8.0) -> bool:
+	return not view_rect(pp).grow(margin).has_point(p)
+
+## A walkable spot just off the edge of the screen (16 to 48 px out), on a random side; ZERO if none found.
+static func _edge_spot(m: GameMap, pp: Vector2, shore := false) -> Vector2:
+	var r := view_rect(pp)
+	for i in 40:
+		var out := randf_range(16.0, 48.0)
+		var p: Vector2
+		match randi() % 4:
+			0: p = Vector2(r.position.x - out, randf_range(r.position.y, r.end.y))
+			1: p = Vector2(r.end.x + out, randf_range(r.position.y, r.end.y))
+			2: p = Vector2(randf_range(r.position.x, r.end.x), r.position.y - out)
+			_: p = Vector2(randf_range(r.position.x, r.end.x), r.end.y + out)
+		if not _walkable(m, p) or m.objects.has(GameMap.k(int(p.x / 16), int(p.y / 16))): continue
+		if abs(p.x - pp.x) > VIEW.x + 50 or abs(p.y - pp.y) > VIEW.y + 50: continue
+		if shore:
+			var wet := false
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(2, 0), Vector2i(-2, 0)]:
+				if str(m.tile_at(int(p.x / 16) + d.x, int(p.y / 16) + d.y)) == "water": wet = true
+			if not wet: continue
+		return p
+	return Vector2.ZERO
+
+## One of the bigger animals, starting off the screen: it walks in to a spot you can see (or sleeps under a tree
+## off the screen until you find it).
+static func _spawn_big(m: GameMap, pp: Vector2) -> void:
+	var t := table(m)
+	for k in t.keys():
+		if not AMBLE.has(k): t.erase(k)
+	if t.is_empty(): return
+	var kind := _pick(t)
+	var c := {"kind": kind, "t": 0.0, "frame": 0, "vel": Vector2.ZERO, "state": "arrive", "face": 1,
+		"stay": randf_range(BIG_STAY[0], BIG_STAY[1])}
+	var tm := int(Game.state.time)
+	if kind == "fox" and tm >= 360 and tm < 1080:
+		# daytime: curled up asleep at the foot of a tree off the screen, until you come across it
+		for i in 30:
+			var tr := _tree_near(m, pp)
+			if tr != Vector2.ZERO and off_screen(tr, pp, 12.0):
+				c.pos = tr + Vector2(randf_range(-10, 10), 6)
+				c.state = "sleep"
+				break
+		if c.state != "sleep": return
+	else:
+		var start := _edge_spot(m, pp, kind in ["beaver", "otter"])
+		if start == Vector2.ZERO: return
+		c.pos = start
+		# where it's heading: open ground in view (on the shore for beavers and otters)
+		var goal := Vector2.ZERO
+		var r := view_rect(pp)
+		for i in 30:
+			var g := Vector2(randf_range(r.position.x + r.size.x * 0.15, r.end.x - r.size.x * 0.15), randf_range(r.position.y + r.size.y * 0.15, r.end.y - r.size.y * 0.15))
+			if _walkable(m, g) and g.distance_to(pp) > 70.0 and g.distance_to(start) < 200.0:
+				goal = g
+				break
+		if goal == Vector2.ZERO: return
+		c.goal = goal
+		c.vel = (goal - start).normalized() * (14.0 if kind in ["beaver", "badger"] else 18.0)
+	c.face = 1 if c.vel.x >= 0 else -1
+	big_spawns.append(c.pos)
+	if big_spawns.size() > 50: big_spawns.pop_front()
 	critters.append(c)
 
 static func _walkable(m: GameMap, p: Vector2) -> bool:
@@ -249,13 +335,29 @@ static func _amble(m: GameMap, c: Dictionary, pp: Vector2, near: bool, dt: float
 				else: c.walk_t = 0.0
 				c.walk_t = float(c.walk_t) - dt
 				if float(c.walk_t) <= 0: c.state = "idle"
-		"run":
+		"arrive":
+			# walking in from off the screen toward its spot
+			if close:
+				c.state = "run"
+				c.vel = (c.pos - pp).normalized() * float(BOLT_SPEED[c.kind])
+			else:
+				var np2: Vector2 = c.pos + c.vel * dt
+				var stuck: bool = not _walkable(m, np2) and not off_screen(c.pos, pp)
+				if not stuck: c.pos = np2
+				if stuck or c.pos.distance_to(c.get("goal", c.pos)) < 3.0: c.state = "idle"; c.vel = Vector2.ZERO
+		"run", "leave":
+			# bolting, or wandering off when it's had its time: gone only once it's off the screen
 			c.pos += c.vel * dt
-			if c.pos.distance_to(pp) > VIEW.x: c.gone = true
+			if off_screen(c.pos, pp, 12.0): c.gone = true
+	if c.state in ["idle", "walk"] and float(c.t) > float(c.get("stay", 40.0)):
+		# time to go: it walks off the nearest side of the screen
+		var r := view_rect(pp)
+		var dx: float = -1.0 if c.pos.x - r.position.x < r.end.x - c.pos.x else 1.0
+		c.state = "leave"
+		c.vel = Vector2(dx, randf_range(-0.3, 0.3)).normalized() * 20.0
 	if c.vel.x != 0: c.face = 1 if c.vel.x > 0 else -1
-	if c.state in ["walk", "run"]:
+	if c.state in ["walk", "run", "arrive", "leave"]:
 		c.frame = (int(c.t / (0.07 if c.state == "run" else 0.11)) % 8) if c.kind == "fox" else int(c.t / (0.12 if c.state == "run" else 0.22)) % 2
-	if float(c.t) > 60.0 and c.state != "sleep": c.gone = true
 
 ## Ground animals are drawn in among everything else; anything in the air on top, with a shadow below.
 static func is_airborne(c: Dictionary) -> bool:
