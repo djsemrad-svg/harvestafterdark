@@ -454,6 +454,8 @@ func _water_detail(m: GameMap, x: int, y: int, pos: Vector2, season: String) -> 
 	for d in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(-2, 0), Vector2i(2, 0)]:
 		if m.tile_at(x + d.x, y + d.y) == "bridge": near_bridge = true
 	if near_bridge: return
+	# no rocks or reeds on a cliff face standing in the water, a waterfall's foam or the pond on top (Dec 8)
+	if m.tov.has(GameMap.k(x, y)) or m.tov.has(GameMap.k(x, y - 1)) or m.level(x, y) > 0: return
 	var h := Art.hash2(x, y, 31)
 	if river:
 		var bank: bool = land.call(0, -1) or land.call(0, 1)

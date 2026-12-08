@@ -1693,7 +1693,7 @@ func _ready() -> void:
 		Game.state.weather = "sun"
 		Game.state.time = 640
 		var spots := [["entry", 40, 6, Hollow.ENTRY_Y, 0], ["grove", 40, 20, 14, 0], ["grove_autumn", 70, 20, 14, 0], ["camp", 40, 68, 18, 0],
-			["bridge", 40, 33, 34, 0], ["meadow", 40, 22, 50, 0], ["camp_winter", 100, 68, 18, 0]]
+			["bridge", 40, 33, 34, 0], ["meadow", 40, 22, 50, 0], ["camp_winter", 100, 68, 18, 0], ["falls", 40, 70, 40, 0]]
 		if OS.get_environment("HOLLOW_ONLY") != "": spots = spots.filter(func(sp): return sp[0] == OS.get_environment("HOLLOW_ONLY"))
 		for sp in spots:
 			Game.state.day = int(sp[1])
@@ -1703,6 +1703,28 @@ func _ready() -> void:
 			main.world.view.snap_camera()
 			await frames(30)
 			await shot("hollow_%s" % sp[0])
+		if OS.get_environment("HOLLOW_ONLY") != "": get_tree().quit()
+		return
+	if only == "decks":
+		# Dec 8: buildings with a front deck: the deck, its steps and the door (env DECK_STAND=1 puts you on the deck)
+		main.ui.close_all()
+		Game.state.weather = "sun"
+		Game.state.time = 640
+		var done := {}
+		for mid in Game.maps:
+			for st in Game.maps[mid].structures:
+				if not MapScale.DECKS.has(str(st.kind)) or done.has(str(st.kind)) or not st.has("warp"): continue
+				done[str(st.kind)] = true
+				Game.change_map(mid, int(st.door_x), int(st.door_y) + 3, "up", {"silent": true})
+				Game.enemies.clear()
+				var stand := Vector2i(int(st.door_x), int(st.door_y) + 1)      # on the deck, in front of the door
+				if OS.get_environment("DECK_STAND") == "": stand = Vector2i(int(st.door_x) + 3, int(st.y) + int(st.h) + 2)
+				Game.player.pos = Vector2(stand.x * 16 + 8, stand.y * 16 + 12)
+				main.world.view.snap_camera()
+				await frames(20)
+				print("DECK ", st.get("id", st.kind), " x=", st.x, " y=", st.y, " w=", st.w, " h=", st.h, " door=", st.door_x, ",", st.door_y, " drop=", st.get("art_drop", 0))
+				await shot("deck_%s" % st.kind)
+		get_tree().quit()
 		return
 	if only == "minelights":
 		# Dec 7: torches and lanterns on a lit floor; a pitch-dark floor with nothing, with a hard hat, with a flashlight

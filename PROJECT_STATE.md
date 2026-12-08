@@ -1732,6 +1732,28 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
 - Tests `run_hollow` (4 checks); screenshot mode `hollow` (env HOLLOW_ONLY). Full run 563 / 565: two refugee camp
   checks (tarp count) failed by chance; the section passed 10 of 10 twice on rerun.
 
+### Dec 8: Cedar Hollow fixes (Daniel: can't get back to town; the Camp Office deck; the waterfall)
+- Back to town: the hollow's west edge sent you to the town's sand bank in real tiles, but `MapScale.fix_arrivals`
+  doubled them (about 110 tiles past the town's edge). The warp now carries `scaled_tx`. A new check makes sure every
+  way between maps lands inside the map it leads to.
+- Decks (`MapScale.DECKS`, `MapScale.front` / `deck`, used on every map, scaled or not; Daniel: "all builds with
+  decks"): the Camp Office, the Ranger Station and the Hunting Cabin (mobile homes with a deck and side steps), Fire
+  Station 4 (front steps) and Maple Elementary (front platform). The boards and steps you can stand on are walkable,
+  the door is in the wall above them (the school has one at each of its two doors), the old doorway at the railing is
+  closed, and on the deck you're drawn in front of the house. The house porches (`PORCHES`, now with the town hall)
+  work as before.
+- Name boards (`sign_y` in `art/buildings/index.json`, `SIGN_Y` in the importer): Ranger Station, Camp Office,
+  Station 4 and Maple Elementary sit on the wall above the door instead of on the deck or steps. The Camp Office is
+  its own kind `hc_office` (the Ranger Station's picture, copied by `tools/hollow_art.py`) with its own board, and the
+  camp path leads to the foot of its steps.
+- Waterfalls (`Terrain.WATER_FALLS`, `WATER_FALL_SPOT`, `POND`): in Cedar Hollow the cliff stands on the river bank
+  where the river bends south below the camp, and the waterfall drops straight into the river (its face may stand in
+  the water). The hollow gets no other waterfalls. Old saves plan the hollow's land again once (`terrain._falls2`).
+  Everywhere else a new waterfall ends in a 7 x 3 pond instead of a 3 x 2 puddle (new worlds only; saved land keeps
+  its old pools). River rocks and reeds aren't drawn on cliff faces or foam.
+- Tests `run_hollowfix` (5 checks); screenshot modes `decks` (DECK_STAND=1 puts you on each deck) and `hollow`
+  (spot `falls`).
+
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).
 1. Terrain with height: done Nov 22 (two passes, see above).

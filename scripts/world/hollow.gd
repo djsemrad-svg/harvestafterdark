@@ -37,7 +37,7 @@ const BUILDINGS := [
 	{"id": "hc_cabin2", "kind": "hc_aframe", "door_x": 66, "y1": 12, "room": "cabin", "name": "Cabin 2 (Foxes)", "tags": ["home", "clothing", "wilderness"], "q": 0.25, "foes": [["shambler", 2]]},
 	{"id": "hc_cabin3", "kind": "hc_aframe", "door_x": 76, "y1": 12, "room": "cabin", "name": "Cabin 3 (Herons)", "tags": ["home", "wilderness"], "q": 0.3, "foes": [["lurcher", 1], ["shambler", 1]]},
 	{"id": "hc_mess", "kind": "hc_aframe", "door_x": 87, "y1": 12, "room": "diner", "name": "Kettlewood Mess Hall", "tags": ["kitchen", "home"], "q": 0.3, "foes": [["shambler", 2], ["runner", 1]]},
-	{"id": "hc_office", "kind": "d_ranger", "door_x": 84, "y1": 27, "room": "cabin", "name": "Camp Office", "tags": ["home", "wilderness", "clothing"], "q": 0.4, "foes": [["stalker", 1], ["shambler", 1]]},
+	{"id": "hc_office", "kind": "hc_office", "door_x": 84, "y1": 27, "room": "cabin", "name": "Camp Office", "tags": ["home", "wilderness", "clothing"], "q": 0.4, "foes": [["stalker", 1], ["shambler", 1]]},
 ]
 
 const FOES := {"day": [3, 5], "night": [7, 10], "asleep": 0.25,
@@ -72,6 +72,9 @@ static func register(d) -> void:
 	d.obj_defs["camp_tarp"].w = 3; d.obj_defs["camp_tarp"].h = 2
 	d.obj_defs["camp_picnic"].w = 2
 	d.obj_defs["camp_log_bench"].w = 2
+	# the Camp Office: the Ranger Station's mobile home with its own name board (art from tools/hollow_art.py)
+	d.buildings["hc_office"] = d.buildings.get("d_ranger", {}).duplicate(true)
+	d.buildings["hc_office"].sign = "CAMP OFFICE"
 	d.buildings["hc_aframe"] = {"roof": "#4a4a5a", "roof2": "#3a3a48", "wall": "#b08a5a", "trim": "#4a3020", "windows": 1, "condition": 1, "nosign": true}
 	d.location_names[OUT.id] = OUT.name
 	for b in BUILDINGS:
@@ -145,7 +148,9 @@ static func outdoor(world_seed: int) -> GameMap:
 		for x in range(BRIDGE.position.x, BRIDGE.end.x):
 			if m.tile_at(x, y) == "water": m.set_tile(x, y, "bridge")
 			elif m.tile_at(x, y) == "grass": m.set_tile(x, y, "dirt")      # the trail down to the bridge and off it
-	m.warps.append({"x": 0, "y": ENTRY_Y, "w": 1, "h": 2, "to": "town", "tx": TOWN_EXIT.x - 1, "ty": TOWN_EXIT.y, "dir": "left"})
+	# TOWN_EXIT is already in real town tiles: "scaled_tx" stops MapScale.fix_arrivals doubling it (Dec 8: it put
+	# you about 110 tiles past the town's edge, so you couldn't get back)
+	m.warps.append({"x": 0, "y": ENTRY_Y, "w": 1, "h": 2, "to": "town", "tx": TOWN_EXIT.x - 1, "ty": TOWN_EXIT.y, "dir": "left", "scaled_tx": true})
 	m.clear.append_array([Rect2i(0, ENTRY_Y - 2, 10, 6), Rect2i(BRIDGE.position.x - 1, BRIDGE.position.y - 2, BRIDGE.size.x + 2, BRIDGE.size.y + 4)])
 	for tr in TRAILS:
 		for p in tr: m.clear.append(Rect2i(int(p.x) - 2, int(p.y) - 2, 5, 5))
@@ -157,7 +162,9 @@ static func outdoor(world_seed: int) -> GameMap:
 		if not meta.is_empty(): MapScale.fit_to_art(s, 1)
 		s.warp = {"to": b.id, "tx": 6, "ty": 9, "dir": "up"}
 		m.add_structure(s)
-		m.fill(int(b.door_x), int(b.y1) + 1, 1, 2, "dirt")
+		MapScale.front(m, s)      # Dec 8: the office's deck: up its steps and in at the real door
+		if s.get("porch", false): m.fill(int(b.door_x) + 2, int(b.y1) - 1, 1, 4, "dirt")      # path to the foot of the steps
+		else: m.fill(int(b.door_x), int(b.y1) + 1, 1, 2, "dirt")
 	m.fill(54, 14, 36, 2, "dirt")       # the path along the cabins
 	m.fill(64, 16, 2, 9, "dirt")        # down to the fire pit and the trail
 	m.add_obj(63, 25, "camp_arch")

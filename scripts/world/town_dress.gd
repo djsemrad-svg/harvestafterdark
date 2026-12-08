@@ -116,7 +116,7 @@ static func _home(m: GameMap, kind: String, dx: int, by: int, text: String, idx 
 		st.idx = idx
 		st.warp = {"to": "thome_%d" % idx, "tx": 6, "ty": 9, "dir": "up", "hours": [OPEN, CLOSE], "closed_text": text}
 	m.add_structure(st)
-	if MapScale.PORCHES.has(kind): MapScale.porch(m, st)
+	MapScale.front(m, st)
 	return st
 
 ## The inside of every home in town, built from the district house layouts but lived in: nothing to search

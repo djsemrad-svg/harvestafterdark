@@ -56,7 +56,7 @@ static func fit_to_art(n: Dictionary, s: int) -> void:
 ## Dec 7 (Daniel: "The player character cant walk on the porch ... They just enter the building at the stairs"):
 ## houses with a front porch. The gap in the railing (a tile either side of the door's column) is open porch you
 ## walk up, and the door is in the wall at the back of the porch, this many rows up from the bottom.
-const PORCHES := {"house_a": 3, "house_b": 3, "home_v3": 3, "home_v5": 3}
+const PORCHES := {"house_a": 3, "house_b": 3, "home_v3": 3, "home_v5": 3, "townhall": 3}      # Dec 8: the town hall is the same porch house
 
 static func porch(m: GameMap, n: Dictionary) -> void:
 	if n.get("porch", false): return
@@ -76,6 +76,82 @@ static func porch(m: GameMap, n: Dictionary) -> void:
 	n.door_y = door_row
 	n.porch = true
 	n.step_y = bottom + 1      # the ground at the foot of the porch steps (walks and yards start here)
+
+## Dec 8 (Daniel: "I want all builds with decks to allow the player model to walk up to it and enter through the
+## actual door"): buildings whose picture has a deck, a platform or front steps out in front of the door. In picture
+## pixels: "walk" are the boards you can stand on (a tile is deck when its middle is on them), "steps" are points
+## whose tiles are the way up, "doors" are the x ranges of the real doors. The door is in the wall just above the
+## deck, and the old doorway at the front edge (railing) is closed. Works on any map, scaled or not.
+const DECKS := {
+	"d_ranger": {"walk": [[28, 78, 54, 105]], "steps": [[59, 98]], "doors": [[29, 50]]},
+	"d_cabin": {"walk": [[28, 78, 54, 105]], "steps": [[59, 98]], "doors": [[29, 50]]},
+	"hc_office": {"walk": [[28, 78, 54, 105]], "steps": [[59, 98]], "doors": [[29, 50]]},
+	"d_firehouse": {"walk": [[17, 197, 54, 229]], "steps": [], "doors": [[15, 55]]},
+	"d_school": {"walk": [[93, 318, 275, 364]], "steps": [], "doors": [[120, 160], [210, 250]]},
+}
+
+## The porch or deck in front of a building, if its picture has one. Call once the building and its door are placed.
+static func front(m: GameMap, n: Dictionary) -> void:
+	if PORCHES.has(str(n.kind)): porch(m, n)
+	elif DECKS.has(str(n.kind)): deck(m, n)
+
+static func deck(m: GameMap, n: Dictionary) -> void:
+	if n.get("porch", false): return
+	var D: Dictionary = DECKS[str(n.kind)]
+	var tex: Texture2D = Art.building_override(n)
+	if tex == null: return
+	var th: int = int(tex.get_height())
+	var tw: int = int(tex.get_width())
+	var left: int = int(n.art_x) if n.has("art_x") else int(n.x) * 16 + (int(n.w) * 16 - tw) / 2
+	var top: int = (int(n.y) + int(n.h)) * 16 + int(n.get("art_drop", 0)) - th
+	var x0: int = int(n.x); var y0: int = int(n.y); var x1: int = x0 + int(n.w); var y1: int = y0 + int(n.h)
+	var walk := {}
+	for j in range(y0, y1):
+		for i in range(x0, x1):
+			var c := Vector2(i * 16 + 8 - left, j * 16 + 8 - top)
+			for r in D.walk:
+				if c.x >= r[0] and c.x <= r[2] and c.y >= r[1] and c.y <= r[3]: walk[Vector2i(i, j)] = true
+	for p in D.steps:
+		var t := Vector2i(int(floor((left + int(p[0])) / 16.0)), int(floor((top + int(p[1])) / 16.0)))
+		if t.x >= x0 and t.x < x1 and t.y >= y0 and t.y < y1: walk[t] = true
+	if walk.is_empty(): return
+	# the old doorway at the front edge closes (it was the railing or the foot of the steps)
+	var old := []
+	for wp in m.warps:
+		if wp.get("door", false) and int(wp.x) < x1 and int(wp.x) + int(wp.get("w", 1)) > x0 and int(wp.y) < y1 and int(wp.y) + int(wp.get("h", 1)) > y0:
+			old.append(wp)
+	if old.is_empty(): return
+	var proto: Dictionary = old[0].duplicate(true)
+	for wp in old:
+		for yy in range(int(wp.y), int(wp.y) + int(wp.get("h", 1))):
+			for xx in range(int(wp.x), int(wp.x) + int(wp.get("w", 1))):
+				if m.in_bounds(xx, yy) and not walk.has(Vector2i(xx, yy)): m.solid_mask[yy * m.w + xx] = 1
+		m.warps.erase(wp)
+	for t in walk: m.solid_mask[t.y * m.w + t.x] = 0
+	# a door in the wall above the deck for every real door: the columns over it, the row above the boards
+	var first := Vector2i(-1, -1)
+	for dr in D.doors:
+		var cols := []
+		for i in range(x0, x1):
+			var cx: int = i * 16 + 8 - left
+			if cx >= int(dr[0]) and cx <= int(dr[1]): cols.append(i)
+		var row := y1
+		for i in cols:
+			for j in range(y0, y1):
+				if walk.has(Vector2i(i, j)): row = mini(row, j); break
+		cols = cols.filter(func(i): return walk.has(Vector2i(i, row)))
+		if cols.is_empty(): continue
+		var dy: int = row - 1
+		var wp: Dictionary = proto.duplicate(true)
+		wp.x = int(cols[0]); wp.y = dy; wp.w = cols.size(); wp.h = 1
+		m.warps.append(wp)
+		for i in cols: m.solid_mask[dy * m.w + i] = 0
+		if first.x < 0: first = Vector2i(int(cols[0]), dy)
+	if first.x < 0: return
+	n.step_y = y1
+	n.door_x = first.x
+	n.door_y = first.y
+	n.porch = true      # standing on the deck you're drawn in front of the house (WorldView)
 
 static func f(map_id: String) -> int:
 	return int(SCALED.get(map_id, 1))
@@ -159,7 +235,7 @@ static func upscale(src: GameMap) -> GameMap:
 			for yy in range(int(n.door_y) - (s - 1), int(n.door_y) + 1):
 				for xx in range(int(n.door_x), int(n.door_x) + s):
 					m.solid_mask[yy * m.w + xx] = 0
-		if PORCHES.has(str(n.kind)): porch(m, n)
+		front(m, n)
 	for wp in src.warps:
 		if wp.get("door", false) and door_tiles.has(GameMap.k(int(wp.x), int(wp.y))):
 			continue

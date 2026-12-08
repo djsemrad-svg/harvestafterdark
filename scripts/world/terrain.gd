@@ -50,6 +50,15 @@ const FIXED := {"town": [[6, 74, 12, 3, "stone", "steps"], [24, 74, 12, 3, "ston
 const TRAIL := {"earth": 0.5, "turf": 0.5, "stone": 0.2, "boulder": 0.0}
 const FALL_CHANCE := 0.9      # Dec 7: was 0.65 (Daniel wants waterfalls); new maps only, old worlds keep their land
 const FALLS_MAX := {"riverlands": 2, "mountain": 2, "hollow": 2}      # Dec 7: the wild places can have two
+## Dec 8 (Daniel: the hollow's waterfall "just falls into a small set of water tiles ... It seems so randomly
+## placed. Have it fall into a larger body of water."): these maps first look along their river or lake for a cliff
+## whose waterfall drops straight into it (how many), and their other cliffs get no waterfall. Everywhere else a
+## waterfall that can't reach water ends in a proper pond (POND) instead of a 3 x 2 puddle.
+const WATER_FALLS := {"hollow": 2}
+const POND := [7, 3]
+## A cliff picked by hand where a map's river bends (x, y, w, h, the fall's left column), tried before the search:
+## in Cedar Hollow, east of the bend below the camp, falling into the river where it turns south.
+const WATER_FALL_SPOT := {"hollow": [63, 33, 11, 4, 64]}      # the plunge pond: tiles wide (the fall's 3 in the middle) and deep
 const MAX_RISES := {"riverside": 2, "coast": 3, "homestead": 3, "town": 4, "residential": 4, "industrial": 3, "riverlands": 5, "mountain": 5, "dry_creek": 3, "halvorsen": 3, "hollow": 4}
 
 # ================================================================ applying
@@ -62,6 +71,9 @@ static func setup(maps: Dictionary) -> void:
 	if not Game.state.terrain.get("_boulder", false):     # boulder rises came later: wild maps get them once (not your farm)
 		Game.state.terrain.erase("riverlands"); Game.state.terrain.erase("mountain")
 		Game.state.terrain["_boulder"] = true
+	if not Game.state.terrain.get("_falls2", false):      # Dec 8: the hollow's falls now drop into the river
+		Game.state.terrain.erase("hollow")
+		Game.state.terrain["_falls2"] = true
 	for id in PLANS:
 		if not maps.has(id): continue
 		var m: GameMap = maps[id]
@@ -157,13 +169,36 @@ static func apply(m: GameMap, r: Dictionary) -> void:
 				var kk := GameMap.k(x, y1 + 1 + k)
 				m.tov.erase(kk)
 				_ov(m, x, y1 + 1 + k, "terrain/fall_%s_%d_%d.png" % [st, k, dx])
-			for y in [y1 + f + 1, y1 + f + 2]:
-				m.set_tile(x, y, "water"); _clear_natural(m, x, y)
-				m.tov.erase(GameMap.k(x, y))
+			if not r.get("into", false) and not r.get("pond", false):      # (plans from before Dec 8)
+				for y in [y1 + f + 1, y1 + f + 2]:
+					m.set_tile(x, y, "water"); _clear_natural(m, x, y)
+					m.tov.erase(GameMap.k(x, y))
 			_ov(m, x, y1 + f + 1, "terrain/fall_foam_%d.png" % dx)
-		for y in range(y1 + f + 1, y1 + f + 4):      # keep trees from standing in or hiding the pool
-			for x in range(fx - 1, fx + 4):
+		if r.get("pond", false):
+			for t in pond_tiles(fx, y1 + f + 1):
+				m.set_tile(t.x, t.y, "water"); _clear_natural(m, t.x, t.y)
+				var kk := GameMap.k(t.x, t.y)
+				if not m.tov.has(kk) or not str(m.tov[kk][-1]).begins_with("terrain/fall_foam"): m.tov.erase(kk)
+		for y in range(y1 + f + 1, y1 + f + 2 + (POND[1] if r.get("pond", false) else 2)):      # keep trees from standing in or hiding the pool
+			for x in range(fx - 3, fx + 6):
 				_clear_natural(m, x, y)
+
+## The plunge pond under a fall whose left column is fx, starting at row y: POND wide and deep, centred on the fall,
+## its bottom corners rounded off.
+static func pond_tiles(fx: int, y: int) -> Array:
+	var out := []
+	var half: int = (int(POND[0]) - 3) / 2
+	for k in int(POND[1]):
+		for x in range(fx - half, fx + 3 + half):
+			if k == int(POND[1]) - 1 and (x == fx - half or x == fx + 2 + half): continue
+			out.append(Vector2i(x, y + k))
+	return out
+
+## A fall at fx drops straight into water already there: the face columns are dry land and the row under them is water.
+static func _into_water(m: GameMap, fx: int, y1: int, f: int) -> bool:
+	for dx in 3:
+		if str(m.tile_at(fx + dx, y1 + f + 1)) != "water": return false
+	return true
 
 static func _ov(m: GameMap, x: int, y: int, path: String) -> void:
 	if not m.in_bounds(x, y): return
@@ -191,6 +226,61 @@ static func plan(m: GameMap, id: String) -> Array:
 		if not got0.is_empty():
 			kept.append(got0)
 			reach0 = _reach(m)
+	# Dec 8: cliffs on the bank whose waterfall drops straight into the river or lake
+	if WATER_FALLS.has(id):
+		var cands := []      # [fall's left column, the rise's bottom row]
+		for fx in range(2, m.w - 4):
+			for y1 in range(4, m.h - 4):
+				if _into_water(m, fx, y1, FACE.earth): cands.append(Vector2i(fx, y1))
+		for i in range(cands.size() - 1, 0, -1):
+			var j := r.randi_range(0, i)
+			var tmp: Vector2i = cands[i]; cands[i] = cands[j]; cands[j] = tmp
+		cands = [Vector2i(-1, -1)] + cands      # first the spot chosen by hand, if the map has one
+		var made := 0
+		var tries := 0
+		for cd in cands:
+			if made >= int(WATER_FALLS[id]) or tries >= 60: break
+			if kept.any(func(q): return absi(int(q.get("fall", -99)) - cd.x) < 16): continue      # two falls well apart
+			var rw := r.randi_range(9, 12)
+			var rh := r.randi_range(4, 5)
+			var spot: Array = WATER_FALL_SPOT.get(id, [])
+			if cd.x < 0:
+				if spot.is_empty(): continue
+				cd = Vector2i(int(spot[4]), int(spot[1]) + int(spot[3]) - 1); rw = int(spot[2]); rh = int(spot[3])
+			var y0: int = cd.y - rh + 1
+			if y0 < 1: continue
+			# the fall anywhere along the cliff, as long as its top is on dry land
+			var x0 := -1
+			var oxs := range(cd.x - rw + 4, cd.x)
+			oxs.shuffle()
+			if not spot.is_empty() and cd == Vector2i(int(spot[4]), int(spot[1]) + int(spot[3]) - 1): oxs = [int(spot[0])]
+			for ox in oxs:
+				if ox < 1 or ox + rw >= m.w - 1: continue
+				var dry := true      # the top on dry land, not over a trail or the dock (paths stay on the level); the face may stand in the water
+				for yy in range(y0, cd.y + FACE.earth + 1):
+					for xx in range(ox, ox + rw):
+						var tt := str(m.tile_at(xx, yy))
+						if tt in ["dirt", "bridge", "road", "pave"] or (tt == "water" and yy <= cd.y): dry = false
+				if dry: x0 = ox; break
+			if x0 < 0: continue
+			tries += 1
+			# boulders and big stumps on the bank make way too (put back if the cliff doesn't fit)
+			var snap: Dictionary = m.objects.duplicate()
+			var snap_solid: PackedByteArray = m.solid_mask.duplicate()
+			for yy in range(y0 - 1, cd.y + FACE.earth + 3):
+				for xx in range(x0 - 1, x0 + rw + 1):
+					var o = m.get_obj(xx, yy) if m.in_bounds(xx, yy) else null
+					if o != null and (NATURAL.has(str(o.type)) or str(o.type) in ["boulder", "big_stump"]): m.remove_obj(int(o.x), int(o.y))
+			var got := _try(m, {"x": x0, "y": y0, "w": rw, "h": rh, "lvl": 1, "style": "earth", "stairs": -1, "clear": true, "want_fall": true, "fall_at": cd.x}, r, reach0)
+			if got.is_empty():
+				m.objects.clear()
+				m.objects.merge(snap)
+				m.solid_mask = snap_solid
+				continue
+			got.erase("want_fall"); got.erase("fall_at")
+			kept.append(got)
+			reach0 = _reach(m)
+			made += 1
 	# one proper hill with a second level, where a map has room for it (Nov 23: the farm hardly ever got one)
 	if HILL.has(id):
 		var hz: Array = HILL[id]
@@ -327,7 +417,8 @@ static func _try2(m: GameMap, c: Dictionary, r: RandomNumberGenerator, reach0: D
 			var inside := x >= x0 and x <= x1 and y >= y0 and y <= y1 + f
 			if m.is_ramp(x, y): return _no("ramp")
 			if inside:
-				if not str(m.tile_at(x, y)) in GROUND: return _no("tile:" + str(m.tile_at(x, y)))
+				var bluff: bool = c.get("want_fall", false) and y > y1 and str(m.tile_at(x, y)) == "water"      # a cliff face standing in the river
+				if not bluff and not str(m.tile_at(x, y)) in GROUND: return _no("tile:" + str(m.tile_at(x, y)))
 				if m.level(x, y) != lv - 1: return _no("level")
 				if m.soil.has(GameMap.k(x, y)) or m.structure_at(x, y) != null or m.is_clear(x, y): return _no("clear/structure/soil")
 				var o = m.get_obj(x, y)
@@ -352,34 +443,52 @@ static func _try2(m: GameMap, c: Dictionary, r: RandomNumberGenerator, reach0: D
 			if not str(m.tile_at(sx + dx, fy)) in GROUND + ["road", "pave"]: ok = false
 			if m.level(sx + dx, fy) != lv - 1: ok = false
 		if ok: opts.append(sx)
+	if c.has("fall_at"):      # a river cliff: the steps keep clear of the waterfall
+		var fa := int(c.fall_at)
+		opts = opts.filter(func(sx): return not (fa + 2 >= sx - 1 and fa <= sx + 2))
 	if opts.is_empty(): return _no("no steps")
 	opts.sort_custom(func(a, b): return absi(a - (x0 + x1) / 2) < absi(b - (x0 + x1) / 2))
 	var c2 := c.duplicate()
 	c2.stairs = opts[mini(opts.size() - 1, r.randi() % 3)]
 	c2["way"] = str(c.way) if c.has("way") else ("trail" if r.randf() < float(TRAIL.get(c.style, 0.0)) else "steps")
 	c2["fall"] = -1
-	if c.style in ["earth", "stone"] and lv == 1 and int(c.h) >= 4 and r.randf() < FALL_CHANCE and m.rises.filter(func(q): return int(q.get("fall", -1)) >= 0).size() < int(FALLS_MAX.get(m.id, 1)):
+	var n_falls: int = m.rises.filter(func(q): return int(q.get("fall", -1)) >= 0).size()
+	if c.get("want_fall", false):
+		# Dec 8: a cliff on the bank of the river: its waterfall drops straight into the water
+		var wet := []
+		for fx in range(x0 + 1, x1 - 2):
+			if fx + 2 >= int(c2.stairs) - 1 and fx <= int(c2.stairs) + 2: continue
+			if _into_water(m, fx, y1, f): wet.append(fx)
+		if wet.is_empty(): return _no("no water below")
+		c2.fall = int(c.fall_at) if wet.has(int(c.get("fall_at", -1))) else wet[wet.size() / 2]
+		c2["into"] = true
+	elif WATER_FALLS.has(m.id):
+		pass      # these maps only have waterfalls that drop into their river or lake
+	elif c.style in ["earth", "stone"] and lv == 1 and int(c.h) >= 4 and r.randf() < FALL_CHANCE and n_falls < int(FALLS_MAX.get(m.id, 1)):
 		var falls := []
 		for fx in range(x0 + 1, x1 - 2):
 			if fx + 2 >= int(c2.stairs) - 1 and fx <= int(c2.stairs) + 2: continue      # keep the fall away from the way up
 			var ok := true
-			for dx in 3:
-				for y in [y1 + f + 1, y1 + f + 2]:
-					var x := fx + dx
-					if not m.in_bounds(x, y) or not str(m.tile_at(x, y)) in GROUND or m.level(x, y) != 0: ok = false; continue
-					if m.structure_at(x, y) != null or m.is_clear(x, y) or m.soil.has(GameMap.k(x, y)) or m.is_ramp(x, y): ok = false
-					var o = m.get_obj(x, y)
-					if o != null and not NATURAL.has(str(o.type)): ok = false
+			for t in pond_tiles(fx, y1 + f + 1):
+				var x: int = t.x; var y: int = t.y
+				if not m.in_bounds(x, y) or not str(m.tile_at(x, y)) in GROUND or m.level(x, y) != 0: ok = false; break
+				if m.structure_at(x, y) != null or m.is_clear(x, y) or m.soil.has(GameMap.k(x, y)) or m.is_ramp(x, y): ok = false; break
+				if absi(x - int(c2.stairs)) <= 1 or absi(x - int(c2.stairs) - 1) <= 1: ok = false; break      # not across the foot of the steps
+				var o = m.get_obj(x, y)
+				if o != null and not NATURAL.has(str(o.type)): ok = false; break
 			if ok: falls.append(fx)
-		if not falls.is_empty(): c2.fall = falls[r.randi() % falls.size()]
+		if not falls.is_empty():
+			c2.fall = falls[r.randi() % falls.size()]
+			c2["pond"] = true
 		else: _no("no fall spot")
 	# apply on a copy of the map's state, then check nothing got cut off
 	var keep := {"height": m.height.duplicate(), "ramp": m.ramp.duplicate(), "tov": m.tov.duplicate(true), "rises": m.rises.duplicate(),
 		"solid": m.solid_mask.duplicate(), "objects": m.objects.duplicate(), "tiles": m.tiles.duplicate()}
 	for attempt in 2:
 		if attempt == 1:
-			if int(c2.fall) < 0: break
+			if int(c2.fall) < 0 or c.get("want_fall", false): break
 			c2.fall = -1      # the pool got in the way: try the same rise without a waterfall
+			c2.erase("pond")
 			_no("fall dropped")
 		apply(m, c2)
 		var after := _reach(m)
@@ -390,6 +499,7 @@ static func _try2(m: GameMap, c: Dictionary, r: RandomNumberGenerator, reach0: D
 				var t := GameMap.unk(kk)
 				var covered: bool = t.x >= x0 and t.x <= x1 and t.y >= y0 and t.y <= y1 + f
 				if int(c2.fall) >= 0 and t.x >= int(c2.fall) and t.x <= int(c2.fall) + 2 and t.y <= y1 + f + 2 and _bare(m, t): covered = true      # the pool (unless it blocks the way to a sign or chest)
+				if c2.get("pond", false) and pond_tiles(int(c2.fall), y1 + f + 1).has(t) and _bare(m, t): covered = true
 				if not covered:
 					# a tile or two boxed in beside a waterfall pool is fine if nothing is there
 					if int(c2.fall) >= 0 and absi(t.y - (y1 + f + 1)) <= 2 and _bare(m, t): nook += 1

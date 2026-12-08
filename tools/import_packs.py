@@ -532,6 +532,7 @@ if os.path.isdir(ME):
             "home_v3": 36, "home_v5": 36, "home_m2": 39, "home_m4": 39, "home_s3": 39, "home_s4": 39, "home_b2": 40, "clinic": 24}
     # pictures whose steps end above the picture's bottom edge: the ground line at the door, in pixels from the top.
     # Whatever is drawn below it (a porch) hangs in front and is solid.
+    SIGN_Y = {"d_ranger": 42, "d_school": 237, "d_firehouse": 151}      # Dec 8: name boards on the wall, not on the deck or steps
     BASE = {}     # (Reyes Ranch and the Dry Creek clubhouse used porch pictures; both now have front doors)
     def clinic_front(im):
         """A small corner shop turned clinic: the STORE sign becomes a red cross, the awning red and white."""
@@ -574,6 +575,8 @@ if os.path.isdir(ME):
         sb = al.getbbox()
         if sb and sb[2] < im.width:
             meta[kind]["sw"] = sb[2]
+        if kind in SIGN_Y:
+            meta[kind]["sign_y"] = SIGN_Y[kind]
         if kind in BASE:
             b = BASE[kind]
             px = im.load()

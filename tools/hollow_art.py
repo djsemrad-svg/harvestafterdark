@@ -168,6 +168,21 @@ def aframe():
     return 1
 
 
+def office():
+    """Dec 8: the Camp Office is the Ranger Station's mobile home with its own name board (CAMP OFFICE)."""
+    src = os.path.join(OUT, "buildings", "d_ranger.png")
+    if not os.path.exists(src): return 0
+    im = Image.open(src).convert("RGBA")
+    save(im, "buildings/hc_office.png")
+    p = os.path.join(OUT, "buildings", "index.json")
+    idx = json.load(open(p))
+    m = dict(idx.get("d_ranger", {"door": 42, "h": im.height, "w": im.width}))
+    m["sign_y"] = 42
+    idx["hc_office"] = m
+    json.dump(idx, open(p, "w"), indent=1, sort_keys=True)
+    return 1
+
+
 def recolour(src, dst, hue, sat, light=1.0):
     im = Image.open(os.path.join(OUT, "icons", src)).convert("RGBA")
     px = im.load()
@@ -221,4 +236,4 @@ def icons():
 
 
 if __name__ == "__main__":
-    print("cedar hollow:", trees() + aframe() + icons() + camp_props())
+    print("cedar hollow:", trees() + aframe() + office() + icons() + camp_props())

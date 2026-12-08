@@ -1333,6 +1333,7 @@ func run_all() -> void:
 	run_charextras()
 	run_dec7c()
 	run_hollow()
+	run_hollowfix()
 	run_dec8()
 	await run_tutorial()
 	run_decay()
@@ -4206,6 +4207,112 @@ func run_tutorial() -> void:
 		"inside=%s started=%s %s %s %s %s %s arrow=%s crate_arrow=%s done=%s old=%s" % [not_inside, started, after_move, at_till, at_plant, at_water, at_crate, arrow, crate_arrow, finished, old_none])
 
 ## Dec 8: zombie sounds: more death groans, no back-to-back repeats, a voice pitch per kind, recorded hit impacts
+## Dec 8 (Daniel): out of Cedar Hollow and back to town; decks you walk up to the real door; waterfalls that drop
+## into the river (the hollow) or a proper pond (elsewhere).
+func run_hollowfix() -> void:
+	var G = Game
+	start("adventure", 2)
+	# 1. walk west off the hollow's sand bank and come out on the town's sand bank, in bounds, free to move
+	G.change_map("hollow", 2, Hollow.ENTRY_Y, "left", {"silent": true})
+	G.enemies.clear()
+	W.test_input = Vector2(-1, 0)
+	for i in 80:
+		W.update_player(0.05)
+		if G.map.id == "town": break
+	W.test_input = Vector2.ZERO
+	var tp := Vector2i(int(G.player.pos.x / 16), int(G.player.pos.y / 16))
+	var back_ok: bool = G.map.id == "town" and G.map.in_bounds(tp.x, tp.y) and not G.map.is_solid(tp.x, tp.y) and absi(tp.x - Hollow.TOWN_EXIT.x) <= 3 and absi(tp.y - Hollow.TOWN_EXIT.y) <= 3
+	var p0: Vector2 = G.player.pos
+	W.test_input = Vector2(-1, 0)
+	for i in 20: W.update_player(0.05)
+	W.test_input = Vector2.ZERO
+	back_ok = back_ok and G.player.pos.x < p0.x - 20
+	check("Cedar Hollow (Dec 8): walking west off the hollow brings you back onto the town's sand bank, and you can walk on",
+		back_ok, "map=%s at=%s" % [G.map.id, tp])
+	# every way between maps lands inside the map it goes to, on open ground
+	var bad_arrive := []
+	for id in G.maps:
+		for w in G.maps[id].warps:
+			var to: String = str(w.get("to", ""))
+			if not G.maps.has(to) or not w.has("tx"): continue
+			var tm: GameMap = G.maps[to]
+			if not tm.in_bounds(int(w.tx), int(w.ty)): bad_arrive.append("%s->%s %d,%d" % [id, to, int(w.tx), int(w.ty)])
+	check("Every way between maps (Dec 8) arrives inside the map it leads to", bad_arrive.is_empty(), str(bad_arrive.slice(0, 8)))
+	# 2. decks: the boards and steps are walkable, the door is in the wall above them, the old doorway at the railing
+	#    is closed, and walking up from the steps takes you in
+	var bad := []
+	var seen_kinds := {}
+	for id in G.maps:
+		var m: GameMap = G.maps[id]
+		for st in m.structures:
+			if not MapScale.DECKS.has(str(st.kind)) or not st.has("warp"): continue
+			seen_kinds[str(st.kind)] = true
+			var dx := int(st.door_x); var dy := int(st.door_y)
+			var door = null
+			for w in m.warps:
+				if w.get("door", false) and int(w.x) <= dx and int(w.x) + int(w.get("w", 1)) > dx and int(w.y) == dy: door = w
+			if door == null or not st.get("porch", false): bad.append("%s %s: no door above the deck" % [id, st.get("id", st.kind)]); continue
+			if dy >= int(st.y) + int(st.h) - 1: bad.append("%s %s: door still at the front edge" % [id, st.get("id", st.kind)])
+			if m.is_solid(dx, dy + 1): bad.append("%s %s: deck in front of the door is solid" % [id, st.get("id", st.kind)])
+			for w in m.warps:
+				if w != door and w.get("door", false) and int(w.y) == int(st.y) + int(st.h) - 1 and int(w.x) >= int(st.x) and int(w.x) < int(st.x) + int(st.w) and str(w.get("to", "")) == str(door.get("to", "")):
+					bad.append("%s %s: old doorway at the railing" % [id, st.get("id", st.kind)])
+			# reach the deck from outside
+			var from := Vector2i(-1, -1)
+			for yy in range(int(st.y) + int(st.h), int(st.y) + int(st.h) + 3):
+				for xx in range(int(st.x) - 2, int(st.x) + int(st.w) + 2):
+					if from.x < 0 and m.in_bounds(xx, yy) and not m.is_solid(xx, yy): from = Vector2i(xx, yy)
+			if from.x < 0 or not reach(m, from).has(Vector2i(dx, dy + 1)): bad.append("%s %s: can't get up onto the deck" % [id, st.get("id", st.kind)])
+			# walk in
+			G.change_map(id, dx, dy + 1, "up", {"silent": true})
+			G.enemies.clear()
+			G.player.pos = Vector2(dx * 16 + 8, (dy + 1) * 16 + 10)
+			W.test_input = Vector2(0, -1)
+			for i in 40:
+				W.update_player(0.05)
+				if G.map.id != id: break
+			W.test_input = Vector2.ZERO
+			if G.map.id != str(door.get("to", "")): bad.append("%s %s: walking up didn't go in (%s)" % [id, st.get("id", st.kind), G.map.id])
+	check("Decks (Dec 8): the Camp Office, Ranger Station, Hunting Cabin, fire station and school: up the steps and in at the real door",
+		bad.is_empty() and seen_kinds.has("hc_office") and seen_kinds.has("d_ranger") and seen_kinds.has("d_cabin"), "%s %s" % [bad.slice(0, 6), seen_kinds.keys()])
+	var meta: Dictionary = MapScale.building_meta()
+	check("Decks (Dec 8): the Camp Office has its own name board, over the door and not on the deck",
+		meta.has("hc_office") and int(meta.hc_office.get("sign_y", 999)) < 53 and str(Data.buildings.get("hc_office", {}).get("sign", "")) == "CAMP OFFICE", str(meta.get("hc_office")))
+	# 3. waterfalls, with raised ground on
+	terrain_on = true
+	var hollow_falls := 0
+	var fbad := []
+	for k in 4:
+		start("adventure", 2)
+		var in_hollow := 0
+		for id in Terrain.PLANS:
+			var m: GameMap = G.maps[id]
+			for r in m.rises:
+				if int(r.get("fall", -1)) < 0: continue
+				var fx := int(r.fall); var y1 := int(r.y) + int(r.h) - 1; var f: int = Terrain.FACE[r.style]
+				# how much water the fall lands in (joined up)
+				var start_t := Vector2i(fx + 1, y1 + f + 1)
+				var wet := {start_t: true}
+				var q := [start_t]
+				while not q.is_empty() and wet.size() < 400:
+					var c: Vector2i = q.pop_back()
+					for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+						var n: Vector2i = c + d
+						if wet.has(n) or not m.in_bounds(n.x, n.y) or m.tile_at(n.x, n.y) != "water": continue
+						wet[n] = true
+						q.append(n)
+				if m.tile_at(start_t.x, start_t.y) != "water": fbad.append("%s: dry at the foot" % id); continue
+				if id == "hollow":
+					hollow_falls += 1
+					in_hollow += 1
+					if not r.get("into", false) or wet.size() < 100: fbad.append("hollow: not into the river (%d)" % wet.size())
+				elif r.has("pond") or r.has("into"):
+					if wet.size() < 18: fbad.append("%s: small pool (%d)" % [id, wet.size()])
+		if in_hollow == 0: fbad.append("a world with no waterfall in the hollow")
+	terrain_on = false
+	check("Waterfalls (Dec 8): in Cedar Hollow they pour into the river; elsewhere into a pond, not a 3 by 2 puddle",
+		fbad.is_empty() and hollow_falls >= 4, "hollow falls=%d %s" % [hollow_falls, fbad.slice(0, 6)])
+
 func run_dec8() -> void:
 	var G = Game
 	start("adventure", 2)
