@@ -1544,6 +1544,15 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
 - Zombie voices (Daniel's ZOMBIE VOICES Free Starter Pack, the Cinematic takes; the Retro folder has lo-fi copies):
   `Sfx.zombie(kind, pos)`, files `zvoice_<idle|walk|chase|attack|hurt|dead>_NN`, quieter with distance, none past 14
   tiles. Moans now and then, a snarl when one starts chasing you, attacks, hurts and deaths.
+- Zombie sound variety (Dec 8; Daniel: every death sounded the same). `Sfx.zombie(kind, pos, e)` now takes the
+  infected: its voice pitch is `Sfx.ZPITCH[type]` (brute 0.78, screamer 1.2, boss 0.75...) times its own offset
+  (+-6%, kept on it as `e.vp`), and `Sfx._pick` never plays the same file twice running (also for every `SETS`
+  effect). 8 death groans: the pack's 2 plus 6 cut and blended from its death, hurt and attack takes
+  (`tools/zombie_sound_variants.py <pack> <kenney folder>`, zvoice_dead_31-36). The synth hit beep on the infected is
+  gone: weapon hits (melee, bullets, arrows, decap, execute) play `hit_flesh` (hitfx_light_01-10) or, on the killing
+  blow, `hit_kill` (hitfx_kill_01-10), Kenney Impact Sounds (CC0); crit keeps only its ping. Shove hits use
+  hit_flesh; the tesla turret arc plays zap; festival dummies keep the old beep. Credits in `audio/CREDITS.md`.
+  Test `run_dec8`.
 - Daniel's music (afternoon; `tools/import_audio.py` last section, levelled to -16 LUFS, quality 4, 7.3 MB; lengths
   unchanged so the loops stay seamless): TITLE_SCREEN on the title, SUMMER_1-2 / FALL_1-2 / WINTER_1-3 on the farm by
   day in their season (spring keeps the older farm list), TOWN_1 in town by day with the season's tracks mixed in,

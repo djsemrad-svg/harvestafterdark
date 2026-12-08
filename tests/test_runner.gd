@@ -1333,6 +1333,7 @@ func run_all() -> void:
 	run_charextras()
 	run_dec7c()
 	run_hollow()
+	run_dec8()
 
 	# ---------- title screens render
 	G.quit_to_title()
@@ -3993,6 +3994,65 @@ func run_audio2() -> void:
 		"fair=%s rough=%s gen=%s bank=%s" % [fair.keys(), rough.keys(), gen_night.keys(), bank.keys()])
 
 ## Dec 7: Cedar Hollow, down the river past the bait shack
+## Dec 8: zombie sounds: more death groans, no back-to-back repeats, a voice pitch per kind, recorded hit impacts
+func run_dec8() -> void:
+	var G = Game
+	start("adventure", 2)
+	var dz: Array = []
+	for nm in DirAccess.get_files_at("res://audio/sfx"):
+		var base: String = nm.trim_suffix(".import").trim_suffix(".ogg")
+		if base.begins_with("zvoice_dead_") and not dz.has(base): dz.append(base)
+	var hx := 0
+	for i in range(1, 11):
+		for kind in ["light", "kill"]:
+			if ResourceLoader.exists("res://audio/sfx/hitfx_%s_%02d.ogg" % [kind, i]): hx += 1
+	# never the same death groan twice running
+	var repeats := 0
+	var heard := {}
+	var prev := ""
+	for i in 200:
+		Sfx._zt.clear()
+		Sfx.zombie("dead", G.player.pos)
+		if Sfx.last_zombie_file == prev: repeats += 1
+		prev = Sfx.last_zombie_file
+		heard[prev] = true
+	check("Zombie death sounds (Dec 8): 8 death groans (6 cut and blended from the pack's takes), all heard, none twice in a row",
+		dz.size() == 8 and heard.size() == 8 and repeats == 0, "files=%d heard=%d repeats=%d" % [dz.size(), heard.size(), repeats])
+	# pitch by kind, with each infected keeping its own offset
+	var brute: Dictionary = W.spawn_enemy("brute", 0, 0)
+	var screamer: Dictionary = W.spawn_enemy("screamer", 0, 0)
+	var sh1: Dictionary = W.spawn_enemy("shambler", 0, 0)
+	var sh2: Dictionary = W.spawn_enemy("shambler", 0, 0)
+	for e0 in [brute, screamer, sh1, sh2]: e0.pos = G.player.pos + Vector2(20, 0)
+	var pb: float = Sfx.zombie_pitch(brute)
+	var ps: float = Sfx.zombie_pitch(screamer)
+	var p1: float = Sfx.zombie_pitch(sh1)
+	var same: bool = is_equal_approx(p1, Sfx.zombie_pitch(sh1))
+	var spread_ok: bool = absf(p1 - 1.0) <= Sfx.ZPITCH_SPREAD + 0.001 and absf(Sfx.zombie_pitch(sh2) - 1.0) <= Sfx.ZPITCH_SPREAD + 0.001
+	Sfx._zt.clear()
+	Sfx.zombie("hurt", brute.pos, brute)
+	var played_deep: bool = Sfx.last_zombie_pitch < 0.85
+	check("Zombie voice pitch (Dec 8): brutes deeper, screamers higher, each infected keeps its own slight difference",
+		pb < 0.85 and ps > 1.1 and pb < p1 and p1 < ps and same and spread_ok and played_deep,
+		"brute=%.2f shambler=%.2f screamer=%.2f played=%.2f" % [pb, p1, ps, Sfx.last_zombie_pitch])
+	# recorded impacts: an ordinary hit, a heavier one for the kill
+	Sfx._last_pick.erase("hit_flesh")
+	Sfx._last_pick.erase("hit_kill")
+	sh1.hp = 100.0
+	W.cb.damage(sh1, 10.0, Vector2.ZERO)
+	var light_ok: bool = str(Sfx._last_pick.get("hit_flesh", "")).begins_with("hitfx_light_") and not Sfx._last_pick.has("hit_kill")
+	W.cb.damage(sh1, 999.0, Vector2.ZERO)
+	var kill_ok: bool = str(Sfx._last_pick.get("hit_kill", "")).begins_with("hitfx_kill_")
+	var sp := 0
+	var pv := ""
+	for i in 30:
+		var nm2: String = Sfx._pick("hit_flesh", Sfx.SETS.hit_flesh[0])
+		if nm2 == pv: sp += 1
+		pv = nm2
+	check("Hit sounds (Dec 8): weapon hits on the infected play recorded impacts (10 light, 10 for the killing blow), never the same twice running",
+		hx == 20 and light_ok and kill_ok and sp == 0, "files=%d light=%s kill=%s repeats=%d" % [hx, light_ok, kill_ok, sp])
+	G.enemies.clear()
+
 func run_hollow() -> void:
 	var G = Game
 	start("adventure", 2)

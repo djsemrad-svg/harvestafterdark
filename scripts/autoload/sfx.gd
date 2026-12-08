@@ -45,7 +45,7 @@ const EFFECTS := {
 	"zap": [["tone", 1400, 0.06, "saw", 0.15, 0.5, 0.0], ["noise", 0, 0.05, "", 0.15, 1.0, 0.02]],
 	"scream": [["tone", 900, 0.5, "saw", 0.25, 1.6, 0.0], ["tone", 600, 0.5, "sq", 0.12, 1.4, 0.05]],
 	"spit": [["noise", 0, 0.1, "", 0.2, 1.0, 0.0], ["tone", 260, 0.08, "sine", 0.15, 0.5, 0.0]],
-	"crit": [["tone", 1300, 0.05, "sq", 0.15, 1.0, 0.0], ["tone", 160, 0.08, "sq", 0.3, 0.5, 0.0], ["noise", 0, 0.05, "", 0.3, 1.0, 0.0]],
+	"crit": [["tone", 1300, 0.05, "sq", 0.15, 1.0, 0.0]],      # Dec 8: just the ping; the hit itself is hit_flesh / hit_kill
 	"stomp": [["tone", 90, 0.1, "sq", 0.35, 0.5, 0.0], ["noise", 0, 0.08, "", 0.35, 1.0, 0.0]],
 	"thunder": [["rumble", 0, 2.2, "", 0.55, 1.0, 0.0], ["rumble", 0, 1.4, "", 0.35, 1.0, 0.35], ["tone", 42, 1.6, "sine", 0.25, 0.7, 0.05]],
 }
@@ -67,7 +67,18 @@ const FILES := {
 const SETS := {
 	"cloth_on": [["cloth_on_0", "cloth_on_1", "cloth_on_2"], -2.0],
 	"cloth_off": [["cloth_off_0", "cloth_off_1", "cloth_off_2"], -2.0],
+	# Dec 8: a weapon landing on one of the infected (Kenney's Impact Sounds, CC0): an ordinary hit, and the blow that kills
+	"hit_flesh": [["hitfx_light_01", "hitfx_light_02", "hitfx_light_03", "hitfx_light_04", "hitfx_light_05", "hitfx_light_06", "hitfx_light_07", "hitfx_light_08", "hitfx_light_09", "hitfx_light_10"], -7.0],
+	"hit_kill": [["hitfx_kill_01", "hitfx_kill_02", "hitfx_kill_03", "hitfx_kill_04", "hitfx_kill_05", "hitfx_kill_06", "hitfx_kill_07", "hitfx_kill_08", "hitfx_kill_09", "hitfx_kill_10"], -4.0],
 }
+## Dec 8: never the same recording twice in a row for one effect or voice kind (the last one picked, by key)
+var _last_pick := {}
+func _pick(key: String, list: Array) -> String:
+	if list.size() == 1: return str(list[0])
+	var choices: Array = list.filter(func(n): return n != _last_pick.get(key, ""))
+	var nm: String = str(choices[randi() % choices.size()])
+	_last_pick[key] = nm
+	return nm
 const STEP_DB := {"walk": -15.0, "run": -12.0}
 var _steps := {}      # "step_<surface>_<walk|run>" -> its recordings, found once in res://audio/sfx
 
@@ -114,10 +125,26 @@ var last_voice := ""      # for tests: the last line asked for ("<who>_<kind>")
 ## hurt, dead. Quieter the farther away (nothing past 14 tiles). Each kind waits a moment between sounds so a horde
 ## doesn't drown everything out.
 const ZGAP := {"idle": 2.5, "walk": 3.0, "chase": 0.9, "attack": 0.5, "hurt": 0.25, "dead": 0.2}
+## Dec 8: how high or deep each kind of infected sounds (1.0 = the recording as made). Each one also gets its own
+## small offset the first time it makes a sound, so two shamblers don't sound like twins. Unlisted kinds: 1.0,
+## bosses 0.75.
+const ZPITCH := {"shambler": 1.0, "lurcher": 0.94, "runner": 1.12, "brute": 0.78, "spitter": 1.06, "spitter_brute": 0.82,
+	"charred": 0.9, "stalker": 1.15, "riot": 0.92, "soldier": 0.95, "screamer": 1.2, "crawler": 1.08, "drowned": 0.88,
+	"hazmat": 0.9, "boss_foreman": 0.72}
+const ZPITCH_SPREAD := 0.06      # each infected's own offset, up or down
 var _zv := {}
 var _zt := {}
 var last_zombie := ""      # for tests
-func zombie(kind: String, at: Vector2) -> bool:
+var last_zombie_pitch := 1.0      # for tests
+var last_zombie_file := ""      # for tests
+## The voice pitch for this infected: its kind's pitch times its own offset (kept on it as "vp").
+static func zombie_pitch(e: Dictionary) -> float:
+	if e.is_empty(): return 1.0
+	if not e.has("vp"): e.vp = randf_range(1.0 - ZPITCH_SPREAD, 1.0 + ZPITCH_SPREAD)
+	var t: String = str(e.get("type", ""))
+	var base: float = float(ZPITCH.get(t, 0.75 if t.begins_with("boss") else 1.0))
+	return base * float(e.vp)
+func zombie(kind: String, at: Vector2, e := {}) -> bool:
 	var tiles: float = at.distance_to(Game.player.pos) / 16.0 if not Game.state.is_empty() else 0.0
 	if tiles > 14.0: return false
 	var now := Time.get_ticks_msec() / 1000.0
@@ -137,14 +164,17 @@ func zombie(kind: String, at: Vector2) -> bool:
 		if _zv.is_empty(): _zv["_none"] = []
 	var list: Array = _zv.get(kind, [])
 	if list.is_empty(): return false
-	var path := "res://audio/sfx/%s.ogg" % list[randi() % list.size()]
+	var zf := _pick("z_" + kind, list)
+	last_zombie_file = zf
+	var path := "res://audio/sfx/%s.ogg" % zf
 	if not _file_cache.has(path): _file_cache[path] = load(path) if ResourceLoader.exists(path) else null
 	if _file_cache[path] == null: return false
+	last_zombie_pitch = zombie_pitch(e) * randf_range(0.97, 1.03)
 	for p in _players:
 		if not p.playing:
 			p.stream = _file_cache[path]
 			p.volume_db = -4.0 - tiles * 1.4
-			p.pitch_scale = randf_range(0.9, 1.08)
+			p.pitch_scale = last_zombie_pitch
 			p.play()
 			return true
 	return false
@@ -218,7 +248,7 @@ func play(effect: String) -> void:
 	if SETS.has(effect):
 		var sd: Array = SETS[effect]
 		var names: Array = sd[0]
-		var nm: String = str(names[randi() % names.size()])
+		var nm: String = _pick(effect, names)
 		var spath := "res://audio/sfx/%s.ogg" % nm
 		if not _file_cache.has(spath): _file_cache[spath] = load(spath) if ResourceLoader.exists(spath) else null
 		if _file_cache[spath] == null: return

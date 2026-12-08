@@ -537,11 +537,14 @@ func damage(e: Dictionary, dmg: float, push: Vector2, opts := {}) -> bool:
 	var crit: bool = opts.get("crit", false)
 	Game.floaters.append({"text": ("-%d!" if crit else "-%d") % int(amt), "pos": e.pos + Vector2(randf_range(-4, 4), -26 - (6 if crit else 0)), "t": 0.8,
 		"color": Color("#ff9a40") if crit else (Color("#a0e060") if opts.get("kind", "") in ["corrode", "acid"] else Color("#ffd060"))})
+	# Dec 8: a recorded impact for a weapon blow (bullets and arrows too), a heavier one for the blow that kills;
+	# a crit adds its bright ping. Fire, acid, chain lightning and stomps make their own sounds.
+	if str(opts.get("kind", "")) in ["", "decap", "execute"]:
+		Sfx.play("hit_kill" if float(e.hp) <= 0 else "hit_flesh")
 	if crit: Sfx.play("crit")
-	elif opts.get("kind", "") == "": Sfx.play("hit")
 	var d: Dictionary = Data.enemies[e.type]
 	if d.get("human", false) and amt > 0 and float(e.hp) > 0: Sfx.voice("hit", Infected.raider_voice(e))      # Dec 7
-	elif amt > 0 and float(e.hp) > 0 and not d.get("nest", false): Sfx.zombie("hurt", e.pos)
+	elif amt > 0 and float(e.hp) > 0 and not d.get("nest", false): Sfx.zombie("hurt", e.pos, e)
 	if push != Vector2.ZERO and e.state != "down":
 		var kim: float = 0.15 if d.get("knock_immune", false) else 1.0
 		e.vel = push * kim
@@ -1062,7 +1065,7 @@ func shove() -> void:
 		stun(holder, 0.8)
 		holder.vel = (holder.pos - p.pos).normalized() * 160.0
 		release_grab(true)
-		Sfx.play("hit")
+		Sfx.play("hit_flesh")
 		return
 	var gfx: Dictionary = Game.gear_total().fx
 	var dirv: Vector2 = DIRS[p.dir]
@@ -1083,7 +1086,7 @@ func shove() -> void:
 		damage(e, dmg, Vector2.ZERO, {"kind": "stomp"})
 		return
 	var dmg2: float = maxf(Balance.weapons.shove_damage, float(gfx.get("shove_dmg", 0.0))) * (1.0 + float(gfx.get("kick_dmg", 0.0)))
-	Sfx.play("hit")
+	Sfx.play("hit_flesh")
 	var died := damage(e, dmg2, dirv * 140.0, {"kind": "stomp", "stun": 0.6})
 	if not died and (gfx.has("shove_dmg") or randf() < 0.25):
 		knock_down(e, 1.4)

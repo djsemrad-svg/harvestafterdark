@@ -1408,7 +1408,7 @@ func kill_enemy(e: Dictionary) -> void:
 		nest_destroyed(e)
 		return
 	if d.get("human", false): Sfx.voice("pain", Infected.raider_voice(e))      # Dec 7
-	elif not d.get("nest", false): Sfx.zombie("dead", e.pos)
+	elif not d.get("nest", false): Sfx.zombie("dead", e.pos, e)
 	if d.get("human", false):
 		raider_down(e, d)
 		return
@@ -1774,7 +1774,7 @@ func update_defenses(dt: float) -> void:
 						nd = dd2
 						nxt = e2
 				if nxt != null: hit.append(nxt)
-			Sfx.play("hit")
+			Sfx.play("zap")      # Dec 8: an arc crackles (was the old synth hit beep)
 		else:
 			var dir: Vector2 = Vector2.from_angle(o.aim)
 			var n: int = d.get("pellets", 1)
