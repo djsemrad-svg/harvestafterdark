@@ -543,6 +543,7 @@ func damage(e: Dictionary, dmg: float, push: Vector2, opts := {}) -> bool:
 		Sfx.play("hit_kill" if float(e.hp) <= 0 else "hit_flesh")
 	if crit: Sfx.play("crit")
 	var d: Dictionary = Data.enemies[e.type]
+	Gore.on_hit(e, amt, opts)      # Dec 8: blood in the stage's colour, wounds that stay, torn-off arms
 	if d.get("human", false) and amt > 0 and float(e.hp) > 0: Sfx.voice("hit", Infected.raider_voice(e))      # Dec 7
 	elif amt > 0 and float(e.hp) > 0 and not d.get("nest", false): Sfx.zombie("hurt", e.pos, e)
 	if push != Vector2.ZERO and e.state != "down":
@@ -724,6 +725,7 @@ func _projectile_hit(pr: Dictionary, e: Dictionary) -> void:
 	if pr.kind == "pellet":
 		info.dmg = float(pr.dmg)
 	hit_enemy(e, info)
+	if pr.kind in ["arrow", "bolt", "harpoon"] and Game.enemies.has(e): Gore.stick(e, pr.kind)      # Dec 8: it stays in
 	var fx: Dictionary = wd.fx
 	if fx.has("impact_explode"): explode(e.pos - Vector2(0, 6), float(fx.impact_explode), float(wd.damage) * 0.5, {"src": wd, "silent": true})
 	if fx.has("lure"): alert(e.pos, 8 * 16.0, true)

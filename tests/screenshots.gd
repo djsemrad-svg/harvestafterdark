@@ -807,19 +807,95 @@ func _ready() -> void:
 				if t != null: t.get_image().save_png(out + "bg_%s_%d.png" % [k, c])
 		get_tree().quit()
 		return
-	if only == "decay":
-		# Dec 8 pilot: zombies in stages of decay with wounds. Walk sheets (64x128: right, up, left, down x 4 frames)
-		# for every stage, each wound on its own, the old look for comparison, and a street scene in the game.
+	if only == "decay2":
+		# Dec 8: posture before and after, then a street of them walking at you (frames for a GIF), hits, bodies, night
 		var save_atlas := func(lk: Dictionary, path: String):
-			var at := Image.create(64, 128, false, Image.FORMAT_RGBA8)
+			var at := Image.create(96, 128, false, Image.FORMAT_RGBA8)      # 24-wide cells: reaching arms stick out
 			var rows := ["right", "up", "left", "down"]
 			for r in 4:
 				for c in 4:
 					var im: Image = Art.char_image(lk, rows[r], c)
 					im.convert(Image.FORMAT_RGBA8)
-					var w: int = mini(im.get_width(), 16)
+					var w: int = mini(im.get_width(), 24)
 					var h: int = mini(im.get_height(), 32)
-					at.blend_rect(im, Rect2i(0, im.get_height() - h, w, h), Vector2i(c * 16, r * 32 + 32 - h))
+					at.blend_rect(im, Rect2i((im.get_width() - w) / 2, im.get_height() - h, w, h), Vector2i(c * 24 + (24 - w) / 2, r * 32 + 32 - h))
+			at.save_png(path)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 12
+		for ty in ["shambler", "lurcher", "runner", "spitter"]:
+			for i in 2:
+				var lk: Dictionary = Infected.make_look(ty, rng)
+				save_atlas.call(lk, out + "pose_%s_%d_on.png" % [ty, i])
+				var l0: Dictionary = lk.duplicate(true)
+				l0.erase("pose")
+				save_atlas.call(l0, out + "pose_%s_%d_off.png" % [ty, i])
+		main.ui.close_all()
+		main.ui.visible = false
+		Game.state.time = 760; Game.state.weather = "sun"
+		Game.change_map("residential", 30, 22, "down", {"silent": true})
+		Townsfolk.folk = []
+		Game.enemies.clear()
+		var t := Vector2i(int(Game.player.pos.x) / 16, int(Game.player.pos.y) / 16)
+		var crowd := []
+		var rngc := RandomNumberGenerator.new()
+		rngc.seed = 44
+		var spots := [[-8, -4], [-5, -5], [-2, -5], [2, -5], [5, -4], [8, -3], [-8, 1], [8, 1], [-6, 4], [-2, 5], [2, 5], [6, 4]]
+		var ctypes := ["shambler", "lurcher", "runner", "shambler", "lurcher", "shambler"]
+		for k in spots.size():
+			var e: Dictionary = main.world.inf.spawn(ctypes[k % ctypes.size()], t.x + spots[k][0], t.y + spots[k][1])
+			if e.is_empty(): continue
+			crowd.append(e)
+		var walk := func(n: int, prefix: String):
+			for f in n:
+				for k in 6:
+					for e in crowd:
+						if not Game.enemies.has(e): continue
+						var to: Vector2 = Game.player.pos - e.pos
+						e.state = "wander"; e.wt = 99.0; e.notice = 0.0
+						e.wander = to.normalized() * 14.0 if to.length() > 40.0 else Vector2.ZERO
+					Game.state.health = Game.max_health()
+					await get_tree().process_frame
+				await RenderingServer.frame_post_draw
+				if prefix != "": get_viewport().get_texture().get_image().save_png(out + "%s_%02d.png" % [prefix, f])
+		await walk.call(24, "walk")
+		# hits: a sledgehammer on two (arms may tear), arrows in one, two put down for good
+		var sl: Dictionary = Data.weapons.sledgehammer
+		for k in [0, 3]:
+			if k < crowd.size():
+				for i in 12: main.world.cb.damage(crowd[k], 1.0, Vector2.ZERO, {"info": {"wd": sl, "melee": true, "dir": Vector2.RIGHT}})
+				crowd[k].look.wounds = crowd[k].look.wounds + (["no_arm_l"] if not (crowd[k].look.wounds.has("no_arm_l") or crowd[k].look.wounds.has("no_arm_r")) else [])
+		if crowd.size() > 4:
+			Gore.stick(crowd[4], "arrow"); Gore.stick(crowd[4], "arrow")
+			main.world.cb.damage(crowd[4], 1.0, Vector2.ZERO, {"info": {"wd": Data.weapons.pistol_9mm, "melee": false}})
+		for k in [1, 6, 9]:
+			if k < crowd.size(): crowd[k].hp = 1.0
+		await walk.call(10, "")
+		for k in [2, 7]:
+			if k < crowd.size() and Game.enemies.has(crowd[k]): main.world.kill_enemy(crowd[k])
+		await walk.call(14, "after")
+		# night: eyes in the dark
+		Game.state.time = 1330
+		await walk.call(8, "night")
+		Game.state.time = 760
+		for g in ["mild", "off"]:
+			Game.settings.gore = g
+			await walk.call(2, "gore_" + g)
+		Game.settings.gore = "full"
+		get_tree().quit()
+		return
+	if only == "decay":
+		# Dec 8 pilot: zombies in stages of decay with wounds. Walk sheets (64x128: right, up, left, down x 4 frames)
+		# for every stage, each wound on its own, the old look for comparison, and a street scene in the game.
+		var save_atlas := func(lk: Dictionary, path: String):
+			var at := Image.create(96, 128, false, Image.FORMAT_RGBA8)      # 24-wide cells: reaching arms stick out
+			var rows := ["right", "up", "left", "down"]
+			for r in 4:
+				for c in 4:
+					var im: Image = Art.char_image(lk, rows[r], c)
+					im.convert(Image.FORMAT_RGBA8)
+					var w: int = mini(im.get_width(), 24)
+					var h: int = mini(im.get_height(), 32)
+					at.blend_rect(im, Rect2i((im.get_width() - w) / 2, im.get_height() - h, w, h), Vector2i(c * 24 + (24 - w) / 2, r * 32 + 32 - h))
 			at.save_png(path)
 		var types := ["shambler", "shambler", "lurcher", "runner", "shambler", "lurcher", "spitter", "stalker", "charred", "soldier"]
 		for s in 4:

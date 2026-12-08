@@ -297,6 +297,7 @@ func _draw() -> void:
 				continue
 			var low: bool = o.type in ["forage", "weeds", "twig", "dig_spot"]
 			sorted.append([(int(o.y) + int(o.get("h", 1))) * 16 - (6 if low else 0), 0, o])
+	if Game.map == m: Gore.draw_ground(self, _dt)      # Dec 8: bodies, blood pools and drops, under everyone
 	for df in m.dress_floor:
 		sorted.append([(int(df.y) + 1) * 16 - 1, 10, df])
 	for y in range(y0, min(m.h - 1, y1 + 2) + 1):
@@ -997,6 +998,7 @@ func _draw_enemy(en: Dictionary) -> void:
 	_shadow(en.pos, 10 * float(look.get("scale", 1.0)))
 	var ct: Texture2D = Art.get_char(look, en.dir, en.frame)
 	draw_texture(ct, (en.pos + Vector2(jx, 0) - Vector2(ct.get_width() / 2, ct.get_height() - 1)).round(), mod)
+	if alpha > 0.3: Gore.draw_enemy_fx(self, en, ct.get_height())      # Dec 8: flies and stink round the rotting ones
 	# health bar once it's been hurt
 	if float(en.hp) < float(en.get("max_hp", d.hp)) and alpha > 0.3:
 		var bw := 14.0
@@ -1448,6 +1450,7 @@ func draw_overlay(ci: CanvasItem) -> void:
 		var n: Dictionary = Game.npcs[id]
 		if n.map == Game.map.id and not Game.state.npcs[id].met and not n.has("emote"):
 			_text(ci, "!", n.pos + Vector2(-1, -35 + (int(anim_t / 0.3) % 2)), Color("#f8e070"), 9)
+	Gore.draw_eyes(ci, 1.0 - darkness.color.v)      # Dec 8: eyes glowing in the dark
 	for en in Game.enemies:
 		if en.state == "telegraph":
 			_text(ci, "!", en.pos + Vector2(-1, -35), Color("#ff4040"), 10)

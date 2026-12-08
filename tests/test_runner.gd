@@ -1334,6 +1334,7 @@ func run_all() -> void:
 	run_dec7c()
 	run_hollow()
 	run_dec8()
+	run_decay()
 
 	# ---------- title screens render
 	G.quit_to_title()
@@ -3994,6 +3995,108 @@ func run_audio2() -> void:
 		"fair=%s rough=%s gen=%s bank=%s" % [fair.keys(), rough.keys(), gen_night.keys(), bank.keys()])
 
 ## Dec 7: Cedar Hollow, down the river past the bait shack
+## Dec 8: zombies in stages of decay, posture, what hits do to them, bodies, eyes in the dark, the Gore setting
+func run_decay() -> void:
+	var G = Game
+	start("adventure", 2)
+	G.settings.gore = "full"
+	G.enemies.clear()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var stages := {}
+	for i in 200:
+		var lk: Dictionary = Infected.make_look("shambler", rng)
+		stages[int(lk.get("rot", -1))] = true
+	var t := Vector2i(int(G.player.pos.x) / 16, int(G.player.pos.y) / 16)
+	var es := []
+	for st in 4:
+		var e0: Dictionary = W.inf.spawn("shambler", t.x + 3, t.y)
+		e0.look.rot = st
+		e0.hp = float(Data.enemies.shambler.hp); e0.max_hp = e0.hp
+		ZombieDecay.apply_stats(e0)
+		es.append(e0)
+	var stats_ok: bool = float(es[0].spd) > 1.1 and float(es[3].spd) < 0.9 and float(es[0].tele) < 1.0 and float(es[0].max_hp) < float(es[1].max_hp) and float(es[3].max_hp) < float(es[1].max_hp)
+	var pitch_ok: bool = Sfx.zombie_pitch({"type": "shambler", "vp": 1.0, "look": es[0].look}) > Sfx.zombie_pitch({"type": "shambler", "vp": 1.0, "look": es[3].look})
+	check("Decay stages (Dec 8): all four stages turn up; fresh ones are faster, lunge sooner and have less health, far-gone ones are slow and fragile; voices deeper with rot",
+		stages.size() == 4 and stages.has(0) and stages.has(3) and stats_ok and pitch_ok, "stages=%s stats=%s pitch=%s" % [stages.keys(), stats_ok, pitch_ok])
+	# posture: side on, the reaching arm sticks out past where the plain picture ends
+	var lk2: Dictionary = Infected.make_look("shambler", rng)
+	lk2.pose = "reach"
+	lk2.wounds = []
+	var plain: Dictionary = lk2.duplicate(true)
+	plain.erase("pose")
+	var a1: Image = Art.char_image(lk2, "right", 0)
+	var a0: Image = Art.char_image(plain, "right", 0)
+	var front_out: bool = a1.get_used_rect().end.x > a0.get_used_rect().end.x
+	var b1: Image = Art.char_image(lk2, "down", 0)
+	var b0: Image = Art.char_image(plain, "down", 0)
+	var side_px := func(im: Image) -> int:
+		var n := 0
+		for y in range(25, 29):
+			for x in [0, 1, 2, 13, 14, 15]:
+				if x < im.get_width() and im.get_pixel(x, y).a > 0.5: n += 1
+		return n
+	var narrower: bool = side_px.call(b1) < side_px.call(b0) and b1.get_data() != b0.get_data()
+	check("Zombie posture (Dec 8): side on an arm reaches out in front; from the front the arms come forward and the head sinks",
+		front_out and narrower, "side %d>%d front %s" % [a1.get_used_rect().end.x, a0.get_used_rect().end.x, narrower])
+	# hits leave wounds, a heavy blow can tear an arm off, arrows stay in
+	var e: Dictionary = es[1]
+	e.hp = 99999.0; e.max_hp = 99999.0
+	e.look.wounds = []
+	W.cb.damage(e, 5.0, Vector2.ZERO, {"info": {"wd": Data.weapons.pistol_9mm, "melee": false}})
+	var shot: bool = e.look.wounds.has("gunshot")
+	var tore := false
+	for i in 60:
+		W.cb.damage(e, 5.0, Vector2.ZERO, {"info": {"wd": Data.weapons.sledgehammer, "melee": true}})
+		if e.look.wounds.has("no_arm_l") or e.look.wounds.has("no_arm_r"):
+			tore = true
+			break
+	Gore.stick(e, "arrow")
+	Gore.stick(e, "bolt")
+	var stuck: bool = e.look.get("stuck", []).size() == 2
+	var before: Image = Art.char_image(e.look, "right", 0)
+	var lk3: Dictionary = e.look.duplicate(true)
+	lk3.erase("stuck")
+	var differs: bool = before.get_data() != Art.char_image(lk3, "right", 0).get_data()
+	check("Hits change them (Dec 8): a gunshot stays as a bullet wound, a heavy blow can tear an arm off, arrows and bolts stay stuck in and show",
+		shot and tore and stuck and differs, "shot=%s tore=%s stuck=%s drawn=%s" % [shot, tore, stuck, differs])
+	# bodies stay, then fade; drops fall from the badly hurt
+	Gore.bodies.clear()
+	W.kill_enemy(es[2])
+	var left: int = Gore.bodies.size()
+	Gore.tick(30.0)
+	var still: int = Gore.bodies.size()
+	Gore.tick(31.0)
+	var hurt: Dictionary = es[3]
+	hurt.hp = 1.0
+	Gore.drops.clear()
+	Gore.tick(1.0)
+	Gore.tick(1.0)
+	check("Bodies (Dec 8): a downed infected leaves its body and a pool for about a minute; the badly hurt drip blood as they go",
+		left == 1 and still == 1 and Gore.bodies.is_empty() and not Gore.drops.is_empty(), "left=%d at30=%d at61=%d drops=%d" % [left, still, Gore.bodies.size(), Gore.drops.size()])
+	# eyes in the dark
+	var eyes: Array = Gore.eye_pixels(es[1].look, "down", 0)
+	check("Eyes in the dark (Dec 8): the glowing eye pixels are found so they can be drawn over the night", eyes.size() == 2 and eyes[1].size() >= 1, str(eyes))
+	# the Gore setting
+	var gl: Dictionary = Infected.make_look("shambler", rng)
+	ZombieDecay.roll(gl, rng, 3, "reach")
+	gl.wounds = ["holes", "teeth", "gunshot", "mouth_blood", "no_arm_r"]
+	var full_img: Image = Art.char_image(gl, "down", 0)
+	G.settings.gore = "mild"
+	var mild_w: Array = ZombieDecay.shown(gl)
+	var mild_img: Image = Art.char_image(gl, "down", 0)
+	G.settings.gore = "off"
+	var off_img: Image = Art.char_image(gl, "down", 0)
+	var plain2: Dictionary = gl.duplicate(true)
+	for k in ["rot", "wounds", "dseed"]: plain2.erase(k)
+	plain2.skin = gl.skin_base
+	var same_as_old: bool = off_img.get_data() == Art.char_image(plain2, "down", 0).get_data()
+	G.settings.gore = "full"
+	check("Gore setting (Dec 8): Full shows everything; Mild keeps torn clothes, bare teeth and sores but no blood or missing parts; Off is the old colours with no wounds",
+		mild_w == ["holes", "teeth"] and full_img.get_data() != mild_img.get_data() and mild_img.get_data() != off_img.get_data() and same_as_old,
+		"mild=%s off_same=%s" % [mild_w, same_as_old])
+	G.enemies.clear()
+
 ## Dec 8: zombie sounds: more death groans, no back-to-back repeats, a voice pitch per kind, recorded hit impacts
 func run_dec8() -> void:
 	var G = Game

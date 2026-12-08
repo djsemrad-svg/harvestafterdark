@@ -3628,6 +3628,17 @@ func _settings_box(in_game: bool) -> Control:
 			render_overlay(), "small")
 		rr.add_child(b6)
 	v.add_child(rr)
+	# Dec 8: how much gore the infected show (decay, wounds, blood, bodies)
+	var gr := K.hbox(3)
+	gr.add_child(K.label("Gore:", 7))
+	for opt in [["full", "Full"], ["mild", "Mild (no blood)"], ["off", "Off"]]:
+		var key7: String = opt[0]
+		var b7 := K.button(("> " if str(s.get("gore", "full")) == key7 else "") + str(opt[1]), func():
+			Game.settings.gore = key7
+			Game.save_settings()
+			render_overlay(), "small")
+		gr.add_child(b7)
+	v.add_child(gr)
 	# Dec 7: your character's voice (cries when hurt, grunts, gasps, coughs)
 	var vr := K.hbox(3)
 	vr.add_child(K.label("Your voice:", 7))

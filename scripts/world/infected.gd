@@ -49,7 +49,9 @@ static func make_look(type: String, rng: RandomNumberGenerator) -> Dictionary:
 		look.lying = false
 	# Dec 8 pilot: a stage of decay and a few wounds (ZombieDecay); bosses keep their own looks
 	if ZombieDecay.enabled and not d.get("boss", false):
-		ZombieDecay.roll(look, rng)
+		var ai: String = str(d.get("ai", ""))
+		var pose: String = "reach1" if type == "lurcher" else ("" if ai == "crawler" else str(ZombieDecay.POSES.get(ai, "")))
+		ZombieDecay.roll(look, rng, -1, pose)
 	return look
 
 # ================================================================ spawning
@@ -59,6 +61,7 @@ func spawn(type: String, tx: int, ty: int, opts := {}) -> Dictionary:
 	var e := {"type": type, "pos": Vector2(tx * 16 + 8, ty * 16 + 14), "hp": hp, "max_hp": hp, "state": "wander", "t": 0.0, "dir": "down",
 		"wander": Vector2.ZERO, "wt": 0.0, "vel": Vector2.ZERO, "frame": 0, "walk_t": 0.0, "flash": 0.0, "lunge": Vector2.ZERO,
 		"look": make_look(type, Game.rng), "spit_cd": randf_range(0.5, 2.0), "notice": 0.0}
+	ZombieDecay.apply_stats(e)      # Dec 8: fresh ones fast and fragile, far-gone ones slow
 	if opts.get("asleep", false): e.state = "asleep"
 	if d.get("boss", false) or d.get("nest", false):
 		e.boss = true      # no decapitating, executing or turning these
@@ -188,7 +191,7 @@ func update(dt: float) -> void:
 					if ai == "crawler": reach = 14.0
 					if dist < reach:
 						e.state = "telegraph"
-						e.t = float(d.get("telegraph", C.telegraph_sec))
+						e.t = float(d.get("telegraph", C.telegraph_sec)) * float(e.get("tele", 1.0))
 						e.lunge = to / dist
 			"telegraph":
 				e.t -= dt
@@ -237,6 +240,7 @@ func _move(e: Dictionary, mv: Vector2, dt: float) -> void:
 		var ph := fmod(float(e.walk_t), 0.8) / 0.8      # one cycle: reach, pull, reach, pull (frames 0-3)
 		var half := fmod(ph * 2.0, 1.0)
 		mv *= 0.35 if half < 0.5 else 1.65
+	if e.state != "lunge": mv *= float(e.get("spd", 1.0))      # Dec 8: stage of decay
 	if mv != Vector2.ZERO:
 		var before: Vector2 = e.pos
 		w.move_entity(e, mv * dt, 4, 5)

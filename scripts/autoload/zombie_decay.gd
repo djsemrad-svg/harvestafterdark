@@ -30,11 +30,47 @@ const WOUNDS := {
 	"stab": [0.2, 0.2, 0.15, 0.1], "bite": [0.5, 0.35, 0.2, 0.1], "pus": [0.0, 0.15, 0.55, 0.45],
 	"holes": [0.1, 0.35, 0.75, 0.95], "teeth": [0.0, 0.15, 0.4, 0.6], "no_arm": [0.0, 0.05, 0.12, 0.25], "no_eye": [0.0, 0.07, 0.15, 0.3]}
 
+## Dec 8 (Daniel's "do them"): how each stage fights. Fresh ones move faster, wind up their lunge sooner and go down
+## quicker; far-gone ones are slow and fragile. spd: walking and chasing speed, tele: lunge wind-up time, hp: health.
+const STATS := [{"spd": 1.15, "tele": 0.8, "hp": 0.85}, {"spd": 1.0, "tele": 1.0, "hp": 1.0}, {"spd": 0.93, "tele": 1.05, "hp": 1.0}, {"spd": 0.82, "tele": 1.15, "hp": 0.8}]
+## voice pitch by stage (fresh more human and higher, far gone low and gurgling), times the type's own pitch
+const VOICE := [1.08, 1.0, 0.94, 0.88]
+## chance a heavy blow tears an arm off, by stage
+const TEAR := [0.12, 0.2, 0.3, 0.5]
+## posture by behaviour: reach (both arms out front), reach1 (one arm out, the other hanging), lean (head pushed forward)
+const POSES := {"walker": "reach", "brute": "reach", "screamer": "reach", "spitter": "reach1", "runner": "lean", "stalker": "lean"}
+## wounds shown with Gore on Mild (no blood): torn clothes, bare teeth, sores. Off: none, and the old colours.
+const MILD := ["holes", "teeth", "pus"]
+const WOOD := ["#8a6a40", "#5a4632", "#d8d0c0", "#a83a2e"]      # stuck arrows: shaft, bolt shaft, fletching, red feather
+
+## The Gore setting: "full" (default), "mild" or "off".
+static func gore() -> String:
+	return str(Game.settings.get("gore", "full"))
+
+## The wounds this look shows at the current Gore setting.
+static func shown(look: Dictionary) -> Array:
+	var g := gore()
+	if g == "off": return []
+	var w: Array = look.get("wounds", [])
+	if g == "mild": return w.filter(func(k): return MILD.has(k))
+	return w
+
+## The stage's speed, lunge and health on a new infected (Infected.spawn).
+static func apply_stats(e: Dictionary) -> void:
+	var lk: Dictionary = e.get("look", {})
+	if not enabled or not lk.has("rot"): return
+	var st: Dictionary = STATS[clampi(int(lk.rot), 0, 3)]
+	e.spd = float(st.spd)
+	e.tele = float(st.tele)
+	e.hp = maxf(1.0, round(float(e.hp) * float(st.hp)))
+	e.max_hp = e.hp
+
 static func _h(seed: int, salt: int) -> int:
 	return absi(hash(seed * 7919 + salt * 104729))
 
 ## Picks the stage and wounds for a new infected look, and shifts its skin for the stage (keeping the type's tint).
-static func roll(look: Dictionary, rng: RandomNumberGenerator, stage := -1) -> void:
+static func roll(look: Dictionary, rng: RandomNumberGenerator, stage := -1, pose := "") -> void:
+	if pose != "": look.pose = pose
 	if stage < 0:
 		var r := rng.randf()
 		stage = 3
@@ -94,7 +130,8 @@ static func _paint(im: Image, x: int, y: int, c: Color, only_opaque := true) -> 
 static func finish(out: Image, look: Dictionary, dir: String, masks: Dictionary) -> Image:
 	var stage: int = clampi(int(look.get("rot", 1)), 0, 3)
 	var seed: int = int(look.get("dseed", 0))
-	var wounds: Array = look.get("wounds", [])
+	var wounds: Array = shown(look)
+	var gore_on: bool = gore() != "off" and look.has("rot")
 	var body: Image = masks.get("body")
 	var eyes: Image = masks.get("eyes")
 	var outfit: Image = masks.get("outfit")
@@ -133,7 +170,7 @@ static func finish(out: Image, look: Dictionary, dir: String, masks: Dictionary)
 	var skin_vis := func(x: int, y: int) -> bool:
 		return body != null and _op(body, x, y) and out.get_pixel(x, y) == body.get_pixel(x, y) and not MiChars._is_outline(body.get_pixel(x, y))
 	# --- skin: rot mottling and bone (stage 2-3), sunken eyes (all)
-	if stage >= 2 and body != null:
+	if gore_on and stage >= 2 and body != null:
 		var ax := cx
 		var ay := collar
 		for y in H:
@@ -144,11 +181,11 @@ static func finish(out: Image, look: Dictionary, dir: String, masks: Dictionary)
 				var hv := _h(seed, (rx / 2) * 37 + (ry / 2) * 101) % (7 if stage == 2 else 5)
 				if hv == 0: out.set_pixel(x, y, out.get_pixel(x, y).darkened(0.16))
 				elif hv == 1 and stage == 3 and _h(seed, rx * 3 + ry) % 3 == 0: out.set_pixel(x, y, out.get_pixel(x, y).lerp(Color(BONE[1]), 0.5))
-	for e in eye_px:
+	for e in eye_px if gore_on else []:
 		if skin_vis.call(e.x, e.y + 1): out.set_pixel(e.x, e.y + 1, out.get_pixel(e.x, e.y + 1).darkened(0.35))
 		if skin_vis.call(e.x, e.y - 1): out.set_pixel(e.x, e.y - 1, out.get_pixel(e.x, e.y - 1).darkened(0.2))
 	# --- thinning hair (stage 2-3): bits of hair gone, scalp shows from the body layer underneath
-	if stage >= 2 and hair != null and body != null:
+	if gore_on and stage >= 2 and hair != null and body != null:
 		var hr := hair.get_used_rect()
 		if hr.size.x > 4:
 			for i in (1 if stage == 2 else 2):
@@ -258,20 +295,24 @@ static func finish(out: Image, look: Dictionary, dir: String, masks: Dictionary)
 		for p in [Vector2i(mx, collar), Vector2i(mx - 1, collar), Vector2i(mx + 1, collar), Vector2i(mx, collar + 1), Vector2i(mx, collar + 2), Vector2i(mx - 1, collar + 1)]:
 			_paint(out, p.x, p.y, blood if (p.x + p.y) % 2 == 0 else blood_dk)
 	# --- blood soaked into the shirt front
-	if wounds.has("shirt_blood") and outfit != null and dir != "up":
+	if wounds.has("shirt_blood") and outfit != null:
 		var bx0 := (fx - front if side else cx + (_h(seed, 51) % 5) - 2)
+		if dir == "up": bx0 = W - 1 - bx0      # it soaked through: a stain on the back too
 		var by0 := collar + 1 + _h(seed, 61) % 2
-		var patch := [Vector2i(0, 0), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, -1), Vector2i(-1, 1), Vector2i(0, 2), Vector2i(1, 3)]
+		var patch := [Vector2i(0, 0), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, -1), Vector2i(-1, 1), Vector2i(2, 1), Vector2i(0, 2), Vector2i(1, 2), Vector2i(1, 3), Vector2i(0, 4)]
+		if dir == "up": patch = patch.slice(0, 7)
 		for i in patch.size():
 			var q: Vector2i = Vector2i(bx0, by0) + patch[i]
 			if _op(outfit, q.x, q.y) and out.get_pixel(q.x, q.y) == outfit.get_pixel(q.x, q.y):
 				_paint(out, q.x, q.y, blood if i < 3 or i == 5 else blood_dk)
 	# --- a gunshot that didn't put it down: a dark hole, blood round it and a run below; bigger exit wound behind
-	if wounds.has("gunshot"):
-		var gx := cx + (_h(seed, 71) % 5) - 2
+	for gk in ["gunshot", "gunshot2"]:
+		if not wounds.has(gk): continue
+		var gs := 0 if gk == "gunshot" else 40
+		var gx := cx + (_h(seed, 71 + gs) % 5) - 2
 		if side: gx = fx
 		if dir == "up": gx = W - 1 - gx
-		var gy := chest + (_h(seed, 73) % 2)
+		var gy := chest + (_h(seed, 73 + gs) % 2) + (2 if gs > 0 else 0)
 		if _op(out, gx, gy):
 			out.set_pixel(gx, gy, Color(HOLE))
 			if dir == "up": _paint(out, gx + 1, gy, Color(HOLE))
@@ -313,4 +354,114 @@ static func finish(out: Image, look: Dictionary, dir: String, masks: Dictionary)
 			out.set_pixel(p.x, p.y, Color(PUS[0]))
 			if skin_vis.call(p.x + 1, p.y): out.set_pixel(p.x + 1, p.y, Color(PUS[1]))
 			if i == 0: _paint(out, p.x, p.y + 1, Color(PUS[2]))
+	# --- arrows and bolts still stuck in it (Gore.stick, from a hit that didn't put it down)
+	var stuck: Array = look.get("stuck", []) if gore() != "off" else []
+	for i in stuck.size():
+		var bolt: bool = str(stuck[i]) == "bolt"
+		var ex := cx + (_h(seed, 301 + i) % 5) - 2
+		var ey := chest + (_h(seed, 311 + i) % 3)
+		var shaft := Color(WOOD[1] if bolt else WOOD[0])
+		if dir == "down":
+			_paint(out, ex, ey, Color(HOLE))
+			for k in (2 if bolt else 3):
+				_paint(out, ex - 1 - k, ey - 1 - k, shaft, false)
+			_paint(out, ex - (3 if bolt else 4), ey - (3 if bolt else 4), Color(WOOD[2] if bolt else WOOD[3]), false)
+			if not bolt: _paint(out, ex - 4, ey - 3, Color(WOOD[2]), false)
+		elif side:
+			var sx := _face_front(out, ey, cx, front)
+			for k in (2 if bolt else 3):
+				_paint(out, sx + front * (1 + k), ey - (1 if k == 2 else 0), shaft, false)
+			_paint(out, sx + front * (3 if bolt else 4), ey - 1, Color(WOOD[2] if bolt else WOOD[3]), false)
+		elif dir == "up" and not bolt:
+			_paint(out, W - 1 - ex, ey, Color("#9a9aa2"))      # the arrowhead poking out of its back
+	# --- posture: head sunk into the shoulders and pushed forward, arms reaching out in front
+	var pose: String = str(look.get("pose", ""))
+	if pose != "" and collar > 6 and not look.get("lying", false):
+		var head := out.get_region(Rect2i(0, 0, W, collar))
+		for y in collar:
+			for x in W: out.set_pixel(x, y, Color(0, 0, 0, 0))
+		out.blend_rect(head, Rect2i(0, 0, W, collar), Vector2i(front if side else 0, 1))
+		if pose == "reach" or pose == "reach1":
+			out = _reach(out, look, dir, masks, collar, cx, chest, front, wounds, pose == "reach1")
+	return out
+
+## Arms out in front, the way the infected come at you. Side on, the near arm is held out level at the shoulder
+## (its hand and forearm hanging at the side are taken away); from the front the arms come toward you, so the arms
+## at the sides go and two hands show in front of the chest; from behind only the upper arms show.
+## One-armed reach (reach1): only the right arm; a missing arm never reaches.
+static func _reach(out: Image, look: Dictionary, dir: String, masks: Dictionary, collar: int, cx: int, chest: int, front: int, wounds: Array, one: bool) -> Image:
+	var W := out.get_width()
+	var H := out.get_height()
+	var body: Image = masks.get("body")
+	var outfit: Image = masks.get("outfit")
+	var ol := Color(MiChars.OUTLINE[1])
+	var sleeve := Color("#4a4a5a")
+	if outfit != null and _op(outfit, cx, chest) and not MiChars._is_outline(outfit.get_pixel(cx, chest)): sleeve = outfit.get_pixel(cx, chest)
+	var skin := Color(str(look.get("skin", "#8fa58a")))
+	if body != null:
+		for y in range(6, collar):
+			if _op(body, cx, y) and not MiChars._is_outline(body.get_pixel(cx, y)):
+				skin = body.get_pixel(cx, y)
+				break
+	var has_r: bool = not wounds.has("no_arm_r")
+	var has_l: bool = not wounds.has("no_arm_l") and not one
+	var r := collar + 1
+	if dir == "left" or dir == "right":
+		var near_right: bool = dir == "right"
+		if not (has_r if near_right else has_l): return out
+		# take away the hand hanging at its side, filling the gap with the shirt behind it
+		if body != null:
+			var gone: Array = []
+			for y in range(collar + 1, mini(collar + 7, H)):
+				for x in W:
+					if _op(body, x, y) and out.get_pixel(x, y) == body.get_pixel(x, y) and not MiChars._is_outline(body.get_pixel(x, y)) and y > collar:
+						gone.append(Vector2i(x, y))
+			for p in gone:
+				var fill := Color(0, 0, 0, 0)
+				for dx in [-front, front, -2 * front, 2 * front]:
+					var q: Vector2i = Vector2i(p.x + dx, p.y)
+					if _op(out, q.x, q.y) and not gone.has(q) and not MiChars._is_outline(out.get_pixel(q.x, q.y)):
+						fill = out.get_pixel(q.x, q.y)
+						break
+				out.set_pixel(p.x, p.y, fill)
+		# a wider picture, so the arm can reach well out in front (drawn centred, so nothing else moves)
+		var wide := Image.create(W + 4, H, false, Image.FORMAT_RGBA8)
+		wide.blend_rect(out, Rect2i(0, 0, W, H), Vector2i(2, 0))
+		var W2 := W + 4
+		var xs := _face_front(wide, r, cx + 2, front) + front
+		var hand := skin.lightened(0.08)
+		for i in 6:
+			var x := xs + i * front
+			if x < 0 or x >= W2: break
+			var c := sleeve if i < 3 else hand
+			wide.set_pixel(x, r, c)
+			if i < 5: wide.set_pixel(x, r + 1, c.darkened(0.15) if i < 3 else hand.darkened(0.1))
+			_paint(wide, x, r - 1, ol, false) if not _op(wide, x, r - 1) or i > 0 else null
+			if i < 5: _paint(wide, x, r + 2, ol, false) if not _op(wide, x, r + 2) or i > 0 else null
+		var xe := xs + 6 * front
+		if xe >= 0 and xe < W2: wide.set_pixel(xe, r, ol)
+		var xe2 := xs + 5 * front
+		if xe2 >= 0 and xe2 < W2: wide.set_pixel(xe2, r + 1, ol)
+		return wide
+	# front and back: the character's right arm is on the viewer's left from the front, on the right from behind
+	var sides := []
+	if has_r: sides.append(dir == "down")
+	if has_l: sides.append(dir != "down")
+	for on_left in sides:
+		var x0 := 0 if on_left else 13
+		var x1 := 2 if on_left else W - 1
+		var from := collar + (1 if dir == "down" else 3)
+		for y in range(from, mini(collar + 6, H)):
+			for x in range(x0, x1 + 1):
+				out.set_pixel(x, y, Color(0, 0, 0, 0))
+			var edge := 3 if on_left else 12
+			if _op(out, edge, y): out.set_pixel(edge, y, ol)
+		if dir == "down":
+			# arms held straight out at you: no arms at the sides, the hands together in front of the chest
+			var hx := 3 if on_left else 11
+			for k in 2:
+				out.set_pixel(hx + k, r, skin.lightened(0.1))
+				out.set_pixel(hx + k, r + 1, skin.darkened(0.06))
+				out.set_pixel(hx + k, r + 2, ol)
+			out.set_pixel(hx + 2 if on_left else hx - 1, r + 1, skin.darkened(0.25))      # a finger curled in
 	return out

@@ -1402,7 +1402,8 @@ func hit_enemies_in_front(damage: int, knock: float) -> int:
 func kill_enemy(e: Dictionary) -> void:
 	var d: Dictionary = Data.enemies[e.type]
 	Game.enemies.erase(e)
-	burst(e.pos + Vector2(0, -8), Color("#7a8a70"), 12)
+	burst(e.pos + Vector2(0, -8), Gore.blood(e), 12)
+	Gore.on_kill(e)      # Dec 8: the body and a pool of blood stay a while
 	if e.has("radio_id"): Radio.on_kill(e, self)      # one of the radio's horde (Dec 2)
 	if d.get("nest", false):
 		nest_destroyed(e)

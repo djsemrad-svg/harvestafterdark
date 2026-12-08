@@ -143,7 +143,8 @@ static func zombie_pitch(e: Dictionary) -> float:
 	if not e.has("vp"): e.vp = randf_range(1.0 - ZPITCH_SPREAD, 1.0 + ZPITCH_SPREAD)
 	var t: String = str(e.get("type", ""))
 	var base: float = float(ZPITCH.get(t, 0.75 if t.begins_with("boss") else 1.0))
-	return base * float(e.vp)
+	var stage_v: float = float(ZombieDecay.VOICE[clampi(int(e.get("look", {}).get("rot", 1)), 0, 3)]) if e.get("look", {}).has("rot") else 1.0      # Dec 8
+	return base * float(e.vp) * stage_v
 func zombie(kind: String, at: Vector2, e := {}) -> bool:
 	var tiles: float = at.distance_to(Game.player.pos) / 16.0 if not Game.state.is_empty() else 0.0
 	if tiles > 14.0: return false

@@ -218,7 +218,9 @@ static func compose(look: Dictionary, dir: String, frame: int, anim := "walk", n
 		layers.append(["outfit", p.outfit])
 	if hat == null or "Beard" in str(p.acc) or "Glasses" in str(p.acc):
 		layers.append(["acc", p.acc])
-	var decay: bool = infected and look.has("rot")      # Dec 8 pilot: stages of decay and wounds (ZombieDecay)
+	var decay: bool = infected and (look.has("rot") or look.has("pose"))      # Dec 8 pilot: decay, wounds, posture (ZombieDecay)
+	var rotting: bool = infected and look.has("rot") and ZombieDecay.gore() != "off"
+	if infected and look.has("rot") and not rotting: skin = Color(str(look.get("skin_base", look.get("skin", "#8fa58a"))))
 	var masks := {}
 	for layer in layers:
 		if str(layer[1]) == "": continue
@@ -231,7 +233,7 @@ static func compose(look: Dictionary, dir: String, frame: int, anim := "walk", n
 		elif infected and layer[0] == "eyes":
 			fr = _tint(fr, eye_glow)
 		elif infected:
-			fr = ZombieDecay.cloth(fr, int(look.rot)) if decay else _dead(fr)
+			fr = ZombieDecay.cloth(fr, int(look.rot)) if rotting else _dead(fr)
 		elif look.get("grimy", false) and layer[0] in ["outfit", "hair", "acc", "wear"]:
 			fr = _grime(fr, layer[0] == "outfit")
 		if layer[0] == "hair" and hat != null:
@@ -242,7 +244,7 @@ static func compose(look: Dictionary, dir: String, frame: int, anim := "walk", n
 		out.blend_rect(fr, Rect2i(0, 0, 16, 32), Vector2i.ZERO)
 		if decay and layer[0] in ["body", "eyes", "outfit", "hair"]: masks[layer[0]] = fr
 	if hat != null:
-		out.blend_rect((ZombieDecay.cloth(hat, int(look.rot)) if decay else _dead(hat)) if infected else hat, Rect2i(0, 0, 16, 32), Vector2i.ZERO)
+		out.blend_rect((ZombieDecay.cloth(hat, int(look.rot)) if rotting else _dead(hat)) if infected else hat, Rect2i(0, 0, 16, 32), Vector2i.ZERO)
 	if decay:
 		out = ZombieDecay.finish(out, look, dir, masks)
 	return out
