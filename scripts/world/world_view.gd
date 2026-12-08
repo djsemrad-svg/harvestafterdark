@@ -638,6 +638,99 @@ const STAB_KEYS := {
 	"up": [[12, 24, -90], [12, 25, -90], [12, 26, -90], [12, 17, -90], [12, 18, -90], [12, 22, -90]],
 }
 
+# ---------------------------------------------------------------- melee motion classes (Dec 7, animation pass)
+## Every melee weapon moves to one of six motion classes, so a kitchen knife, a crowbar and a sledgehammer no
+## longer share one swing. The body still plays the generator's own hit or stab row (so every outfit, hair and
+## skin works), and the hand positions in the keys are the body's real hand pixels; what changes per class is
+## the weapon's angle through the swing, when each of the 6 frames shows, a second hand on two-handed weapons,
+## a lean of the whole body, and the motion trail. Damage, reach, cooldowns and the moment the hit lands
+## (45% into the swing, `World.update_player`) are untouched: every class shows its contact frame at that moment.
+##   knife    quick jab on the stab row, tiny draw-back (kitchen and combat knives, bayonet, Hush)
+##   thrust   two hands on the shaft, a long pull-back held, a lunge out and a slow recovery (spears, pitchfork, rake)
+##   light    a snappy one-handed chop: short wind-up, fast strike, small follow-through (cleaver, hatchets, kukri,
+##            claw hammer, frying pan, baton, ice axe, tire iron)
+##   medium   the full one-handed arc (machetes, katanas, crowbars, pipes, wrench, the club)
+##   bat      two hands, a big wind-up held a beat, a flat hard swing through (bats, golf club, hockey stick)
+##   heavy    two hands, raised high over the shoulder and held, a slam down past the ground line, a long recovery
+##            (sledgehammers, mauls, rebar club, fire axes, Headsman's Axe, shovel, Grave Digger, Shieldbreaker)
+const MOTION_OF := {
+	"kitchen_knife": "knife", "combat_knife": "knife", "honed_combat_knife": "knife", "bayonet": "knife", "hush": "knife",
+	"makeshift_spear": "thrust", "pitchfork": "thrust", "fishing_spear": "thrust", "garden_rake": "thrust",
+	"meat_cleaver": "light", "hatchet": "light", "balanced_hatchet": "light", "kukri": "light", "honed_kukri": "light",
+	"claw_hammer": "light", "frying_pan": "light", "police_baton": "light", "ice_axe": "light", "tire_iron": "light",
+	"baseball_bat": "bat", "weighted_baseball_bat": "bat", "barbed_wire_bat": "bat", "nail_bat": "bat", "golf_club": "bat",
+	"hockey_stick": "bat",
+	"sledgehammer": "heavy", "reinforced_sledgehammer": "heavy", "thunderclap": "heavy", "splitting_maul": "heavy",
+	"rebar_club": "heavy", "shieldbreaker": "heavy", "fire_axe": "heavy", "heavy_fire_axe": "heavy", "headsmans_axe": "heavy",
+	"shovel": "heavy", "grave_digger": "heavy",
+}
+## When each of the 6 frames starts, as a share of the swing. Frame 3 (contact) always starts at 0.45, when the hit lands.
+const MOTION_TIMES := {
+	"knife": [0.0, 0.12, 0.27, 0.45, 0.6, 0.76],
+	"thrust": [0.0, 0.1, 0.22, 0.45, 0.62, 0.8],
+	"light": [0.0, 0.15, 0.3, 0.45, 0.57, 0.72],
+	"medium": [0.0, 0.17, 0.33, 0.45, 0.58, 0.72],
+	"bat": [0.0, 0.11, 0.24, 0.45, 0.54, 0.68],
+	"heavy": [0.0, 0.08, 0.2, 0.45, 0.52, 0.66],
+}
+## The weapon's angle in each frame (degrees, 0 right, -90 up), facing right, down and up; left mirrors right.
+## Medium keeps the angles the game had before this pass (SLASH_KEYS).
+const MOTION_ANGLES := {
+	"light": {"right": [-95, -108, -120, -25, 10, 40], "down": [-62, -55, 20, 100, 115, 100], "up": [-62, -50, -75, -125, -140, -75]},
+	"bat": {"right": [-140, -160, -178, -8, 25, 60], "down": [-55, -35, -10, 115, 150, 125], "up": [-40, -20, -5, -130, -165, -75]},
+	"heavy": {"right": [-100, -112, -125, 15, 55, 65], "down": [-85, -90, -95, 60, 90, 95], "up": [-70, -50, -40, -100, -120, -80]},
+}
+## Two-handed classes: where the second hand sits, px along the weapon from the first (negative: behind it).
+const TWO_HAND := {"thrust": -5.0, "bat": 4.0, "heavy": 4.0}
+## Spears are held a third of the way up the shaft, so the butt shows behind the hands (share of the reach), and
+## the shaft slides through the hands: drawn back in the wind-up, driven out at contact (px along the shaft).
+const SHAFT_BACK := {"thrust": 0.32}
+const SHAFT_PUSH := {"thrust": [0, -2, -3, 6, 6, 2], "knife": [0, -1, -1, 2, 2, 0]}
+## A lean of the whole body (px along the way you face) in each frame: back in the wind-up, into the strike.
+const MOTION_LEAN := {
+	"knife": [0, 0, 0, 1, 1, 0], "thrust": [0, -1, -1, 2, 2, 1], "light": [0, 0, 0, 1, 0, 0],
+	"medium": [0, 0, -1, 1, 1, 0], "bat": [0, -1, -1, 1, 2, 1], "heavy": [0, -1, -2, 1, 2, 1],
+}
+
+func motion_of(wid: String) -> String:
+	if MOTION_OF.has(wid): return MOTION_OF[wid]
+	var wt: String = str(Data.weapons.get(wid, {}).get("type", ""))
+	if wt == "Heavy": return "heavy"
+	if wt == "Polearm": return "thrust"
+	return "knife" if is_stab(wid) else "medium"
+
+## Which of the 6 frames shows this far into the swing, for this class.
+func motion_frame(cls: String, pr: float) -> int:
+	var tt: Array = MOTION_TIMES.get(cls, MOTION_TIMES.medium)
+	var f := 0
+	for i in 6:
+		if pr >= float(tt[i]): f = i
+	return f
+
+## The keys for a class and facing: hand positions from the body's row, angles from the class.
+func motion_keys(cls: String, dir: String) -> Array:
+	var stab := cls in ["knife", "thrust"]
+	var base: Array = (STAB_KEYS if stab else SLASH_KEYS)[dir]
+	if not MOTION_ANGLES.has(cls): return base
+	var tab: Dictionary = MOTION_ANGLES[cls]
+	var angs: Array = tab["right"].map(func(a): return 180 - a) if dir == "left" else tab[dir]
+	var out := []
+	for i in 6: out.append([base[i][0], base[i][1], angs[i]])
+	return out
+
+## The body's lean this frame (the character, weapon and hands move together).
+func motion_lean(p: Dictionary) -> Vector2:
+	var sw = p.get("swing")
+	if sw == null or not sw.has("weapon") or not Data.weapons.has(sw.weapon) or sw.get("shove", false): return Vector2.ZERO
+	var wt: String = str(Data.weapons[sw.weapon].get("type", ""))
+	if wt in ["Fist", "Shield"] or SWEEPERS.has(str(sw.weapon)): return Vector2.ZERO
+	var cls := motion_of(str(sw.weapon))
+	var pr: float = clampf(float(sw.t) / maxf(float(sw.dur), 0.01), 0.0, 0.999)
+	var dv: Vector2 = {"up": Vector2(0, -1), "down": Vector2(0, 1), "left": Vector2(-1, 0), "right": Vector2(1, 0)}[p.dir]
+	return dv * float(MOTION_LEAN.get(cls, MOTION_LEAN.medium)[motion_frame(cls, pr)])
+
+var _mlean := Vector2.ZERO      # the lean for the swing being drawn this frame (set in _draw_player)
+
 ## Knives, the bayonet and spears thrust; swords, machetes, axes and clubs slash.
 func is_stab(wid: String) -> bool:
 	var wt: String = str(Data.weapons.get(wid, {}).get("type", ""))
@@ -645,46 +738,75 @@ func is_stab(wid: String) -> bool:
 
 func _draw_melee(p: Dictionary, wid: String, stab: bool, behind: bool) -> void:
 	var sw: Dictionary = p.swing
-	var keys: Array = (STAB_KEYS if stab else SLASH_KEYS)[p.dir]
+	var cls := motion_of(wid)
+	var keys: Array = motion_keys(cls, p.dir)
 	var pr: float = clampf(float(sw.t) / maxf(float(sw.dur), 0.01), 0.0, 0.999)
-	var f := int(pr * 6)
+	var f := motion_frame(cls, pr)
 	# facing away, the weapon is beyond you; facing you, it's raised behind your head only in the wind-up
-	var back: bool = p.dir == "up" or (p.dir == "down" and not stab and f <= 1)
+	var back: bool = p.dir == "up" or (p.dir == "down" and not stab and f <= (2 if cls in ["heavy", "bat"] else 1))
 	if back != behind: return
 	var ha: Dictionary = Art.held_axis(wid)
 	var tex: Texture2D = ha.get("tex", Art.get_icon(wid, int(sw.get("tier", 0))))
 	var grip: Vector2 = ha.grip if not ha.is_empty() else Vector2(2, 14)
 	var base: float = float(ha.angle) if not ha.is_empty() else -PI / 4
-	var tl: Vector2 = (p.pos + Vector2(-8, -31)).round()
+	var tl: Vector2 = (p.pos + _mlean + Vector2(-8, -31)).round()
 	var k: Array = keys[f]
 	var ang := deg_to_rad(float(k[2]))
 	# a picture pointing left would be upside down: mirror it across its own axis instead
 	var flip: bool = cos(ang) < -0.05
 	var hand := tl + Vector2(float(k[0]), float(k[1]))
-	# the smear: a pale arc swept by the head of the weapon from the last frame to this one, while striking
-	if not stab and f in [3, 4] and Game.settings.get("effects", true):
-		var pk: Array = keys[f - 1]
-		var reach := maxf(8.0, tex.get_width() - grip.x - 1.0)
-		var a0 := deg_to_rad(float(pk[2]))
-		var h0 := tl + Vector2(float(pk[0]), float(pk[1]))
-		var outer := PackedVector2Array(); var inner := PackedVector2Array()
-		for i in 9:
-			var q := i / 8.0
-			var ga := lerp_angle(a0, ang, q)
-			var gh := h0.lerp(hand, q)
-			outer.append(gh + Vector2.from_angle(ga) * reach)
-			inner.append(gh + Vector2.from_angle(ga) * reach * 0.55)
-		var al := 0.5 if f == 3 else 0.25
-		for i in 8:
-			var fade := al * (i + 1) / 8.0
-			draw_colored_polygon(PackedVector2Array([outer[i], outer[i + 1], inner[i + 1], inner[i]]), Color(1, 1, 1, fade * 0.5))
-			draw_line(outer[i], outer[i + 1], Color(1, 1, 1, fade), 1.0)
-	_draw_weapon_at(tex, grip, base, hand, ang, flip, Color.WHITE)
+	var reach := maxf(8.0, tex.get_width() - grip.x - 1.0)
+	var at := hand - Vector2.from_angle(ang) * (reach * float(SHAFT_BACK.get(cls, 0.0)) - float(SHAFT_PUSH.get(cls, [0, 0, 0, 0, 0, 0])[f]))
+	if Game.settings.get("effects", true):
+		_draw_motion_trail(cls, keys, f, tl, hand, ang, reach * (1.0 - float(SHAFT_BACK.get(cls, 0.0))) + float(SHAFT_PUSH.get(cls, [0, 0, 0, 0, 0, 0])[f]))
+	_draw_weapon_at(tex, grip, base, at, ang, flip, Color.WHITE)
 	var skin := Color(str(Game.state.character.look.get("skin", "#e8b48f")))
-	var hp: Vector2 = hand.round() + Vector2(-1, -1)
+	_draw_hand(hand, skin)
+	if TWO_HAND.has(cls):      # the second hand further up the handle
+		_draw_hand(hand + Vector2.from_angle(ang) * float(TWO_HAND[cls]), skin)
+
+## A 3 x 2 hand in the character's skin colour, with a shadow under it, over the weapon's grip.
+func _draw_hand(at: Vector2, skin: Color) -> void:
+	var hp: Vector2 = at.round() + Vector2(-1, -1)
 	draw_rect(Rect2(hp + Vector2(0, 2), Vector2(3, 1)), skin.darkened(0.45))
 	draw_rect(Rect2(hp, Vector2(3, 2)), skin)
 	draw_rect(Rect2(hp, Vector2(1, 1)), skin.lightened(0.15))
+
+## The motion trail, drawn whether the swing connects or not (the bright impact only comes with a hit, Combat.impact).
+## Slashes: a pale arc swept by the weapon's head from the last frame to this one, thin and short for light
+## weapons, wide and long for bats and heavies. Thrusts and knife jabs: straight speed lines behind the tip.
+func _draw_motion_trail(cls: String, keys: Array, f: int, tl: Vector2, hand: Vector2, ang: float, reach: float) -> void:
+	if cls in ["knife", "thrust"]:
+		if f != 3 and f != 4: return
+		var dirv := Vector2.from_angle(ang)
+		var tip := hand + dirv * reach
+		var n := 3 if cls == "thrust" else 1
+		var length := (14.0 if cls == "thrust" else 7.0) * (1.0 if f == 3 else 0.55)
+		for i in n:
+			var side := Vector2(-dirv.y, dirv.x) * float(i - (n - 1) / 2.0) * 2.0
+			var a0 := tip - dirv * (length + 2.0) + side
+			var a1 := tip - dirv * 2.0 + side
+			draw_line(a0, a1, Color(1, 1, 1, (0.55 if f == 3 else 0.3) * (1.0 if i == (n - 1) / 2 else 0.6)), 1.0)
+		return
+	var frames: Array = {"light": [3], "medium": [3, 4], "bat": [3, 4], "heavy": [3, 4, 5]}.get(cls, [3, 4])
+	if not frames.has(f): return
+	var pk: Array = keys[f - 1]
+	var a0 := deg_to_rad(float(pk[2]))
+	var h0 := tl + Vector2(float(pk[0]), float(pk[1]))
+	var inner_k: float = {"light": 0.7, "medium": 0.55, "bat": 0.4, "heavy": 0.35}.get(cls, 0.55)
+	var al: float = {"light": 0.4, "medium": 0.5, "bat": 0.6, "heavy": 0.65}.get(cls, 0.5) * (1.0 if f == 3 else (0.5 if f == 4 else 0.25))
+	var tint := Color(1, 0.96, 0.86) if cls in ["bat", "heavy"] else Color(1, 1, 1)
+	var outer := PackedVector2Array(); var inner := PackedVector2Array()
+	for i in 9:
+		var q := i / 8.0
+		var ga := lerp_angle(a0, ang, q)
+		var gh := h0.lerp(hand, q)
+		outer.append(gh + Vector2.from_angle(ga) * reach)
+		inner.append(gh + Vector2.from_angle(ga) * reach * inner_k)
+	for i in 8:
+		var fade := al * (i + 1) / 8.0
+		draw_colored_polygon(PackedVector2Array([outer[i], outer[i + 1], inner[i + 1], inner[i]]), Color(tint.r, tint.g, tint.b, fade * 0.5))
+		draw_line(outer[i], outer[i + 1], Color(tint.r, tint.g, tint.b, fade), 1.0 if cls != "heavy" else 2.0)
 
 ## A shield is shoved straight out the way you face, held upright (Dec 2), not swung like a club.
 func _draw_shield_push(p: Dictionary, wid: String, behind: bool) -> void:
@@ -1173,6 +1295,8 @@ func player_anim(p: Dictionary) -> Array:
 			var wt: String = str(Data.weapons[sw.weapon].get("type", ""))
 			if is_stab(sw.weapon): kind = "stab"
 			elif wt == "Fist": kind = "punch"
+			if kind != "punch" and wt != "Shield" and not SWEEPERS.has(str(sw.weapon)):
+				return [kind, motion_frame(motion_of(str(sw.weapon)), pr)]      # Dec 7: the class's timing
 		return [kind, int(pr * 6)]
 	var fsh = Game.fishing
 	if fsh != null and MiChars.farm_frames("fish_idle") > 0:      # Dec 2: the Modern Farm farmer's fishing poses
@@ -1298,6 +1422,8 @@ func _draw_player() -> void:
 	var lean := Vector2.ZERO
 	if gun != null and absf(cos(aim_a)) > 0.5 and not p.get("moving", false):
 		lean.x = signf(cos(aim_a)) * (1.0 if float(p.get("recoil", 0.0)) < 0.5 else -1.0)
+	_mlean = motion_lean(p)      # Dec 7: back into the wind-up, into the strike (body, weapon and hands together)
+	lean += _mlean
 	if p.get("crouching", false):
 		_shadow(p.pos, 10)
 		if gun != null and gun_behind:

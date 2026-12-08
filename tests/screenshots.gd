@@ -1459,6 +1459,97 @@ func _ready() -> void:
 		await shot("90_animals")
 		get_tree().quit()
 		return
+	if only == "animhit":
+		# Dec 7 (animation pass): a real swing at a training target, filmed in slow motion: once in reach (a hit:
+		# impact sparks, dust, freeze) and once out of reach (a miss: the trail only). Env AG_WEAPONS.
+		main.ui.close_all()
+		Game.state.weather = "sun"
+		Game.state.time = 640
+		Game.change_map("residential", 40, 24, "down", {"silent": true})
+		var wids: Array = OS.get_environment("AG_WEAPONS").split(",") if OS.get_environment("AG_WEAPONS") != "" else ["sledgehammer", "baseball_bat", "kitchen_knife"]
+		main.world.view.snap_camera()
+		for wid in wids:
+			for mode in ["hit", "miss"]:
+				Game.enemies.clear()
+				Game.particles.clear()
+				Game.player.dir = "right"
+				var pt: Vector2i = main.world.player_tile()
+				var e: Dictionary = main.world.spawn_enemy("brute", pt.x + (2 if mode == "hit" else 5), pt.y)
+				e.hp = 99999.0; e.max_hp = 99999.0
+				e.pos = Game.player.pos + Vector2(22 if mode == "hit" else 70, 0)
+				e.state = "stun"; e.stun = 99.0
+				var stack := {"id": wid, "qty": 1}
+				Engine.time_scale = 0.2
+				main.world.cb.melee(stack, Data.weapons[wid])
+				var i := 0
+				while (Game.player.swing != null or i < 40) and i < 70:
+					e.pos = Game.player.pos + Vector2(22 if mode == "hit" else 70, 0)
+					e.state = "stun"; e.stun = 99.0
+					await RenderingServer.frame_post_draw
+					var img := get_viewport().get_texture().get_image()
+					img.get_region(Rect2i(600, 270, 300, 200)).save_png(out + "ah_%s_%s_%02d.png" % [wid, mode, i])
+					i += 1
+				Engine.time_scale = 1.0
+		return
+	if only == "hitrow":
+		# Dec 7: the generator's hit and stab rows for the player's look, each direction, 8x (for designing keys)
+		var look: Dictionary = Game.state.character.look
+		for anim in ["hit", "stab"]:
+			var sheet := Image.create(6 * 18, 4 * 34, false, Image.FORMAT_RGBA8)
+			sheet.fill(Color("#7aa060"))
+			var row := 0
+			for d in ["right", "down", "left", "up"]:
+				for f in 6:
+					var im: Image = MiChars.compose(look, d, f, anim)
+					if im != null: sheet.blend_rect(im, Rect2i(0, 0, 16, 32), Vector2i(f * 18 + 1, row * 34 + 1))
+				row += 1
+			sheet.resize(sheet.get_width() * 8, sheet.get_height() * 8, Image.INTERPOLATE_NEAREST)
+			sheet.save_png(out + "row_%s.png" % anim)
+		return
+	if only == "animgif":
+		# Dec 7 (animation pass): frames of melee swings for before/after GIFs. Env AG_WEAPONS (ids), AG_LOOKS (0-2),
+		# AG_STEPS (frames per swing). The clock is stopped (time_scale 0) and the swing time set for each frame, so
+		# both builds are filmed at the same moments. Saves ag_<weapon>_<look>_<dir>_<i>.png (crops round the player).
+		main.ui.close_all()
+		Game.state.weather = "sun"
+		Game.state.time = 640
+		Game.change_map("residential", 40, 24, "down", {"silent": true})
+		Game.enemies.clear()
+		var base_look: Dictionary = Game.state.character.look.duplicate(true)
+		var looks := [base_look]
+		var ks_h: Array = MiChars.keys("hair"); var ks_o: Array = MiChars.keys("outfit"); var ks_a: Array = MiChars.keys("acc")
+		var lb: Dictionary = base_look.duplicate(true); lb.skin = "#8d5524"
+		if ks_h.size() > 40: lb.mi_hair = ks_h[40]
+		if ks_o.size() > 30: lb.mi_outfit = ks_o[30]
+		var lc: Dictionary = base_look.duplicate(true); lc.skin = "#f6d7c3"
+		if ks_h.size() > 120: lc.mi_hair = ks_h[120]
+		if ks_o.size() > 60: lc.mi_outfit = ks_o[60]
+		if ks_a.size() > 5: lc.mi_acc = ks_a[5]
+		looks.append_array([lb, lc])
+		var wids: Array = OS.get_environment("AG_WEAPONS").split(",") if OS.get_environment("AG_WEAPONS") != "" else ["kitchen_knife", "crowbar", "baseball_bat", "sledgehammer", "makeshift_spear", "machete"]
+		var look_ids: Array = OS.get_environment("AG_LOOKS").split(",") if OS.get_environment("AG_LOOKS") != "" else ["0"]
+		var steps := int(OS.get_environment("AG_STEPS")) if OS.get_environment("AG_STEPS") != "" else 18
+		var dur := 0.3
+		main.world.view.snap_camera()
+		for li in look_ids:
+			Game.state.character.look = looks[int(li)]
+			for wid in wids:
+				var wd: Dictionary = Data.weapons.get(wid, {})
+				dur = clampf(main.world.cb.cooldown(wd) * 0.8, 0.16, 0.34) if not wd.is_empty() else 0.3
+				for d in ["right", "down", "left", "up"]:
+					Game.player.dir = d
+					Engine.time_scale = 0.0
+					for i in steps:
+						Game.player.swing = {"t": dur * (float(i) + 0.5) / float(steps), "dur": dur, "weapon": wid, "tool": "club", "tier": 0, "applied": true, "apply": func(): pass}
+						main.world.view._pose_prev = {}      # time is stopped: the 0.09 s pose blend would never fade
+						await RenderingServer.frame_post_draw
+						await RenderingServer.frame_post_draw
+						var img := get_viewport().get_texture().get_image()
+						img.get_region(Rect2i(624, 300, 192, 168)).save_png(out + "ag_%s_%s_%s_%02d.png" % [wid, li, d, i])
+					Game.player.swing = null
+					Engine.time_scale = 1.0
+		Game.state.character.look = base_look
+		return
 	if only == "hollow":
 		# Dec 7: Cedar Hollow: the way in, the grove in summer and autumn, the camp, the bridge and meadow
 		main.ui.close_all()

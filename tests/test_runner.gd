@@ -5925,6 +5925,35 @@ func run_melee() -> void:
 	# melee weapons: knives and spears thrust, the rest slash, on the body's own 6 hit or stab frames
 	var G = Game
 	start("adventure", 2)
+	# Dec 7 (animation pass): every melee weapon has a motion class; every class shows its contact frame exactly
+	# when the hit lands (45% in, World.update_player) and stays there until it's struck; the keys keep the body's
+	# own hand positions; two-handed classes get a second hand; the body pose and the weapon use the same frame
+	var MV = W.view
+	var mc_bad := []
+	var mc_counts := {}
+	for w in Arsenal.DB.WEAPONS:
+		if str(w.get("category", "")) != "Melee" or str(w.get("type", "")) in ["Fist", "Shield", "Power Tool"] or MV.SWEEPERS.has(w.id): continue
+		var c: String = MV.motion_of(w.id)
+		mc_counts[c] = mc_counts.get(c, 0) + 1
+		if not MV.MOTION_TIMES.has(c): mc_bad.append(w.id)
+	var mc_timing := true
+	var mc_keys := true
+	for c in MV.MOTION_TIMES:
+		if MV.motion_frame(c, 0.449) > 2 or MV.motion_frame(c, 0.45) != 3 or MV.motion_frame(c, 0.999) != 5: mc_timing = false
+		for d in ["right", "left", "up", "down"]:
+			var mks: Array = MV.motion_keys(c, d)
+			var mbase: Array = (MV.STAB_KEYS if c in ["knife", "thrust"] else MV.SLASH_KEYS)[d]
+			if mks.size() != 6: mc_keys = false; continue
+			for i in 6:
+				if int(mks[i][0]) != int(mbase[i][0]) or int(mks[i][1]) != int(mbase[i][1]): mc_keys = false
+	G.player.dir = "right"
+	G.player.swing = {"t": 0.3 * 0.47, "dur": 0.3, "weapon": "sledgehammer", "tool": "club", "tier": 0, "applied": true, "apply": func(): pass}
+	var mc_pa: Array = MV.player_anim(G.player)
+	var mc_lean: Vector2 = MV.motion_lean(G.player)
+	G.player.swing = null
+	check("Melee motion classes (Dec 7): every melee weapon has one (%s); contact shows when the hit lands; keys keep the body's hands; body and weapon share the frame; heavies lean in" % [mc_counts],
+		mc_bad.is_empty() and mc_counts.size() == 6 and mc_timing and mc_keys and str(mc_pa[0]) == "hit" and int(mc_pa[1]) == 3 and mc_lean.x > 0 and MV.TWO_HAND.has("heavy"),
+		"bad=%s timing=%s keys=%s pose=%s lean=%s" % [mc_bad, mc_timing, mc_keys, mc_pa, mc_lean])
 	# Nov 23: item pack pictures. Every melee weapon has a held picture with its grip near the bottom left and
 	# its tip up and to the right; every bow has hand points on its grip and an arrow tip ahead of it
 	var axis_ok := true

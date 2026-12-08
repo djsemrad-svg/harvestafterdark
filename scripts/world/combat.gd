@@ -155,14 +155,24 @@ func _melee_hit(s: Dictionary, wd: Dictionary) -> void:
 	if not targets.is_empty():
 		Game.wear_item(s, 1)
 		alert(p.pos, float(wd.noise) * Balance.weapons.melee_noise_tiles * 16.0)
-		impact(targets[0].pos + Vector2(0, -12) - dirv * 4.0, dirv, float(wd.damage))
+		var cls: String = w.view.motion_of(str(s.id)) if w != null and w.view != null else ""
+		impact(targets[0].pos + Vector2(0, -12) - dirv * 4.0, dirv, float(wd.damage), cls, targets[0].pos)
 
 ## A melee hit that connects: a brief freeze (longer for heavy weapons), sparks flying off the way you swung,
 ## and a little shake for the big ones. Purely for feel; nothing about the hit changes.
-func impact(at: Vector2, dirv: Vector2, dmg: float) -> void:
+## Dec 7 (animation pass): two-handed bats and heavies hold the freeze a moment longer and kick up a puff of dust
+## at the target's feet; a heavy one always shakes the screen a little. Only ever called for a hit that connected.
+func impact(at: Vector2, dirv: Vector2, dmg: float, cls := "", feet := Vector2.INF) -> void:
 	Game.hitstop = clampf(0.03 + dmg / 900.0, 0.03, 0.09)
+	if cls == "heavy": Game.hitstop = maxf(Game.hitstop, 0.07)
+	elif cls == "bat": Game.hitstop = maxf(Game.hitstop, 0.05)
 	if not Game.settings.get("effects", true): return
-	if dmg >= 40: Game.shake = maxf(Game.shake, 0.12)
+	if dmg >= 40 or cls == "heavy": Game.shake = maxf(Game.shake, 0.12)
+	if cls in ["heavy", "bat"] and feet != Vector2.INF:
+		for i in (8 if cls == "heavy" else 5):
+			var a := randf_range(-PI, 0.0) if i % 2 else randf_range(0.0, PI)
+			Game.particles.append({"pos": feet + Vector2(cos(a) * 3.0, -1), "vel": Vector2(cos(a) * randf_range(25, 45), -randf_range(4, 14)),
+				"t": randf_range(0.18, 0.3), "color": Color(0.78, 0.7, 0.58, 0.75), "g": 30.0})
 	for i in 6 + int(dmg / 12.0):
 		var v := dirv.rotated(randf_range(-1.1, 1.1)) * randf_range(50, 130) + Vector2(0, -20)
 		Game.particles.append({"pos": at, "vel": v, "t": randf_range(0.1, 0.22), "color": Color(1, 0.95, 0.7) if i % 3 else Color(1, 0.7, 0.3), "g": 120.0})
