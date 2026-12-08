@@ -841,7 +841,7 @@ func _ready() -> void:
 		rngw.seed = 7
 		var base: Dictionary = Infected.make_look("shambler", rngw)
 		base.shirt = "#7a8ea0"; base.face = "Plain"; base.shirt_style = "T-Shirt"; base.hair_style = "Short"
-		for wk in ["mouth_blood", "shirt_blood", "gunshot", "stab", "bite", "pus", "holes", "no_arm_r", "no_eye_l"]:
+		for wk in ["teeth", "mouth_blood", "shirt_blood", "gunshot", "stab", "bite", "pus", "holes", "no_arm_r", "no_eye_l"]:
 			for s in [0, 2, 3]:
 				var lw: Dictionary = base.duplicate(true)
 				ZombieDecay.roll(lw, rngw, s)

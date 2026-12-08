@@ -22,12 +22,13 @@ const BLOOD := [["#b3322b", "#741b1a"], ["#93302a", "#5f1c19"], ["#6e3022", "#4a
 const PUS := ["#eee4b4", "#b9a84c", "#8f9a3c"]      # cream blister, yellow rim, green weep (not the eyes' yellow)
 const BONE := ["#ddd5bd", "#a9a088"]
 const HOLE := "#24191c"
+const TEETH := ["#e2d394", "#b9a45e", "#2b1719"]      # Dec 8 (Daniel): lips rotted away, bare yellowed teeth: tooth, shadowed tooth, gum
 const SOCKET := "#150d11"
 ## chance of each wound by stage
 const WOUNDS := {
 	"mouth_blood": [0.75, 0.45, 0.25, 0.1], "shirt_blood": [0.65, 0.45, 0.3, 0.15], "gunshot": [0.3, 0.25, 0.2, 0.15],
 	"stab": [0.2, 0.2, 0.15, 0.1], "bite": [0.5, 0.35, 0.2, 0.1], "pus": [0.0, 0.15, 0.55, 0.45],
-	"holes": [0.1, 0.35, 0.75, 0.95], "no_arm": [0.0, 0.05, 0.12, 0.25], "no_eye": [0.0, 0.07, 0.15, 0.3]}
+	"holes": [0.1, 0.35, 0.75, 0.95], "teeth": [0.0, 0.15, 0.4, 0.6], "no_arm": [0.0, 0.05, 0.12, 0.25], "no_eye": [0.0, 0.07, 0.15, 0.3]}
 
 static func _h(seed: int, salt: int) -> int:
 	return absi(hash(seed * 7919 + salt * 104729))
@@ -73,6 +74,12 @@ static func cloth(fr: Image, stage: int) -> Image:
 			var g := c.get_luminance()
 			fr.set_pixel(x, y, Color(lerpf(c.r, g, f) * dk, lerpf(c.g, g, f) * (dk + 0.02), lerpf(c.b, g, f) * (dk - 0.04), c.a))
 	return fr
+
+## Side on: the last face pixel toward the way it faces on this row (the tip of the face).
+static func _face_front(out: Image, y: int, cx: int, front: int) -> int:
+	var x := cx
+	while _op(out, x + front, y) and not MiChars._is_outline(out.get_pixel(x + front, y)): x += front
+	return x
 
 static func _op(im: Image, x: int, y: int) -> bool:
 	return x >= 0 and y >= 0 and x < im.get_width() and y < im.get_height() and im.get_pixel(x, y).a > 0.5
@@ -226,14 +233,28 @@ static func finish(out: Image, look: Dictionary, dir: String, masks: Dictionary)
 					var y := hy + dy
 					if (dx < 0 or dy < 0 or dx >= size or dy >= size) and _op(outfit, x, y) and out.get_pixel(x, y) == outfit.get_pixel(x, y) and _h(seed, x + y * 17) % 2 == 0:
 						_paint(out, x, y, out.get_pixel(x, y).darkened(0.3))
+	# --- no lips left: a grin of bare yellow teeth in dark gums, the jaw hanging open over the chin line (front and
+	# side; nothing from behind). The mouth row is the one just under the eyes.
+	if wounds.has("teeth") and not eye_px.is_empty() and dir != "up":
+		var ty: int = eye_px.map(func(v): return v.y).max() + 1
+		var tx := _face_front(out, ty, cx, front) if side else cx
+		var upper: Array = [[-2, 2], [-1, 0], [0, 1], [1, 0], [2, 2]] if not side else [[0, 0], [-front, 1], [-front * 2, 2]]
+		var lower: Array = [[-1, 1], [0, 2], [1, 1]] if not side else [[0, 1], [-front, 2]]
+		for t in upper:
+			var x: int = tx + int(t[0])
+			if _op(out, x, ty) and not eye_px.has(Vector2i(x, ty)): out.set_pixel(x, ty, Color(TEETH[int(t[1])]))
+		for t in lower:
+			var x: int = tx + int(t[0])
+			if _op(out, x, ty + 1): out.set_pixel(x, ty + 1, Color(TEETH[int(t[1])]))
 	# --- blood round the mouth and down the chin (it fed recently)
 	if wounds.has("mouth_blood") and not eye_px.is_empty() and dir != "up":
 		var ey: int = eye_px.map(func(v): return v.y).max()
-		var mx: int = fx if side else cx
-		if side: mx = fx + front
-		for p in [Vector2i(mx - 1, ey + 2), Vector2i(mx, ey + 2), Vector2i(mx + 1, ey + 2), Vector2i(mx, ey + 3), Vector2i(mx - 1, ey + 3)]:
-			if _op(out, p.x, p.y) and not MiChars._is_outline(out.get_pixel(p.x, p.y)) and (eye_px.is_empty() or not eye_px.has(p)):
-				out.set_pixel(p.x, p.y, blood if p.y == ey + 2 else blood_dk)
+		var mx: int = _face_front(out, ey + 1, cx, front) - front if side else cx
+		var teeth: bool = wounds.has("teeth")
+		for p in [Vector2i(mx - 1, ey + 1), Vector2i(mx, ey + 1), Vector2i(mx + 1, ey + 1)]:
+			if teeth and absi(p.x - mx) <= 1 and not side: continue      # the teeth stay bare; blood at the corners only
+			if _op(out, p.x, p.y) and not MiChars._is_outline(out.get_pixel(p.x, p.y)) and not eye_px.has(p):
+				out.set_pixel(p.x, p.y, blood)
 		for p in [Vector2i(mx, collar), Vector2i(mx - 1, collar), Vector2i(mx + 1, collar), Vector2i(mx, collar + 1), Vector2i(mx, collar + 2), Vector2i(mx - 1, collar + 1)]:
 			_paint(out, p.x, p.y, blood if (p.x + p.y) % 2 == 0 else blood_dk)
 	# --- blood soaked into the shirt front
