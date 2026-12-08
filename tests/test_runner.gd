@@ -4153,7 +4153,9 @@ func run_dec8() -> void:
 	var screamer: Dictionary = W.spawn_enemy("screamer", 0, 0)
 	var sh1: Dictionary = W.spawn_enemy("shambler", 0, 0)
 	var sh2: Dictionary = W.spawn_enemy("shambler", 0, 0)
-	for e0 in [brute, screamer, sh1, sh2]: e0.pos = G.player.pos + Vector2(20, 0)
+	for e0 in [brute, screamer, sh1, sh2]:
+		e0.pos = G.player.pos + Vector2(20, 0)
+		e0.look.erase("rot")      # the stage's own pitch (run_decay) is left out here
 	var pb: float = Sfx.zombie_pitch(brute)
 	var ps: float = Sfx.zombie_pitch(screamer)
 	var p1: float = Sfx.zombie_pitch(sh1)
