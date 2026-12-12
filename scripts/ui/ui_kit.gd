@@ -554,9 +554,11 @@ static func slot(stack, on_click = null, tier := 0, selected := false, locked :=
 			b.add_child(fg)
 		if Data.weapons.has(stack.id):
 			var wd: Dictionary = Data.weapons[stack.id]
-			if int(wd.mag) > 1 and wd.mode in ["shoot", "throw", "saw"]:
-				# rounds loaded: crisp 7 px digits on a dark tab in the top-right corner (amber, red when empty)
-				var rounds := int(Game.mag_of(stack))
+			var takes_ammo: bool = not Arsenal.ammo_ids(wd).is_empty()
+			if (int(wd.mag) > 1 or takes_ammo) and wd.mode in ["shoot", "throw", "saw"]:
+				# what it can still fire (Dec 12: loaded plus the ammo you carry for it, shared by every weapon that uses
+				# it): crisp 7 px digits on a dark tab in the top-right corner (amber, red when empty)
+				var rounds := Game.ammo_total(stack) if takes_ammo else int(Game.mag_of(stack))
 				var txt := str(rounds)
 				var tw: float = ui_font().get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs(7)).x
 				var tab := ColorRect.new()

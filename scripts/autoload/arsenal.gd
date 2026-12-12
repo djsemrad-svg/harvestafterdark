@@ -261,9 +261,14 @@ static func gear_desc(g: Dictionary) -> String:
 	if g.flavor != "": t += g.flavor
 	return t.strip_edges()
 
+## Fuel a chainsaw takes (Dec 12: it only took Gasoline, so Diesel did nothing).
+const SAW_FUELS := ["gasoline", "diesel", "biofuel"]
+
 static func ammo_ids(w: Dictionary) -> Array:
 	var a: String = w.get("ammo", "")
 	if a == "": return []
+	if str(w.get("mode", "")) == "saw":
+		return SAW_FUELS.filter(func(f): return Data.items.has(f))
 	return a.split("|")
 
 ## Loot for a container with these place tags. Returns [[id, qty], ...].

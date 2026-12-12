@@ -3002,6 +3002,18 @@ func _tab_inventory() -> Control:
 		row.add_child(K.pic("pack_%d" % clampi((st.inventory.size() - 24) / 12, 0, 5), 12))
 	row.add_child(K.label("%d / %d slots used%s" % [st.inventory.filter(func(x): return x != null).size(), st.inventory.size(), "" if nt.is_empty() else " · Hal can enlarge it to %d" % int(nt.size)], 6, K.INK_SOFT))
 	left.add_child(row)
+	# Adventure Mode: the ammo pouch (ammo takes no pack slot; Dec 12)
+	if str(st.get("mode", "")) == "adventure":
+		var pouch := K.hbox(2)
+		pouch.add_child(K.label("Ammo pouch:", 6, K.INK_SOFT))
+		var ids: Array = st.get("ammo_pool", {}).keys().filter(func(a): return int(st.ammo_pool[a]) > 0 and Data.items.has(a))
+		ids.sort()
+		for a in ids:
+			var ps := K.slot({"id": a, "qty": int(st.ammo_pool[a])}, func(_b): pass, 0, false, false, 16)
+			ps.tooltip_text = "%s: %d (every weapon that takes it reloads from here)" % [Data.items[a].name, int(st.ammo_pool[a])]
+			pouch.add_child(ps)
+		if ids.is_empty(): pouch.add_child(K.label("empty. Ammo you pick up goes here, not in your pack.", 6, K.INK_SOFT))
+		left.add_child(pouch)
 	var eq := K.row_box()
 	var eh := K.hbox(6)
 	var face := K.icon(Art.get_char(st.character.look, "down", 0), 16)
@@ -3158,6 +3170,11 @@ func gear_info(s: Dictionary) -> String:
 			var an: Array = Arsenal.ammo_ids(w).map(func(a): return Data.items[a].name)
 			extra.append("Ammo: " + " or ".join(an))
 		if int(w.mag) > 1: extra.append("Loaded %d/%d" % [int(Game.mag_of(s)), int(w.mag)])
+		if w.ammo != "" and s != null:
+			var carried := 0
+			for a in Arsenal.ammo_ids(w): carried += Game.count_item(a)
+			var where := "in your ammo pouch" if Game.pooled(Arsenal.ammo_ids(w)[0]) else "in your pack"
+			extra.append(("%d can%s %s (each fills the tank)" if w.mode == "saw" else "%d more %s") % ([carried, "" if carried == 1 else "s", where] if w.mode == "saw" else [carried, where]))
 		if float(w.reload) > 0: extra.append("Reload %ss" % str(w.reload))
 		t += " · ".join(extra) + "\n"
 	else:

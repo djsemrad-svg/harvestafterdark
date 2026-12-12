@@ -1334,6 +1334,8 @@ func run_all() -> void:
 	run_dec7c()
 	run_hollow()
 	run_hollowfix()
+	run_ammo2()
+	run_dumpobjs()
 	run_dec8()
 	await run_tutorial()
 	run_decay()
@@ -4312,6 +4314,79 @@ func run_hollowfix() -> void:
 	terrain_on = false
 	check("Waterfalls (Dec 8): in Cedar Hollow they pour into the river; elsewhere into a pond, not a 3 by 2 puddle",
 		fbad.is_empty() and hollow_falls >= 4, "hollow falls=%d %s" % [hollow_falls, fbad.slice(0, 6)])
+
+## Dec 12 (Daniel): ammo. Adventure Mode: picked-up ammo takes no pack slot and goes into an ammo pouch; Survivor Mode:
+## it stays in the pack. Every weapon shows loaded + carried, two weapons on the same ammo share it, and any fuel fills
+## a chainsaw.
+func run_ammo2() -> void:
+	var G = Game
+	start("adventure", 2)
+	at("town", 20, 22, "right")
+	G.enemies.clear()
+	G.add_item("ammo_9mm", 30)
+	var in_pack: bool = G.inv().any(func(x): return x != null and x.id == "ammo_9mm")
+	check("Ammo (Dec 12): in Adventure Mode picked-up ammo takes no pack slot and goes into the ammo pouch",
+		not in_pack and G.count_item("ammo_9mm") == 30 and G.pool_count("ammo_9mm") == 30, "pack=%s pool=%d" % [in_pack, G.pool_count("ammo_9mm")])
+	G.add_item("pistol_9mm", 1); G.add_item("compact_smg", 1)
+	var smg = null
+	for x in G.inv():
+		if x != null and x.id == "compact_smg": smg = x
+	smg.mag = 0.0
+	select("pistol_9mm")
+	var pistol = G.selected_stack(); pistol.mag = 1.0
+	var smg_before: int = G.ammo_total(smg)
+	G.player.cd = 0.0
+	W.cb.attack(pistol, false)      # last round: it reloads from the pouch by itself
+	tick(4000)
+	var reloaded: bool = G.mag_of(pistol) >= 1.0
+	var smg_after: int = G.ammo_total(smg)
+	check("Ammo (Dec 12): an empty gun reloads by itself from the pouch, and a second gun on the same rounds shows the same pouch going down",
+		reloaded and smg_after < smg_before and smg_after == G.count_item("ammo_9mm"), "reloaded=%s smg %d -> %d pouch=%d" % [reloaded, smg_before, smg_after, G.count_item("ammo_9mm")])
+	# a chainsaw out of fuel refills from Diesel too
+	G.add_item("chainsaw", 1); G.add_item("diesel", 1)
+	select("chainsaw")
+	var saw = G.selected_stack(); saw.mag = 0.0
+	G.player.cd = 0.0
+	W.cb.attack(saw, false)
+	tick(5000)
+	check("Ammo (Dec 12): a chainsaw out of fuel refills from any fuel can (Diesel too)", G.mag_of(saw) >= 99.0 and G.count_item("diesel") == 0,
+		"mag=%s diesel=%d" % [G.mag_of(saw), G.count_item("diesel")])
+	# older Adventure saves: ammo in the pack moves into the pouch
+	G.state.inventory[5] = {"id": "buckshot", "qty": 12}
+	G.pool_ammo()
+	check("Ammo (Dec 12): ammo already in the pack (older saves, chests) moves into the pouch", G.state.inventory[5] == null and G.pool_count("buckshot") == 12)
+	# Survivor Mode: ammo stays in the pack, and the gun's count includes it
+	start("survivor", 2)
+	at("town", 20, 22, "right")
+	G.enemies.clear()
+	G.add_item("ammo_9mm", 20)
+	G.add_item("pistol_9mm", 1)
+	select("pistol_9mm")
+	var p2 = G.selected_stack(); p2.mag = 5.0
+	var in_pack2: bool = G.inv().any(func(x): return x != null and x.id == "ammo_9mm")
+	check("Ammo (Dec 12): in Survivor Mode ammo takes pack room, and the gun shows loaded plus carried", in_pack2 and G.ammo_total(p2) == 25 and G.pool_count("ammo_9mm") == 0,
+		"pack=%s total=%d" % [in_pack2, G.ammo_total(p2)])
+
+## Writes /tmp/objdump.json: every object type, whether it has a picture file, and how often each is on the maps.
+func run_dumpobjs() -> void:
+	if OS.get_environment("DUMP_OBJS") == "": return
+	start("adventure", 2)
+	var used := {}
+	for id in Game.maps:
+		for o in Game.maps[id].objects.values():
+			if o is Dictionary and o.has("type"):
+				var t := str(o.type)
+				if not used.has(t): used[t] = {}
+				used[t][id] = int(used[t].get(id, 0)) + 1
+	var out := {}
+	for t in Data.obj_defs:
+		var d: Dictionary = Data.obj_defs[t]
+		out[t] = {"png": FileAccess.file_exists("res://art/objects/%s.png" % t) or FileAccess.file_exists("res://art/objects/%s_summer.png" % t) or FileAccess.file_exists("res://art/objects/%s_0.png" % t) or FileAccess.file_exists("res://art/objects/%s_c0.png" % t),
+			"district": d.get("district_art", false), "generic": d.get("generic", false), "shape": str(d.get("shape", "")), "name": str(d.get("name", t)), "used": used.get(t, {})}
+	var f := FileAccess.open("/tmp/objdump.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify(out))
+	f.close()
+	check("dumped objects", true)
 
 func run_dec8() -> void:
 	var G = Game

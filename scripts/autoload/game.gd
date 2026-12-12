@@ -167,7 +167,7 @@ func selected_stack():
 func count_item(id: String) -> int:
 	if sandbox_on() and is_ammo(id):
 		return 999       # the sandbox never runs out of ammo
-	var n := 0
+	var n := pool_count(id)
 	for s in inv():
 		if s != null and s.id == id:
 			n += int(s.qty)
@@ -185,7 +185,7 @@ func matches(spec: String, id: String) -> bool:
 	return spec == id
 
 func count_match(spec: String) -> int:
-	var n := 0
+	var n := pool_count(spec)
 	for s in inv():
 		if s != null and matches(spec, s.id):
 			n += int(s.qty)
@@ -283,6 +283,11 @@ func quick_stack(box: Array) -> int:
 
 ## Uses up items, Normal quality first, then Silver, then Gold.
 func consume_match(spec: String, qty: int) -> bool:
+	if pooled(spec):      # Adventure Mode ammo: from the ammo pouch first
+		var have: int = mini(qty, pool_count(spec))
+		if have > 0:
+			state.ammo_pool[spec] = pool_count(spec) - have
+			qty -= have
 	var list := inv()
 	for ql in 3:
 		for i in list.size():
@@ -330,6 +335,14 @@ func add_item(id: String, qty: int, opts := {}) -> int:
 	if not Data.items.has(id):
 		push_warning("Unknown item " + id)
 		return qty
+	if pooled(id) and not opts.has("list") and qty > 0:
+		# Adventure Mode: ammo goes into the ammo pouch, not a pack slot (Dec 12, Daniel)
+		if not state.has("ammo_pool"): state.ammo_pool = {}
+		state.ammo_pool[id] = pool_count(id) + qty
+		mark_discovered(id)
+		if not opts.get("silent", false):
+			toast("+%d %s" % [qty, Data.items[id].name], id)
+		return 0
 	if id == "conspiracy_note" and not opts.has("list") and state.has("stats"):
 		state.stats.notes = int(state.stats.get("notes", 0)) + qty
 	if Stones.is_stone(id) and not opts.get("no_src", false):
@@ -1131,6 +1144,7 @@ func start_session() -> void:
 		npcs[id] = {"id": id, "map": "", "pos": Vector2.ZERO, "dir": "down", "path": null, "entry": null, "frame": 0, "walk_t": 0.0}
 	enemies = []; particles = []; floaters = []; projectiles = []; arcs = []; bombs = []; fires = []
 	fishing = null; charge = null; paused = false; clock_acc = 0.0; mountain_night_spawned = false
+	pool_ammo()      # Adventure Mode: ammo in the pack moves to the ammo pouch (older saves too)
 	screen = "game"
 	change_map("house", 2, 4, "down", {"silent": true})
 	sync_npcs()
@@ -1144,6 +1158,45 @@ func start_session() -> void:
 ## True while you're in the hidden weapons sandbox (see Sandbox).
 func sandbox_on() -> bool:
 	return not state.is_empty() and state.get("sandbox", false)
+
+# ---------------------------------------------------------------- ammo (Dec 12, Daniel: "we need to decide how picked
+# up ammo attaches itself to the weapon in hand")
+# Adventure Mode: ammo takes no pack slot. It goes into an ammo pouch (state.ammo_pool), one count per ammo type.
+# Survivor Mode: ammo stays in the pack and takes room. Either way every weapon that uses a type shows (loaded + what you
+# carry) and reloads by itself from it, so two guns using the same rounds share them.
+const POOL_SKIP := ["stone"]      # slingshot stones are a building material too: they stay in the pack
+
+## True when this item goes into the ammo pouch instead of the pack.
+func pooled(id: String) -> bool:
+	return not state.is_empty() and str(state.get("mode", "")) == "adventure" and not sandbox_on() \
+		and is_ammo(id) and not POOL_SKIP.has(id)
+
+func pool_count(id: String) -> int:
+	if state.is_empty() or not state.has("ammo_pool"): return 0
+	return int(state.ammo_pool.get(id, 0))
+
+## Moves any ammo sitting in the pack into the pouch (Adventure Mode). Run on load and now and then while playing,
+## so ammo taken out of a chest ends up there too.
+func pool_ammo() -> void:
+	if state.is_empty() or str(state.get("mode", "")) != "adventure" or sandbox_on(): return
+	var list := inv()
+	for i in list.size():
+		var s = list[i]
+		if s != null and pooled(str(s.id)):
+			if not state.has("ammo_pool"): state.ammo_pool = {}
+			state.ammo_pool[s.id] = pool_count(str(s.id)) + int(s.qty)
+			list[i] = null
+
+## What a weapon can still fire: rounds loaded plus everything carried that it takes (for a chainsaw, each can is a
+## full tank).
+func ammo_total(s: Dictionary) -> int:
+	if not Data.weapons.has(str(s.id)): return 0
+	var wd: Dictionary = Data.weapons[s.id]
+	var n := int(mag_of(s))
+	for a in Arsenal.ammo_ids(wd):
+		var c := count_item(a)
+		n += c * int(wd.mag) if wd.mode == "saw" else c
+	return n
 
 var _ammo_ids := {}
 func is_ammo(id: String) -> bool:
@@ -1319,6 +1372,7 @@ func tick10() -> void:
 	expire_buffs()
 	FirstWeek.check_reward()
 	conditions_tick10()
+	pool_ammo()      # ammo taken out of a chest ends up in the pouch (Adventure Mode)
 	check_achievements()
 	if state.get("frost_night", false) and int(state.time) >= 1080 and int(state.flags.get("frost_warned", -1)) != int(state.day):
 		state.flags.frost_warned = int(state.day)
