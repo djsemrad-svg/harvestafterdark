@@ -49,7 +49,13 @@ const FIXED := {"town": [[6, 74, 12, 3, "stone", "steps"], [24, 74, 12, 3, "ston
 ## How often the way up is a steep trail instead of steps, and how often a cliff gets a waterfall (one per map)
 const TRAIL := {"earth": 0.5, "turf": 0.5, "stone": 0.2, "boulder": 0.0}
 const FALL_CHANCE := 0.9      # Dec 7: was 0.65 (Daniel wants waterfalls); new maps only, old worlds keep their land
-const FALLS_MAX := {"riverlands": 2, "mountain": 2, "hollow": 2, "coast": 1}      # Dec 7: the wild places can have two
+const FALLS_MAX := {}      # (Dec 12, 14:21: none; was {"riverlands": 2, "mountain": 2, "hollow": 2, "coast": 1})
+## Dec 12, 14:21 (Daniel: "I'm not really sure I see the point of the plateau ... It honestly feels like we added a
+## waterfall just to add a waterfall. ... If any of the in-game waterfalls don't follow natural logic or cant be adapted
+## to appear so, I'd say we remove them"): no surface waterfalls for now (FALLS_MAX and WATER_FALLS empty). They come back
+## where water already runs: a river or creek dropping over the edge of higher ground, or a drain pipe into the river.
+## Mine waterfalls (a spring out of the rock) stay. Older worlds: every fall is taken off its cliff, and Cedar Hollow's
+## land (whose only cliff was the waterfall's) is planned again (terrain._falls5).
 ## Dec 12, 10:05 (Daniel: "the source of the water should be much larger and so should the body of water it falls
 ## into. It may not make sense to have the waterfall on the homestead"): waterfalls only in the wild (FALLS_MAX),
 ## never on the farm or in town and the districts; only on big cliffs (FALL_MIN w x h), and each of those maps first
@@ -61,7 +67,7 @@ const FALL_RISE := [12, 16, 7, 9]
 ## placed. Have it fall into a larger body of water."): these maps first look along their river or lake for a cliff
 ## whose waterfall drops straight into it (how many), and their other cliffs get no waterfall. Everywhere else a
 ## waterfall that can't reach water ends in a proper pond (POND) instead of a 3 x 2 puddle.
-const WATER_FALLS := {"hollow": 2, "riverlands": 1}      # Dec 12: the Riverlands' falls drop into its lake or river
+const WATER_FALLS := {}      # (Dec 12, 14:21: none; was {"hollow": 2, "riverlands": 1})
 const POND := [7, 3]
 ## Dec 12 (Daniel: waterfalls need "common sense": "a substantial body of water" feeding each one, and it falls "into a
 ## substantial body of water"): the plunge pond is the biggest of these that fits, and the pond on top feeding the
@@ -83,6 +89,16 @@ static func setup(maps: Dictionary) -> void:
 	if not Game.state.terrain.get("_boulder", false):     # boulder rises came later: wild maps get them once (not your farm)
 		Game.state.terrain.erase("riverlands"); Game.state.terrain.erase("mountain")
 		Game.state.terrain["_boulder"] = true
+	if not Game.state.terrain.get("_falls5", false):      # Dec 12, 14:21: no surface waterfalls
+		for id in Game.state.terrain.keys():
+			if not (Game.state.terrain[id] is Array): continue
+			for q in Game.state.terrain[id]:
+				if not (q is Dictionary) or int(q.get("fall", -1)) < 0: continue
+				q.fall = -1
+				for kk in ["pond", "pw", "ph", "po", "into"]: q.erase(kk)
+		Game.state.terrain.erase("hollow")
+		for kk in ["_falls2", "_falls3", "_falls4"]: Game.state.terrain[kk] = true
+		Game.state.terrain["_falls5"] = true
 	if not Game.state.terrain.get("_falls3", false):      # Dec 12: no falls on the farm or in town; bigger lakes
 		for id in Game.state.terrain:
 			if not (Game.state.terrain[id] is Array): continue

@@ -242,6 +242,9 @@ func _draw() -> void:
 					draw_texture(Art.shore_tile(int(sc[0]), str(sc[1]), season, v % 4 if t == "water" else v), pos)
 				else:
 					draw_texture(Art.get_tile(t, season, v, (wf + v) % 4 if t == "water" else 0), pos)
+			if t == "grass" and m.outdoor:
+				var gd: Array = _grass_detail(m, x, y)
+				if not gd.is_empty(): draw_texture(Art.grass_detail(int(gd[0]), int(gd[1]), season, str(gd[2])), pos)
 			if m.mine and t.begins_with("mfloor") and m.tile_at(x, y - 1).begins_with("mwall"):
 				for i in 4: draw_rect(Rect2(pos + Vector2(0, i), Vector2(16, 1)), Color(0, 0, 0, 0.34 - i * 0.08))
 			if t == "road" or t == "dirt" or t == "sand":
@@ -490,6 +493,49 @@ func _shore_case(m: GameMap, x: int, y: int, t: String) -> Array:
 					if int(lands[k]) > best: best = int(lands[k]); bt = k
 			res = [pat, bt]
 	_shore[kk] = res
+	return res
+
+## Dec 12, 14:21: the grass detail for a tile (Art.grass_detail): [shade corners, bare corners, bare ground type] or [].
+## Two slow value-noise fields seeded by the map: shade (patches every few tiles) and bare (rare rounded patches of
+## dirt, or sand on the coast). No bare ground in town (it's kept), on tilled soil, round doors and warps, or under
+## steps and cliff pieces. Worked out once per tile and kept.
+var _gdet := {}
+var _gdet_map: GameMap = null
+func _gn(x: float, y: float, salt: int) -> float:
+	var ix := int(floor(x)); var iy := int(floor(y))
+	var fx := x - ix; var fy := y - iy
+	fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy)
+	var a := Art.hash2(ix, iy, salt); var b := Art.hash2(ix + 1, iy, salt)
+	var c := Art.hash2(ix, iy + 1, salt); var d := Art.hash2(ix + 1, iy + 1, salt)
+	return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
+func _grass_detail(m: GameMap, x: int, y: int) -> Array:
+	if _gdet_map != m:
+		_gdet_map = m
+		_gdet = {}
+	var kk := y * m.w + x
+	if _gdet.has(kk): return _gdet[kk]
+	var salt := (hash(m.id) & 0xffff)
+	var sh := 0; var bs := 0
+	var bare_ok := m.id != "town" and not m.soil.has(GameMap.k(x, y)) and not m.tov.has(GameMap.k(x, y))
+	for wp in m.warps:
+		if absi(x - int(wp.x)) <= 2 and absi(y - int(wp.y)) <= 2: bare_ok = false
+	for c in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+		var cx := float(x + c.x); var cy := float(y + c.y)
+		var sv := 0.65 * _gn(cx / 5.0, cy / 5.0, salt + 11) + 0.35 * _gn(cx / 2.3, cy / 2.3, salt + 12)
+		var bv := 0.7 * _gn(cx / 4.0, cy / 4.0, salt + 21) + 0.3 * _gn(cx / 1.7, cy / 1.7, salt + 22)
+		sh = sh * 10 + clampi(int(sv * 10.0), 0, 9)
+		bs = bs * 10 + (clampi(int((bv - 0.22) * 14.0), 0, 9) if bare_ok else 0)
+	var res := []
+	var any_shade := false
+	for i in 4:
+		var d := sh / int(pow(10, 3 - i)) % 10
+		if d >= 6 or d <= 2: any_shade = true
+	var any_bare := false
+	for i in 4:
+		if bs / int(pow(10, 3 - i)) % 10 >= 7: any_bare = true
+	if any_shade or any_bare:
+		res = [sh, bs if any_bare else 0, "sand" if m.id == Coast.OUT.id else "dirt"]
+	_gdet[kk] = res
 	return res
 
 ## A tile with a cliff face, steps, a trail or a waterfall on it (lips round a rise's top and a fall's foam are fine).
@@ -870,7 +916,7 @@ func _draw_folk_gun(f: Dictionary) -> void:
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 
 ## Fences placed by the map makers that join up like the ones you build.
-const JOINED_FIXTURES := ["rail_fence", "salvage_wall", "post_fence", "palisade"]
+const JOINED_FIXTURES := ["rail_fence", "salvage_wall", "post_fence", "palisade", "yard_fence"]
 
 ## Objects with frames: [frame count, seconds a frame]
 const ANIMATED := {"sea_buoy_0": [8, 0.17], "sea_buoy_1": [8, 0.17], "sea_buoy_2": [8, 0.17], "mine_lamp": [4, 0.22], "camp_bonfire": [6, 0.12], "camp_cookpot": [6, 0.12], "laundry_line": [6, 0.2], "laundry_line_2": [6, 0.2],

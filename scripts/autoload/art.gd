@@ -266,6 +266,37 @@ func shore_tile(pattern: int, base_type: String, season: String, v: int) -> Imag
 				elif side: out.set_pixel(px, py, Color("369ab0"))
 		return out)
 
+## Dec 12, 14:21 (Daniel: "the grass looks pretty uniform everywhere. I love the patches of sand/dirt"): soft darker
+## and lighter patches over the grass and the odd rounded patch of bare ground, laid over one grass tile. shade and
+## bare are the four corner values (nw, ne, sw, se; 0-9 each) of two slow noise fields (WorldView._grass_detail);
+## inside the tile they're blended, so patches run smoothly from tile to tile. Edges are dithered like LimeZu's.
+## bare_type: the ground that shows through (dirt, or sand near the sea). Clear where nothing changes.
+func grass_detail(shade: int, bare: int, season: String, bare_type: String) -> ImageTexture:
+	return cached("gd|%d|%d|%s|%s" % [shade, bare, season, bare_type], func():
+		var out := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+		var sv := [float(shade / 1000), float(shade / 100 % 10), float(shade / 10 % 10), float(shade % 10)]
+		var bv := [float(bare / 1000), float(bare / 100 % 10), float(bare / 10 % 10), float(bare % 10)]
+		var dirt: Image = get_tile(bare_type, season, 0, 0).get_image()
+		dirt.convert(Image.FORMAT_RGBA8)
+		var snow := season == "winter"
+		var dark := Color(0.08, 0.19, 0.11, 0.3) if not snow else Color(0.5, 0.6, 0.75, 0.16)
+		var light := Color(0.9, 1.0, 0.55, 0.11) if not snow else Color(1, 1, 1, 0.12)
+		for py in 16:
+			for px in 16:
+				var fx := (px + 0.5) / 16.0; var fy := (py + 0.5) / 16.0
+				var s_: float = (sv[0] * (1 - fx) + sv[1] * fx) * (1 - fy) + (sv[2] * (1 - fx) + sv[3] * fx) * fy
+				var b_: float = (bv[0] * (1 - fx) + bv[1] * fx) * (1 - fy) + (bv[2] * (1 - fx) + bv[3] * fx) * fy
+				var chk := (px + py) % 2 == 0
+				if not snow and (b_ > 7.4 or (b_ > 7.0 and chk)):
+					var dc := dirt.get_pixel(px, py)
+					var rim := b_ < 7.7
+					out.set_pixel(px, py, Color(dc.r * (0.86 if rim else 1.0), dc.g * (0.84 if rim else 1.0), dc.b * (0.8 if rim else 1.0), 1.0))
+				elif s_ > 6.2 or (s_ > 5.8 and chk):
+					out.set_pixel(px, py, dark)
+				elif s_ < 2.6 or (s_ < 3.0 and chk):
+					out.set_pixel(px, py, light)
+		return out)
+
 ## Detailed grass: soft light and dark patches, clumps of blades with bright tips.
 func _grass_hd(season: String, v: int) -> Image:
 	var x := img(16, 16)

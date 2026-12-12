@@ -2669,6 +2669,35 @@ func _ready() -> void:
 			await shot("riverpost_%d_%s" % [int(r.x), str(RiverPosts.layout_of(r).kind)])
 		get_tree().quit()
 		return
+	if only == "tour":
+		# Dec 12: a grid of views over one map (env TOUR_MAP, default town); TOUR_ONE=x,y for a single view
+		main.ui.close_all()
+		main.ui.visible = false
+		Game.state.flags.tut_done = true
+		Game.state.time = 720; Game.state.weather = "sun"
+		var mid := OS.get_environment("TOUR_MAP") if OS.get_environment("TOUR_MAP") != "" else "town"
+		if mid in ["residential", "industrial", "riverlands", "coast"]: Game.unlock_region(mid, true)
+		Game.change_map(mid, 5, 5, "down", {"silent": true})
+		var mm: GameMap = Game.map
+		print("TOUR %s %dx%d" % [mid, mm.w, mm.h])
+		var spots := []
+		if OS.get_environment("TOUR_ONE") != "":
+			var p: PackedStringArray = OS.get_environment("TOUR_ONE").split(",")
+			spots.append(Vector2i(int(p[0]), int(p[1])))
+		else:
+			for gy in range(8, mm.h, 16):
+				for gx in range(14, mm.w, 28): spots.append(Vector2i(gx, gy))
+		for sp in spots:
+			Game.enemies.clear()
+			Game.player.pos = Vector2(sp.x * 16 + 8, sp.y * 16 + 8)
+			main.world.view.snap_camera()
+			await frames(8)
+			if Game.map.id != mid:      # walked onto a door: back out and skip it
+				Game.change_map(mid, 5, 5, "down", {"silent": true})
+				continue
+			await shot("tour_%s_%03d_%03d" % [mid, sp.y, sp.x])
+		get_tree().quit()
+		return
 	if only == "dec12b":
 		# Dec 12 10:04: the town camper, car wrecks of every kind, the scrapyard, Gull Point's rocks, buoys and plants,
 		# and the new rounded shorelines (town river, Riverlands lake)

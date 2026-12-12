@@ -91,6 +91,16 @@ const PROPS := {
 	"picture_frame": {"solid": false},
 	"microwave": {"solid": true},
 	"planter": {"solid": true},
+	# Dec 12 (Daniel: "a planned, lived-in town"): LimeZu yard fences, bins, flower boxes and yard things (TownDress)
+	"yard_fence": {"solid": true, "text": "A front-yard fence, paint flaking. Someone still keeps the gate latched."},
+	"street_bin": {"solid": true, "w": 2, "text": "Two wheelie bins, lids down. Nobody collects them any more; the family burns what they can."},
+	"flower_box": {"solid": true, "w": 2, "text": "A flower box, watered every morning by whoever keeps the shop."},
+	"clothesline": {"solid": false, "w": 4, "text": "Washing on the line. It smells of woodsmoke and river water."},
+	"trampoline": {"solid": true, "w": 3, "h": 2, "text": "A trampoline. The kids aren't allowed past the fence, so this is the whole world for now."},
+	"yard_rocker": {"solid": true, "w": 3, "text": "A rocking toy, faded by the sun."},
+	"basketball_net": {"solid": true, "text": "A basketball hoop. The net's been mended with fishing line."},
+	"toy_house": {"solid": true, "w": 4, "h": 2, "text": "A playhouse with a hand-lettered sign: \"NO GROWNUPS. NO ZOMBIES.\""},
+	"picnic_table": {"solid": true, "w": 2, "text": "A picnic table. Supper's eaten out here when the weather's kind."},
 }
 
 ## Things that hang on the back wall: their letters turn the floor under them into wall.
@@ -368,6 +378,9 @@ static func register(d) -> void:
 		if c.has("h"): od.h = c.h
 		d.obj_defs[t] = od
 	for t in PROPS:
+		# Dec 12: town pieces whose LimeZu picture isn't in yet aren't things yet (TownDress leaves them out)
+		if t in ["street_bin", "flower_box", "clothesline", "trampoline", "yard_rocker", "basketball_net", "toy_house", "picnic_table"] \
+				and not ResourceLoader.exists("res://art/objects/%s.png" % t) and not ResourceLoader.exists("res://art/objects/%s_0.png" % t): continue
 		var od2: Dictionary = PROPS[t].duplicate()
 		od2.fixture = true
 		od2.district_art = true

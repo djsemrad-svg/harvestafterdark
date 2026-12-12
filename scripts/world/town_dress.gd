@@ -48,12 +48,13 @@ const OPEN := 540      # 9 am
 const CLOSE := 1140    # 7 pm
 
 static var _spots := {}
+static var _spot_core := {}      # Dec 12: the spots themselves and the tiles touching them (fences keep off these)
 
 static func dress(m: GameMap) -> void:
 	if m.id != "town":
 		return
 	_npc_spots()
-	m.layout = "town_v5"      # v2 front walks and thinner planting (Nov 21); v3 flower boxes on the square (Nov 22); v4 woodpiles by the watch fires (Dec 2); v5 lawns on the square (Dec 7)
+	m.layout = "town_v6"      # v2 front walks and thinner planting (Nov 21); v3 flower boxes on the square (Nov 22); v4 woodpiles by the watch fires (Dec 2); v5 lawns on the square (Dec 7); v6 a planned town: sidewalks, street trees and lamps, fenced yards, greens (Dec 12)
 	var r := RandomNumberGenerator.new()
 	r.seed = 0x7a11d5
 	_walls(m)
@@ -63,13 +64,16 @@ static func dress(m: GameMap) -> void:
 		var st := _home(m, str(h[0]), int(h[1]), int(h[2]), str(h[3]), i)
 		if not st.is_empty(): homes.append(st)
 	_walks(m)
+	_tidy(m)                 # Dec 12: no more trees and weeds dotted about at random inside the wall
+	_sidewalks(m)
 	for st in homes:
 		_yard(m, st, r)
 	_square(m)
 	_survival(m)
 	_lawns(m, r)
 	_gardens(m, r)
-	_sprinkle(m, r)
+	_street(m)
+	_greens(m)
 
 ## ---------------------------------------------------------------- the wall
 static func _walls(m: GameMap) -> void:
@@ -151,17 +155,217 @@ static func home_rooms(maps: Dictionary) -> void:
 static func resident(idx: int) -> Array:
 	return RESIDENTS[idx] if idx >= 0 and idx < RESIDENTS.size() else ["Someone", ["Hello."]]
 
+## Dec 12 (Daniel: "a planned, lived-in town"; reference picture 22): each home gets a front yard behind a LimeZu
+## fence (a style per house) from its front corners down to a row short of the sidewalk, open where the front walk
+## goes through; where homes stand too close for that, a fence along the front only. Inside: flowers along the
+## front, the wheelie bins by a corner and, for some families, something they use; a mailbox by the gate.
+## Pieces whose pictures aren't in yet (bins, toys) are left out until they are.
+const YARD_THINGS := {2: ["clothesline", 4, 1], 5: ["picnic_table", 2, 1], 7: ["trampoline", 3, 2], 8: ["basketball_net", 1, 1],
+	9: ["clothesline", 4, 1], 0: ["picnic_table", 2, 1], 4: ["yard_rocker", 3, 1]}
 static func _yard(m: GameMap, st: Dictionary, r: RandomNumberGenerator) -> void:
 	var x := int(st.x); var w := int(st.w); var dx := int(st.door_x); var by := int(st.get("step_y", int(st.door_y) + 1)) - 1
-	# the yard: a mailbox by the path, flowers along the front, sometimes a shed round the side
-	if not _prop(m, dx + 3, by + 1, "mailbox"): _prop(m, dx - 2, by + 1, "mailbox")
-	var fl := "flower_bed" if r.randf() < 0.5 else "flower_patch"
-	if not _prop(m, dx - 4, by + 1, fl, 2): _prop(m, x + w, by, fl, 2)
-	_prop(m, dx + 5, by + 1, "hedge", 2)
-	if r.randf() < 0.6:
+	var top := maxi(int(st.y) + int(st.h), by + 1)      # first row of open ground in front of the house
+	var x0 := x - 1; var x1 := x + w
+	var style := int(st.get("idx", 0)) % 4
+	var depth := 0      # how deep the yard can go: up to 4 rows, a row short of a sidewalk or road
+	for d in range(1, 5):
+		var ok := true
+		for xx in range(x0, x1 + 1):
+			var t := str(m.tile_at(xx, top + d))
+			if t == "road" or (t == "pave" and _by_road(m, xx, top + d)) or t == "water" or not m.in_bounds(xx, top + d + 1): ok = false
+		if not ok: break
+		depth = d
+	var fenced := false
+	var fd := depth
+	while fd >= 2 and not fenced:
+		var line := []
+		for yy in range(top - 1, top + fd + 1):
+			line.append(Vector2i(x0, yy)); line.append(Vector2i(x1, yy))
+		for xx in range(x0 + 1, x1):
+			line.append(Vector2i(xx, top + fd))
+		var blocked := 0
+		var put := []
+		for t in line:
+			var tt := str(m.tile_at(t.x, t.y))
+			if tt == "pave" or tt == "road": continue      # the front walk: the gate
+			if tt != "grass" or not _fence_ok(m, t, st): blocked += 1; continue
+			put.append(t)
+		if blocked == 0 and put.size() >= 6:
+			for t in put:
+				_clear(m, t.x, t.y, 1, 1, true)
+				m.add_obj(t.x, t.y, "yard_fence", {"v": style})
+			fenced = true
+			depth = fd
+		else:
+			fd -= 1
+	if not fenced:      # homes stand close: a fence along the front only, with its gate at the walk
+		for fd2 in [2, 1]:
+			if fd2 > depth: continue
+			var row := []
+			var bad := false
+			for xx in range(x0, x1 + 1):
+				var t := Vector2i(xx, top + fd2)
+				var tt := str(m.tile_at(t.x, t.y))
+				if tt == "pave" or tt == "road": continue
+				if tt != "grass" or not _fence_ok(m, t, st): bad = true; break
+				row.append(t)
+			if bad or row.size() < 4: continue
+			for t in row:
+				_clear(m, t.x, t.y, 1, 1, true)
+				m.add_obj(t.x, t.y, "yard_fence", {"v": style})
+			fenced = true
+			depth = fd2
+			break
+	# a mailbox by the gate (outside the fence when there is one)
+	var my := top + depth + 1 if fenced else by + 1
+	var mb := false
+	for c in [Vector2i(dx + 2, my), Vector2i(dx - 1, my), Vector2i(dx + 2, my - 1), Vector2i(dx - 1, my - 1), Vector2i(dx + 3, by + 1), Vector2i(dx - 2, by + 1)]:
+		if _prop(m, c.x, c.y, "mailbox"): mb = true; break
+	if not mb: _prop_near(m, dx + 2, by + 2, "mailbox", 1, 1, false, 3)
+	# flowers along the front of the house, clear of the steps
+	for fx in [x, x + w - 2]:
+		if fx + 1 < dx - 1 or fx > dx + 2:
+			_prop(m, fx, top, "flower_bed" if r.randf() < 0.6 else "flower_patch", 2)
+	# the bins by a front corner
+	if Art.override("objects/street_bin_0.png") != null:
+		if not _prop(m, x1 - 2, top + (1 if depth >= 2 else 0), "street_bin", 2):
+			_prop(m, x0 + 1, top + (1 if depth >= 2 else 0), "street_bin", 2)
+	# something the family uses
+	var idx := int(st.get("idx", -1))
+	if YARD_THINGS.has(idx) and Art.override("objects/%s.png" % str(YARD_THINGS[idx][0])) != null:
+		var th: Array = YARD_THINGS[idx]
+		for c in [Vector2i(x0 + 1, top + depth - int(th[2])), Vector2i(x1 - int(th[1]), top + depth - int(th[2])), Vector2i(x1 + 2, top - 2), Vector2i(x0 - int(th[1]) - 1, top - 2)]:
+			if c.x + int(th[1]) > dx - 1 and c.x <= dx + 2 and c.y >= top: continue      # never across the front walk
+			if _prop(m, c.x, c.y, str(th[0]), int(th[1]), int(th[2])): break
+	if not fenced and r.randf() < 0.5:
 		_prop(m, x + w + 1, by - 1, "garden_shed", 3, 2)
-	elif r.randf() < 0.7:
-		_prop(m, x - 2, by, "topiary")
+
+## A tile in a sidewalk: paving with a road beside it.
+static func _by_road(m: GameMap, x: int, y: int) -> bool:
+	for d in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]:
+		if str(m.tile_at(x + d.x, y + d.y)) == "road": return true
+	return false
+
+## Where a yard fence may stand: open grass (wild things may go), not in a building or near another one, not on a
+## door step, a warp, a neighbour's spot or anything already there.
+static func _fence_ok(m: GameMap, t: Vector2i, own: Dictionary) -> bool:
+	if not m.in_bounds(t.x, t.y) or t.x < 2 or t.x > m.w - 3 or t.y < 2: return false
+	for st in m.structures:
+		if t.x >= int(st.x) and t.x < int(st.x) + int(st.w) and t.y >= int(st.y) and t.y < int(st.y) + int(st.h): return false
+		if st != own and t.x >= int(st.x) - 1 and t.x <= int(st.x) + int(st.w) and t.y >= int(st.y) and t.y <= int(st.y) + int(st.h) + 2: return false
+	if _door_step(m, t.x, t.y) or _spot_core.has(t): return false
+	for wp in m.warps:
+		if t.x >= int(wp.x) - 1 and t.x <= int(wp.x) + int(wp.get("w", 1)) and t.y >= int(wp.y) - 1 and t.y <= int(wp.y) + int(wp.get("h", 1)) + 2: return false
+	var o = m.objects.get(GameMap.k(t.x, t.y))
+	if o == null: return true
+	var ot := str(o.type)
+	if ot == "part":
+		var parent = m.objects.get(str(o.of))
+		ot = str(parent.type) if parent != null else "part"
+	return NATURE.has(ot) or CLUTTER.has(ot)
+
+## ---------------------------------------------------------------- tidy town, sidewalks, the street (Dec 12)
+## Inside the wall nothing grows at random any more: trees and weeds go, except a belt of woods along the wall
+## itself and down by the river; street trees, yard planting, greens and lawns are planted on purpose.
+static func _tidy(m: GameMap) -> void:
+	for kk in m.objects.keys():
+		var o = m.objects.get(kk)
+		if not (o is Dictionary) or not NATURE.has(str(o.type)): continue
+		var x := int(o.x); var y := int(o.y)
+		if x <= 4 or x >= m.w - 5 or y <= 4 or y >= 61: continue
+		m.remove_obj(x, y)
+
+## A paved sidewalk, one tile wide, along both sides of every road in town (the curb is drawn where they meet).
+static func _sidewalks(m: GameMap) -> void:
+	var walk := []
+	for y in range(2, m.h - 2):
+		for x in range(2, m.w - 2):
+			if str(m.tile_at(x, y)) != "grass" or not _by_road(m, x, y) or _in_building(m, x, y): continue
+			var o = m.objects.get(GameMap.k(x, y))
+			if o != null and not NATURE.has(str(o.type)) and not CLUTTER.has(str(o.type)): continue
+			walk.append(Vector2i(x, y))
+	for t in walk:
+		_clear(m, t.x, t.y, 1, 1, true)
+		m.set_tile(t.x, t.y, "pave")
+
+static func _in_building(m: GameMap, x: int, y: int) -> bool:
+	for st in m.structures:
+		if x >= int(st.x) and x < int(st.x) + int(st.w) and y >= int(st.y) and y < int(st.y) + int(st.h): return true
+	return false
+
+## Along the sidewalks, at a steady beat: a street lamp every 12 tiles, a street tree on the grass behind the
+## sidewalk halfway between, a fire hydrant every other block; outside every shop flower boxes either side of the
+## door and a bench (with the bins beside it once their picture is in).
+static func _street(m: GameMap) -> void:
+	for y in range(3, m.h - 3):
+		for x in range(3, m.w - 3):
+			if str(m.tile_at(x, y)) != "pave" or not _by_road(m, x, y): continue
+			var horiz := str(m.tile_at(x, y - 1)) == "road" or str(m.tile_at(x, y + 1)) == "road"
+			var along := x if horiz else y
+			var away := Vector2i(0, -1 if str(m.tile_at(x, y + 1)) == "road" else 1) if horiz else Vector2i(-1 if str(m.tile_at(x + 1, y)) == "road" else 1, 0)
+			if along % 12 == 4 and not _near_type(m, x, y, "lamp_post", 5):
+				_prop(m, x, y, "lamp_post", 1, 1, true)
+			elif along % 12 == 10:
+				var tp := Vector2i(x, y) + away
+				_prop(m, tp.x, tp.y, "tree")
+			elif along % 24 == 16 and not _near_type(m, x, y, "hydrant", 8):
+				_prop(m, x, y, "hydrant", 1, 1, true)
+	var boxes := Art.override("objects/flower_box_0.png") != null
+	for st in m.structures:
+		if not st.has("warp") or st.get("home", false): continue
+		var dx := int(st.door_x); var dy := int(st.get("step_y", int(st.door_y) + 1))
+		if boxes:
+			_prop(m, dx - 3, dy, "flower_box", 2, 1, true)
+			_prop(m, dx + 3, dy, "flower_box", 2, 1, true)
+		else:
+			_prop(m, dx - 2, dy, "planter", 1, 1, true)
+			_prop(m, dx + 3, dy, "planter", 1, 1, true)
+		var b := _prop_near(m, dx + 6, dy + 1, "bench", 1, 1, true, 2)
+		if b.x >= 0 and Art.override("objects/street_bin_0.png") != null: _prop_near(m, b.x + 1, b.y, "street_bin", 2, 1, true, 1)
+
+## Planted on purpose in the open ground that's left: a shade tree either side of every home, set back by its walls,
+## and little greens where people pass (two trees, a bench between them, flowers in front), 12 tiles apart at least.
+static func _greens(m: GameMap) -> void:
+	for st in m.structures:
+		if not st.get("home", false): continue
+		var x := int(st.x); var w := int(st.w); var yb := int(st.y) + int(st.h) - 1
+		for c in [Vector2i(x - 2, yb - 1), Vector2i(x + w + 1, yb - 1)]:
+			if _free(m, c.x, c.y, 1, 1, false) and _free(m, c.x, c.y - 2, 1, 2, false): _prop(m, c.x, c.y, "tree")
+	var greens := []
+	for y in range(6, 58, 2):
+		for x in range(6, m.w - 12, 2):
+			var p := Vector2i(x, y)
+			var far := true
+			for g in greens:
+				if p.distance_to(g) < 12: far = false
+			if not far or not _green_free(m, x - 1, y - 1, 9, 7): continue
+			var near_walk := false
+			for yy in range(y - 3, y + 7):
+				for xx in range(x - 2, x + 9):
+					if str(m.tile_at(xx, yy)) == "pave": near_walk = true
+			if not near_walk: continue      # only where people pass
+			m.add_obj(x, y + 2, "tree")
+			m.add_obj(x + 6, y + 2, "tree")
+			m.add_obj(x + 3, y + 3, "bench")
+			m.add_obj(x + 1, y + 4, "flower_bed", {"w": 2})
+			m.add_obj(x + 5, y + 4, "flower_patch", {"w": 2})
+			greens.append(p)
+
+static func _green_free(m: GameMap, x: int, y: int, w: int, h: int) -> bool:
+	for yy in range(y, y + h):
+		for xx in range(x, x + w):
+			if not m.in_bounds(xx, yy) or str(m.tile_at(xx, yy)) != "grass" or m.objects.has(GameMap.k(xx, yy)): return false
+			if _structure_at(m, xx, yy) != null or _door_step(m, xx, yy) or _spot_core.has(Vector2i(xx, yy)): return false
+			for wp in m.warps:
+				if xx >= int(wp.x) - 1 and xx <= int(wp.x) + int(wp.get("w", 1)) and yy >= int(wp.y) - 1 and yy <= int(wp.y) + int(wp.get("h", 1)) + 2: return false
+	return true
+
+static func _near_type(m: GameMap, x: int, y: int, type: String, r: int) -> bool:
+	for yy in range(y - r, y + r + 1):
+		for xx in range(x - r, x + r + 1):
+			var o = m.objects.get(GameMap.k(xx, yy))
+			if o != null and str(o.type) == type: return true
+	return false
 
 ## ---------------------------------------------------------------- the square
 static func _square(m: GameMap) -> void:
@@ -175,14 +379,7 @@ static func _square(m: GameMap) -> void:
 	for x in range(42, 72, 5):
 		if x >= 53 and x <= 59: continue
 		_prop(m, x, 25, ["shrub", "flower_bed", "planter"][(x / 5) % 3], 1 if (x / 5) % 3 == 2 else 2)
-	# topiaries either side of the shop doors
-	for st in m.structures:
-		if not st.has("warp"): continue
-		var dx := int(st.door_x); var dy := int(st.door_y)
-		_prop(m, dx - 2, dy + 1, "topiary")
-		_prop(m, dx + 3, dy + 1, "topiary")
-		_prop(m, dx - 3, dy + 1, "planter")      # flower boxes (Serene Village) beside the topiaries
-		_prop(m, dx + 4, dy + 1, "planter")
+	# (Dec 12: shop doors get flower boxes and a bench in _street)
 
 ## Dec 7 (Daniel: "lets add some more greenery/detail to the town again. there is so much stone"): little lawns set
 ## into the wide paved squares, each with a shade tree, a shrub and flowers, rounded at the corners. Only where a
@@ -470,12 +667,15 @@ static func _structure_at(m: GameMap, x: int, y: int):
 ## Where the neighbours stand during the day (their schedules, on the real grid): kept clear.
 static func _npc_spots() -> void:
 	_spots = {}
+	_spot_core = {}
 	for id in Data.npcs:
 		var S: Dictionary = Data.npcs[id].get("schedules", {})
 		for k in S:
 			for e in S[k]:
 				if e.size() < 4 or str(e[1]) != "town": continue
 				var rt := MapScale.t("town", int(e[2]), int(e[3]))
+				for cy in range(-1, 2):
+					for cx in range(-1, 3): _spot_core[rt + Vector2i(cx, cy)] = true
 				for dy in range(-2, 3):
 					for dx in range(-2, 4):
 						_spots[rt + Vector2i(dx, dy)] = true

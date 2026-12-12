@@ -2319,6 +2319,7 @@ func run_districts() -> void:
 	# pictures for every container, prop and building
 	var bad_art := []
 	for t in Districts.CONTAINERS.keys() + Districts.PROPS.keys():
+		if not Data.obj_defs.has(t): continue      # (town pieces waiting for their LimeZu pictures)
 		var o := {"type": t, "x": 0, "y": 0, "v": 1}
 		var r: Dictionary = Art.get_obj(o, "spring")
 		if r.tex == null or r.tex.get_image().get_used_rect().size.x < 6: bad_art.append(t)
@@ -4321,10 +4322,9 @@ func run_hollowfix() -> void:
 					if not r.get("into", false) or wet.size() < 100: fbad.append("hollow: not into the river (%d)" % wet.size())
 				elif r.has("pond") or r.has("into"):
 					if wet.size() < 18: fbad.append("%s: small pool (%d)" % [id, wet.size()])
-		if in_hollow == 0: fbad.append("a world with no waterfall in the hollow")
 	terrain_on = false
-	check("Waterfalls (Dec 8): in Cedar Hollow they pour into the river; elsewhere into a pond, not a 3 by 2 puddle",
-		fbad.is_empty() and hollow_falls >= 4, "hollow falls=%d %s" % [hollow_falls, fbad.slice(0, 6)])
+	check("Waterfalls (Dec 12, 14:21): no waterfalls on cliffs above ground for now (Daniel: they looked added for their own sake)",
+		hollow_falls == 0 and fbad.is_empty(), "hollow falls=%d %s" % [hollow_falls, fbad.slice(0, 6)])
 
 ## Dec 12 (Daniel): ammo. Adventure Mode: picked-up ammo takes no pack slot and goes into an ammo pouch; Survivor Mode:
 ## it stays in the pack. Every weapon shows loaded + carried, two weapons on the same ammo share it, and any fuel fills
@@ -4482,22 +4482,7 @@ func run_falls12() -> void:
 				info.append("%s top=%d below=%d" % [id, top, below])
 				if not Terrain.FALLS_MAX.has(id): bad.append("fall on " + id)
 				if not lip_ok or top < (6 if r.get("into", false) else 10) or below < 40: bad.append(info[-1])
-	check("Waterfalls (Dec 12): falls only in the wild (none on the farm, in town or the districts), each fed by a lake on its cliff and dropping into a lake or the river",
-		n >= 3 and bad.is_empty(), "falls=%d bad=%s all=%s" % [n, str(bad), str(info)])
-	check("Waterfalls (Dec 12): big lakes at the foot where there's room (some falls have LimeZu's rocks in the spray)", big >= 1, "big=%d rocks=%d of %d" % [big, rocks, n])
-	# a fall planned before today: its pond grows where there's room, and keeps that size
-	var hr: Dictionary = {}
-	var hm: GameMap = null
-	for id in Terrain.PLANS:
-		for r in G.maps[id].rises:
-			if r.get("pond", false) and hr.is_empty(): hr = r; hm = G.maps[id]
-	var grown := false
-	if not hr.is_empty():
-		var old := hr.duplicate()
-		old.erase("pw"); old.erase("ph"); old.erase("po")
-		var sz: Array = Terrain.pond_size(hm, old)
-		grown = int(sz[0]) >= 7 and old.has("po")
-	check("Waterfalls (Dec 12): a pond from an older world is sized again where there's room and remembers it", grown, str(hr))
+	check("Waterfalls (Dec 12, 14:21): no cliff waterfalls on any map", n == 0, "falls=%d %s" % [n, str(info)])
 	# the pictures: LimeZu's animated sheets, 6 frames
 	var missing := []
 	for st in ["earth", "stone"]:
@@ -4514,10 +4499,10 @@ func run_falls12() -> void:
 	var gone := false
 	if not hp.is_empty():
 		hp[0]["fall"] = int(hp[0].x) + 2; hp[0]["pond"] = true; hp[0]["pw"] = 7; hp[0]["ph"] = 3
-		tz.erase("_falls3")
+		tz.erase("_falls5")
 		Terrain.setup({})
 		gone = int(hp[0].fall) < 0 and not hp[0].has("pond") and not hp[0].has("pw")
-	check("Waterfalls (Dec 12): an older farm's waterfall is taken away, its cliff kept", gone, str(hp.slice(0, 1)))
+	check("Waterfalls (Dec 12): an older world's waterfall is taken away, its cliff kept", gone, str(hp.slice(0, 1)))
 	terrain_on = false
 	# the mine: a fall pours into a pool as big as the floor allows
 	var pools := []

@@ -1810,6 +1810,29 @@ pictures are coming.
   arches (`sea_arch`), the three bobbing buoys (`sea_buoy_0-2`, 8 frames), dune plants in all eight looks
   (`Coast.dress_dec12`, once per world, so older saves get them too). Tests `run_dec12b` (4 checks); screenshot mode
   `dec12b`.
+- DONE Waterfalls taken out (Daniel, 14:21: "It honestly feels like we added a waterfall just to add a waterfall. ...
+  If any of the in-game waterfalls don't follow natural logic or cant be adapted to appear so, I'd say we remove
+  them"; Cedar Hollow's canoe also sat over its fall). No cliff waterfalls on any map for now (`Terrain.FALLS_MAX`,
+  `WATER_FALLS` empty); older worlds have theirs taken off (cliffs kept) and Cedar Hollow's land planned again
+  (`terrain._falls5`). Mine waterfalls (a spring out of the rock) stay. Plan: falls come back only where water
+  already runs: a river or creek dropping over the edge of higher ground (with the land rising away from town), and
+  LimeZu's drain-pipe outfalls into the river (needs the packs). The pond and LimeZu waterfall code is kept for that.
+- DONE Grass detail, part 1 (Daniel: "the grass looks pretty uniform everywhere. I love the patches of sand/dirt"):
+  soft darker and lighter patches over the grass and the odd rounded patch of bare dirt (sand on the coast), from two
+  slow noise fields per map, edges dithered (`Art.grass_detail`, `WorldView._grass_detail`; pictures only, kept per
+  map). No bare patches in town, on tilled soil, round doors or under cliff pieces. Part 2 needs the packs: the low
+  grass ridges with dirt sides, more sticks, rocks and mushrooms.
+- DONE (first pass) A planned, lived-in Brightwater (`TownDress`, layout `town_v6`): random trees and weeds inside the
+  wall cleared (`_tidy`; a belt of woods kept along the wall and by the river); a sidewalk along both sides of every
+  road (`_sidewalks`); a street lamp every 12 tiles, a street tree halfway between, a hydrant every other block
+  (`_street`); planters and a bench outside every shop; front yards fenced (`_yard`: a whole yard where it fits,
+  otherwise a fence along the front, open at the walk; mailbox by the gate, flowers along the front); a shade tree
+  either side of homes and small greens with two trees, a bench and flowers where people pass (`_greens`).
+  Waiting on the packs: LimeZu picket fences (the wood fence stands in, `objects/yard_fence_c<mask>_<style>.png`),
+  wheelie bins, shop flower boxes, the trampoline, washing lines, picnic tables (placed only once their pictures
+  are in; bump the town layout then).
+- The cloud computer was reset on Dec 12 afternoon: the LimeZu pack copies were lost; Daniel was asked to upload
+  Modern Exteriors, Modern Interiors, Modern Farm, Modern Office and Kitchen again.
 - Still to do, in order: town and interiors detail with an asset from each reference picture; wilderness north,
   south and west of the homestead with natural elevation (dirt sides near town, rock further out) and the mine up a
   climb; the southeast ocean road; the sewer; the Year 2 island. Stations not yet LimeZu: recycler, dehydrator, seed
