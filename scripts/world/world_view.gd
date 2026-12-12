@@ -431,6 +431,12 @@ func _draw() -> void:
 				draw_rect(Rect2(rr.position * 16, rr.size * 16), col)
 				draw_rect(Rect2(rr.position * 16, rr.size * 16), Color(col, 0.9), false, 1.0)
 				draw_rect(Rect2(Vector2(rr.position.x + 3, rr.end.y - 1) * 16 + Vector2(4, 4), Vector2(8, 12)), Color(1, 1, 1, 0.5))
+			elif it.has("place") and Game.place_rect(str(it.place), world.target_preview(), Game.player.dir).size != Vector2i.ONE:
+				var fr: Rect2i = Game.place_rect(str(it.place), world.target_preview(), Game.player.dir)
+				var ok2: bool = Game.place_fits(m, fr, world.player_tile())
+				var col2 := Color(0.4, 1.0, 0.4, 0.28) if ok2 else Color(1.0, 0.3, 0.3, 0.28)
+				draw_rect(Rect2(fr.position * 16, fr.size * 16), col2)
+				draw_rect(Rect2(fr.position * 16, fr.size * 16), Color(col2, 0.9), false, 1.0)
 			elif it.has("tool") or it.cat == "seed" or it.has("place") or it.has("fert"):
 				var t: Vector2i = world.target_preview()
 				var tiles: Array = world.area_tiles(t, world.charge_level()) if Game.charge != null else [t]
@@ -1820,11 +1826,11 @@ func _terrain(m: GameMap, x: int, y: int, pos: Vector2, season := "") -> void:
 	var lv := m.level(x, y)
 	if lv > 0 and not m.solid_mask[y * m.w + x] and m.tile_at(x, y) != "water":
 		draw_rect(Rect2(pos, Vector2(16, 16)), Color(1.0, 0.97, 0.85, 0.06 * lv))
-	var t := Time.get_ticks_msec() / 160      # waterfalls and their foam run through 4 frames
+	var t := Time.get_ticks_msec() / 110      # Dec 12: LimeZu's waterfall sheets run 6 frames, all 3 columns in step
 	for path in m.tov.get(GameMap.k(x, y), []):
 		var tex: Texture2D = null
 		if path.begins_with("terrain/fall_"):
-			tex = Art.override(path.replace(".png", "_f%d.png" % ((t + x) % 4)))
+			tex = Art.override(path.replace(".png", "_f%d.png" % (t % 6)))
 		elif season == "winter":
 			tex = Art.override(path.replace(".png", "_winter.png"))      # snow on the green edges, where there's a picture for it
 		if tex == null: tex = Art.override(path)

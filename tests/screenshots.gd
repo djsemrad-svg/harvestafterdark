@@ -2077,6 +2077,77 @@ func _ready() -> void:
 		await shot("sa5_farm")
 		get_tree().quit()
 		return
+	if only == "lzswap":
+		# Dec 12: the LimeZu crafting tables (placed by the real code), lone tires and the gates into locked areas
+		main.ui.close_all()
+		Game.state.flags.tut_done = true; Game.state.flags.erase("tut")
+		Game.state.time = 640
+		Game.state.weather = "sun"
+		Game.change_map("homestead", 30, 30, "down", {"silent": true})
+		var m = Game.map
+		for y in range(16, 40):
+			for x in range(8, 58):
+				m.remove_obj(x, y)
+				if m.soil.has(GameMap.k(x, y)): m.soil.erase(GameMap.k(x, y))
+		var row := ["workbench", "armory_bench", "ammo_bench", "sewing_table", "loom", "cheese_press"]
+		var x0 := 12
+		for i in row.size():
+			Game.add_item(row[i], 1)
+			Game.player.dir = "up"
+			Game.player.pos = Vector2(x0 * 16 + 8, 25 * 16 + 8)
+			main.world.place_at(Vector2i(x0, 24), row[i])
+			x0 += int(Data.obj_defs[row[i]].get("fw", 1)) + 1
+		var row2 := ["brick_furnace", "charcoal_kiln", "smoker", "butter_churn", "ferment_barrel", "hay_bale", "tire_stack", "tire_stack", "tire_stack", "tire_stack"]
+		x0 = 12
+		for i in row2.size():
+			Game.add_item(row2[i], 1) if Data.items.has(row2[i]) else null
+			if Data.items.has(row2[i]) and Data.items[row2[i]].has("place"):
+				Game.player.dir = "up"; Game.player.pos = Vector2(x0 * 16 + 8, 31 * 16 + 8)
+				main.world.place_at(Vector2i(x0, 30), row2[i])
+			else:
+				m.add_obj(x0, 30, row2[i], {"v": i})
+			x0 += int(Data.obj_defs.get(row2[i], {}).get("fw", 1)) + 1
+		Game.player.pos = Vector2(26 * 16, 34 * 16)
+		main.world.view.snap_camera()
+		await frames(10)
+		await shot("lz_benches")
+		var pump = null
+		for o in m.objects.values():
+			if o is Dictionary and o.get("type", "") == "pump": pump = o
+		if pump != null:
+			Game.player.pos = Vector2(int(pump.x) * 16 + 8, (int(pump.y) + 2) * 16 + 8)
+			main.world.view.snap_camera()
+			await frames(6)
+			await shot("lz_pump")
+		main.ui.visible = false
+		for gate in [["town", "residential"], ["town", "industrial"], ["town", "riverlands"], ["riverlands", "coast"]]:
+			var gm = Game.maps[gate[0]]
+			var at := Vector2i(-1, -1)
+			for o in gm.objects.values():
+				if o is Dictionary and o.get("type", "") == "district_gate" and str(o.get("region", "")) == gate[1]:
+					at = Vector2i(int(o.x), int(o.y)); break
+			if at.x < 0: continue
+			var tiles := []
+			for o in gm.objects.values():
+				if o is Dictionary and o.get("type", "") == "district_gate" and str(o.get("region", "")) == gate[1]: tiles.append(Vector2i(int(o.x), int(o.y)))
+			print("GATE ", gate, " ", tiles)
+			Game.state.flags.erase("district_" + gate[1])
+			Game.change_map(gate[0], at.x + 2, at.y + 2, "up", {"silent": true})
+			Game.enemies.clear()
+			var vert: bool = tiles.size() > 1 and tiles[0].x == tiles[1].x
+			Game.player.pos = Vector2((at.x + (3 if gate[1] == "residential" else -3)) * 16 + 8, (at.y + tiles.size() / 2) * 16 + 8) if vert else Vector2((at.x + tiles.size() / 2) * 16 + 8, (at.y - 3) * 16 + 8)
+			main.world.view.snap_camera()
+			await frames(8)
+			await shot("lz_gate_" + gate[1])
+		var ridge = Game.maps.get("mountain")
+		if ridge != null:
+			Game.change_map("mountain", 15, 14, "up", {"silent": true})
+			Game.enemies.clear()
+			main.world.view.snap_camera()
+			await frames(8)
+			await shot("lz_ridge_tire")
+		get_tree().quit()
+		return
 	if only == "objects":
 		# a showroom of pack objects and fences on a cleared field
 		main.ui.close_all()
@@ -2596,6 +2667,54 @@ func _ready() -> void:
 			Game.enemies.clear()
 			await frames(30)
 			await shot("riverpost_%d_%s" % [int(r.x), str(RiverPosts.layout_of(r).kind)])
+		get_tree().quit()
+		return
+	if only == "falls":
+		# Dec 12 (Daniel: waterfalls need "common sense": real water above feeding them, real water below): every fall
+		main.ui.close_all()
+		main.ui.visible = false
+		Game.state.flags.tut_done = true
+		Game.state.weather = "sun"
+		Game.state.time = 720
+		for id in ["homestead", "town", "riverlands", "residential", "industrial", "mountain", "dry_creek", "halvorsen", "hollow", "coast", "riverside"]:
+			if not Game.maps.has(id):
+				Game.change_map(id, 5, 5, "down", {"silent": true})
+			var mm: GameMap = Game.maps.get(id)
+			if mm == null: continue
+			for r in mm.rises:
+				if int(r.get("fall", -1)) < 0: continue
+				var fx := int(r.fall) + 1
+				var fy := int(r.y) + int(r.h)
+				print("FALL %s x=%d foot=%d rise=%s pond=%s into=%s" % [id, fx, fy, str([r.x, r.y, r.w, r.h]), str(r.get("pond", false)), str(r.get("into", false))])
+				var row := []
+				for x in range(fx - 4, fx + 6):
+					var o = mm.get_obj(x, fy - 2)
+					row.append("%s/%s/%s" % [mm.tile_at(x, fy - 2), o.type if o != null else "-", mm.is_clear(x, fy - 2)])
+				print("  row above: stairs=%s %s" % [r.stairs, str(row)])
+				Game.change_map(id, fx, fy + 2, "down", {"silent": true})
+				Game.player.pos = Vector2(fx * 16 + 8, (fy + 2) * 16 + 8)
+				Game.enemies.clear()
+				main.world.view.snap_camera()
+				await frames(20)
+				await shot("fall_%s_%d_%d" % [id, fx, fy])
+		var got := 0
+		for fl in range(5, 80):
+			if got >= 2: break
+			Game.change_map("mine", 0, 0, "down", {"floor": fl, "silent": true})
+			var foam := Vector2i(-1, -1)
+			for k in Game.map.tov:
+				for pth in Game.map.tov[k]:
+					if str(pth).begins_with("terrain/fall_foam_1"):
+						var parts: PackedStringArray = str(k).split(",")
+						foam = Vector2i(int(parts[0]), int(parts[1]))
+			if foam.x < 0: continue
+			got += 1
+			print("MINEFALL floor %d at %s" % [fl, str(foam)])
+			Game.enemies.clear()
+			Game.player.pos = Vector2(foam.x * 16 + 8, (foam.y + 4) * 16 + 12)
+			main.world.view.snap_camera()
+			await frames(30)
+			await shot("fall_mine_%d" % fl)
 		get_tree().quit()
 		return
 	if only == "terrain2":

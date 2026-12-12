@@ -351,10 +351,48 @@ static func draw(a, o: Dictionary, season: String, _frame: int) -> Array:
 			return _gate(a, o, season)
 	return [x, 0, 0]
 
+## Where this tile sits in its gate line: s = first (top or left), e = last, c = the middle one, m = the rest; then 0 or
+## 1 for an even or odd place along the line.
+static func gate_role(o: Dictionary) -> String:
+	var m = Game.map
+	if m == null: return "m"
+	var gx := int(o.x); var gy := int(o.y)
+	var same := func(x: int, y: int) -> bool:
+		var q = m.get_obj(x, y)
+		return q != null and str(q.get("type", "")) == "district_gate" and str(q.get("region", "")) == str(o.get("region", ""))
+	var vert: bool = same.call(gx, gy - 1) or same.call(gx, gy + 1)
+	var step := Vector2i(0, 1) if vert else Vector2i(1, 0)
+	var before := 0; var after := 0
+	while same.call(gx - step.x * (before + 1), gy - step.y * (before + 1)): before += 1
+	while same.call(gx + step.x * (after + 1), gy + step.y * (after + 1)): after += 1
+	var par := str(before % 2)      # even or odd along the line (two-tile pieces)
+	if before == 0: return "s" + par
+	if after == 0: return "e" + par
+	if before == (before + after) / 2: return "c" + par
+	return "m" + par
+
 ## The gates in town: closed, they block the road; open, only the frame is left.
+## Dec 12 (Daniel: they "look like coded assets ... USE LIMEZU"): LimeZu pieces per tile from tools/limezu_swap.py
+## (construction fences, road barriers, a fallen trunk); the drawn ones below are only a fallback.
 static func _gate(a, o: Dictionary, season: String) -> Array:
-	var x: Image = a.img(16, 24)
+	var role := gate_role(o)
 	var open: bool = o.get("open", false)
+	var reg := str(o.get("region", ""))
+	var piece: Texture2D = null if open else Art.override("objects/gate_%s_%s.png" % [reg, role])
+	if piece == null: piece = Art.override("objects/gate_%s_%s%s.png" % [reg, role.substr(0, 1), "_open" if open else ""])
+	if piece != null or (open and Art.override("objects/gate_%s_s.png" % str(o.get("region", ""))) != null):
+		if piece == null: return [a.img(16, 16), 0, 0]      # opened: this part of the line is gone
+		var pim: Image = piece.get_image().duplicate()
+		if pim.is_compressed(): pim.decompress()
+		pim.convert(Image.FORMAT_RGBA8)
+		if season == "winter" and not open:
+			for xx in pim.get_width():
+				for yy in pim.get_height():
+					if pim.get_pixel(xx, yy).a > 0:
+						pim.set_pixel(xx, yy, Color("#f4f8fc"))
+						break
+		return [pim, 0, 16 - pim.get_height()]
+	var x: Image = a.img(16, 24)
 	match str(o.get("region", "")):
 		"residential":
 			a.R(x, 0, 6, 3, 18, "#5e3c1e"); a.R(x, 13, 6, 3, 18, "#5e3c1e")

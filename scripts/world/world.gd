@@ -637,6 +637,11 @@ func place_at(t: Vector2i, id: String) -> void:
 	if player_tile() == t and Data.obj_defs[it.place].get("solid", false):
 		Game.toast("Step back first.", id, "warn")
 		return
+	var fr: Rect2i = Game.place_rect(it.place, t, Game.player.dir)
+	if fr.size != Vector2i.ONE and not over_soil:
+		if not Game.place_fits(m, fr, player_tile()):
+			Game.toast("It needs a clear space %d wide and %d deep." % [fr.size.x, fr.size.y], id, "warn")
+			return
 	var extra := {}
 	var pd: Dictionary = Data.obj_defs.get(it.place, {})
 	if it.place == "chest" or pd.has("storage"): extra = {"items": []}
@@ -659,6 +664,9 @@ func place_at(t: Vector2i, id: String) -> void:
 			Game.toast("A crab pot goes right beside the water.", id, "warn")
 			return
 	Game.remove_item(id, 1)
+	if fr.size != Vector2i.ONE and not over_soil:
+		extra.w = fr.size.x; extra.h = fr.size.y
+		t = fr.position
 	m.add_obj(t.x, t.y, it.place, extra)
 	Sfx.play("drag" if m.indoor or not m.outdoor else "pick")      # furniture scrapes into place indoors
 

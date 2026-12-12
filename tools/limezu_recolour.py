@@ -66,10 +66,14 @@ def crop_names():
 def targets(source_of):
     """[(relative path, kind)], kind "sprite" or "tile". source_of(rel) gives the original picture to judge."""
     out = []
+    # Dec 12: pictures tools/limezu_swap.py put in are LimeZu's own: never recoloured
+    sw = os.path.join(os.path.dirname(os.path.abspath(__file__)), "limezu_swap.json")
+    skip = set(json.load(open(sw)).get("written", [])) if os.path.exists(sw) else set()
     def add(d, prefixes, kind="sprite"):
         # a known non-LimeZu kind, and (sprites) not slate-outlined, since some kinds mix LimeZu and other variants
         for f in sorted(glob.glob(os.path.join(ART, d, "*.png"))):
             rel = os.path.join(d, os.path.basename(f))
+            if rel in skip: continue
             if not stem_starts(os.path.basename(f)[:-4], prefixes): continue
             if kind == "sprite" and slate_share(Image.open(source_of(rel))) >= 0.15: continue
             out.append((rel, kind))

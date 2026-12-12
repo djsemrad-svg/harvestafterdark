@@ -4,3 +4,4 @@
 
 # Godot makes a temporary copy of a loaded add-on library on Windows (~name.dll); never commit it
 ~*.dll
+__pycache__/

@@ -90,6 +90,14 @@ func clear_tile(m: GameMap, x: int, y: int) -> void:
 	m.remove_obj(x, y)
 	m.soil.erase(GameMap.k(x, y))
 
+## Dec 12: benches take their real size now; clear a block for one.
+func clear_rect(m: GameMap, x0: int, y0: int, w: int, h: int) -> void:
+	for y in range(y0, y0 + h):
+		for x in range(x0, x0 + w):
+			var o = m.get_obj(x, y)
+			if o != null: m.remove_obj(int(o.x), int(o.y))
+			m.soil.erase(GameMap.k(x, y))
+
 func clear_around() -> void:
 	var pt: Vector2i = W.player_tile()
 	for dy in range(-2, 3):
@@ -901,7 +909,7 @@ func run_all() -> void:
 	for x in Data.recipes:
 		if x.out == "ammo_bench": rbench = x
 	U.open("craft", {"station": "workbench"}); U._craft(rbench); close_all()
-	at("homestead", 20, 30, "right"); clear_tile(hm, 21, 30)
+	at("homestead", 20, 30, "right"); clear_rect(hm, 21, 28, 4, 3)
 	select("ammo_bench"); W.use_selected(0, false)
 	var bench = hm.get_obj(hm.dt(21, 30).x, hm.dt(21, 30).y)
 	if bench != null: W.interact_object(bench)
@@ -1335,6 +1343,8 @@ func run_all() -> void:
 	run_hollow()
 	run_hollowfix()
 	run_ammo2()
+	run_lzswap()
+	run_falls12()
 	run_dumpobjs()
 	run_dec8()
 	await run_tutorial()
@@ -2060,7 +2070,7 @@ func run_items() -> void:
 		if r.out == "workbench": rw = r
 		if r.out == "grain_mill": rmill = r
 	U.open("craft", {"station": "hand"}); U._craft(rw); close_all()
-	at("homestead", 20, 30, "right"); clear_tile(hm, 21, 30); clear_tile(hm, 21, 31)
+	at("homestead", 20, 30, "right"); clear_rect(hm, 21, 28, 5, 4)
 	select("workbench"); W.use_selected(0, false)
 	var wb = hm.get_obj(hm.dt(21, 30).x, hm.dt(21, 30).y)
 	if wb != null: W.interact_object(wb)
@@ -2069,7 +2079,7 @@ func run_items() -> void:
 	check("Workbench: made by hand, placed, and builds other stations (Grain Mill)", rw.station == "hand" and wb_ui and G.count_item("grain_mill") == 1, "ui=%s mill=%d" % [wb_ui, G.count_item("grain_mill")])
 
 	# a machine from the sheet: wheat into flour
-	G.map.remove_obj(21, 30)
+	if wb != null: G.map.remove_obj(int(wb.x), int(wb.y))
 	select("grain_mill"); W.use_selected(0, false)
 	var mill = hm.get_obj(hm.dt(21, 30).x, hm.dt(21, 30).y)
 	G.add_item("wheat", 2, {"silent": true})
@@ -4387,6 +4397,149 @@ func run_dumpobjs() -> void:
 	f.store_string(JSON.stringify(out))
 	f.close()
 	check("dumped objects", true)
+
+## Dec 12 (Daniel: "PLEASE JUST MAKE THIS A LIMEZU WORLD"): LimeZu crafting tables at their real size, lone tires, the
+## well, and LimeZu gates into locked areas.
+## Dec 12 (Daniel: waterfalls need "common sense": "a substantial body of water" above feeding each one, and it falls
+## "into a substantial body of water"; "the waterfalls in this asset pack are amazing").
+func run_falls12() -> void:
+	var G = Game
+	terrain_on = true
+	var info := []
+	var bad := []
+	var big := 0
+	var rocks := 0
+	var n := 0
+	for k in 3:
+		start("adventure", 2)
+		for id in Terrain.PLANS:
+			var m: GameMap = G.maps[id]
+			for r in m.rises:
+				if int(r.get("fall", -1)) < 0: continue
+				n += 1
+				var fx := int(r.fall); var y1 := int(r.y) + int(r.h) - 1; var f: int = Terrain.FACE[r.style]
+				# on top: water behind the whole lip, and a pond further back
+				var top := 0
+				for y in range(int(r.y), y1):
+					for x in range(int(r.x), int(r.x) + int(r.w)):
+						if m.tile_at(x, y) == "water": top += 1
+				var lip_ok := true
+				for dx in 3:
+					if m.tile_at(fx + dx, y1 - 1) != "water" or m.tile_at(fx + dx, y1) != "water": lip_ok = false
+				# below: a real pond, or the river
+				var below := 0
+				if r.get("pond", false):
+					var pts := Terrain.pond_tiles(fx, y1 + f + 1, Terrain.pond_size(m, r), Terrain.pond_off(r))
+					below = pts.filter(func(t): return m.tile_at(t.x, t.y) == "water").size()
+					if pts.size() > 19: big += 1
+				elif r.get("into", false):
+					below = 99
+				for dx in 3:
+					if str(m.tov.get(GameMap.k(fx + dx, y1 + f), [""])[-1]).contains("_1r_"): rocks += 1; break
+				info.append("%s top=%d below=%d" % [id, top, below])
+				if not lip_ok or top < 5 or below < 19: bad.append(info[-1])
+	check("Waterfalls (Dec 12): every fall is fed by a pond on its rise and drops into a pond (7 x 3 or bigger) or the river",
+		n >= 3 and bad.is_empty(), "falls=%d bad=%s all=%s" % [n, str(bad), str(info)])
+	check("Waterfalls (Dec 12): bigger ponds where there's room, and some falls have LimeZu's rocks in the spray", big >= 1 and rocks >= 1, "big=%d rocks=%d of %d" % [big, rocks, n])
+	# a fall planned before today: its pond grows where there's room, and keeps that size
+	var hr: Dictionary = {}
+	var hm: GameMap = null
+	for id in Terrain.PLANS:
+		for r in G.maps[id].rises:
+			if r.get("pond", false) and hr.is_empty(): hr = r; hm = G.maps[id]
+	var grown := false
+	if not hr.is_empty():
+		var old := hr.duplicate()
+		old.erase("pw"); old.erase("ph"); old.erase("po")
+		var sz: Array = Terrain.pond_size(hm, old)
+		grown = int(sz[0]) >= 7 and old.has("po")
+	check("Waterfalls (Dec 12): a pond from an older world is sized again where there's room and remembers it", grown, str(hr))
+	# the pictures: LimeZu's animated sheets, 6 frames
+	var missing := []
+	for st in ["earth", "stone"]:
+		for part in ["top_0", "0_1", "1_2", "1r_0", "1r_2"]:
+			for fr in 6:
+				var pth := "terrain/fall_%s_%s_f%d.png" % [st, part, fr]
+				if Art.override(pth) == null: missing.append(pth)
+	for fr in 6:
+		if Art.override("terrain/fall_foam_1_f%d.png" % fr) == null: missing.append("foam f%d" % fr)
+	check("Waterfalls (Dec 12): LimeZu's animated waterfall frames (plain and with rocks) are in the game", missing.is_empty(), str(missing.slice(0, 5)))
+	terrain_on = false
+	# the mine: a fall pours into a pool as big as the floor allows
+	var pools := []
+	for fl in range(5, 80):
+		if pools.size() >= 3: break
+		G.change_map("mine", 0, 0, "down", {"floor": fl, "silent": true})
+		var has_fall := false
+		for kk in G.map.tov:
+			for pth in G.map.tov[kk]:
+				if str(pth).begins_with("terrain/fall_foam_1"): has_fall = true
+		if not has_fall: continue
+		var w := 0
+		for y in G.map.h:
+			for x in G.map.w:
+				if G.map.tile_at(x, y) == "water": w += 1
+		pools.append(w)
+	check("Waterfalls (Dec 12): mine waterfalls pour into a pool (up to 7 x 3) with floor all round it", pools.size() >= 1 and pools.all(func(w): return w >= 6) and pools.max() > 6, str(pools))
+
+func run_lzswap() -> void:
+	var G = Game
+	start("adventure", 2)
+	at("homestead", 30, 30, "up")
+	var m: GameMap = G.map
+	for y in range(20, 34):
+		for x in range(22, 40):
+			m.remove_obj(x, y)
+			m.soil.erase(GameMap.k(x, y))
+	# a workbench placed facing up takes 4 x 2 tiles in front of you
+	G.add_item("workbench", 1)
+	G.player.dir = "up"
+	G.player.pos = Vector2(30 * 16 + 8, 30 * 16 + 8)
+	W.place_at(Vector2i(30, 29), "workbench")
+	var wb = m.get_obj(30, 29)
+	var big: bool = wb != null and wb.type == "workbench" and int(wb.get("w", 1)) == 4 and int(wb.get("h", 1)) == 2
+	var all_solid := true
+	if big:
+		for y in range(int(wb.y), int(wb.y) + 2):
+			for x in range(int(wb.x), int(wb.x) + 4):
+				if m.get_obj(x, y) != wb: all_solid = false
+	check("LimeZu benches (Dec 12): a workbench takes its real size (4 x 2 tiles) where you place it", big and all_solid and G.count_item("workbench") == 0,
+		str(wb))
+	# no room: it says so and keeps the bench
+	G.add_item("armory_bench", 1)
+	m.add_obj(26, 28, "chest", {"items": []})
+	G.player.pos = Vector2(25 * 16 + 8, 30 * 16 + 8)
+	W.place_at(Vector2i(25, 29), "armory_bench")
+	check("LimeZu benches (Dec 12): a bench that doesn't fit isn't placed and stays in your pack", G.count_item("armory_bench") == 1 and m.get_obj(25, 29) == null)
+	# picking it up takes the whole thing away
+	W.hit_object(wb, "pickaxe", 1.0, 0)
+	var gone := true
+	for y in range(28, 30):
+		for x in range(29, 33):
+			if m.get_obj(x, y) != null: gone = false
+	check("LimeZu benches (Dec 12): picking a bench back up clears its whole footprint", gone)
+	# older saves: a one-tile workbench grows to 4 x 2 where there's room
+	m.add_obj(30, 24, "workbench")
+	G.fit_footprints()
+	var old = m.get_obj(30, 24)
+	check("LimeZu benches (Dec 12): a bench placed before today grows to its real size where there's room",
+		old != null and int(old.get("w", 1)) == 4 and int(old.get("h", 1)) == 2, str(old))
+	# pictures
+	var pics := ["objects/workbench.png", "objects/armory_bench.png", "objects/ammo_bench.png", "objects/sewing_table.png", "objects/loom.png",
+		"objects/cheese_press.png", "objects/brick_furnace.png", "objects/charcoal_kiln.png", "objects/smoker.png", "objects/hay_bale.png",
+		"objects/pump.png", "objects/tire_stack_0.png", "objects/gate_residential_c.png", "objects/gate_industrial_m.png",
+		"objects/gate_riverlands_s0.png", "objects/gate_coast_m.png"]
+	var missing := pics.filter(func(p): return Art.override(p) == null)
+	check("LimeZu art (Dec 12): every swapped picture is there", missing.is_empty(), str(missing))
+	# the gates: closed ones draw LimeZu pieces, opened ones keep only their ends
+	var roles := []
+	G.change_map("town", 56, 70, "down", {"silent": true})
+	for o in G.map.objects.values():
+		if o is Dictionary and o.get("type", "") == "district_gate" and o.get("region", "") == "riverlands":
+			roles.append(DistrictArt.gate_role(o))
+	roles.sort()
+	check("LimeZu gates (Dec 12): each gate line knows its two ends and its middle", roles.filter(func(r): return r.begins_with("s")).size() == 1 \
+		and roles.filter(func(r): return r.begins_with("e")).size() == 1 and roles.filter(func(r): return r.begins_with("c")).size() == 1, str(roles))
 
 func run_dec8() -> void:
 	var G = Game

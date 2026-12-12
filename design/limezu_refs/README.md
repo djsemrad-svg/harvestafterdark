@@ -25,9 +25,9 @@ picture where it fits the game. One still frame of each is kept here (the origin
 | 18 | Garage sale square: cobbles, lamps, benches, fountain, boxes | | |
 | 19 | Shopping centre, billboards, bus shelter, car park entrance | | |
 | 20 | Docks: broken planks, posts, rowboat, barrels, life rings | | |
-| 21 | Camp: mobile home with deck, RV, picnic table, notice board, tire | | |
+| 21 | Camp: mobile home with deck, RV, picnic table, notice board, tire | Tire_1/2 (lone tires) | outside the mine and on the Ridge, instead of the drawn tire pile |
 | 22 | Suburban house: porch, fenced yard, playhouse, trampoline, bins | | |
-| 23 | Scrapyard: chain fences, stacked cars, containers, lone tires, hazard signs | | |
+| 23 | Scrapyard: chain fences, stacked cars, containers, lone tires, hazard signs | Worksite fence panels, danger signs, electric box, traffic barriers, cones | the gates into Residential, Industrial and the Riverlands |
 | 24 | Office: desks, printers, water cooler, vending machine | | |
 | 25 | Japanese house: tatami, kotatsu, shoji screens | | |
 | 26 | Museum: statues, butterfly cases, indoor garden pond | | |
@@ -35,6 +35,12 @@ picture where it fits the game. One still frame of each is kept here (the origin
 | 28 | Souvenir shop | | |
 | 29 | Power station in the woods, wind turbines, dirt paths | | |
 | 30 | Garden maze: hedges, statues, fountains, garden carts | | |
-| 31 | Waterfall pond under a cliff: pipes, cattails, stepping stones, lily pads | | |
+| 31 | Waterfall pond under a cliff: pipes, cattails, stepping stones, lily pads | Animated waterfall, with the rocks in the spray | every waterfall, on the farm, in the wild and in the mine |
 | 32 | Graveyard: chapel, iron fence, open graves, coffins, dead trees | | |
 | 33 | Subway station: graffiti, platforms, trains, homeless camp | | |
+| 34 | Beach bar (second look): volleyball court, umbrellas, sandcastle, shells and driftwood sheet | | |
+| 35 | Beach close-up: crabs, sandcastle, beach sign, buckets, starfish, the foam line | | |
+| 36 | Sea rocks, buoys, seagulls, beach plants (second look) | | |
+| 37 | Docks close-up: broken planks, posts, crates, life ring, fishermen, lily pads | | |
+| 38 | Scrapyard (second look): chain fences, stacked cars, containers, hazard signs, junk piles | | |
+| 39 | Camp (second look): mobile home deck, RV, picnic tables, notice board, low dirt ledges | | |

@@ -137,6 +137,14 @@ static func register(d) -> void:
 	_shops(d)
 	_prices(d)
 	_dec7(d)
+	for t in FOOTPRINT:
+		if d.obj_defs.has(t):
+			d.obj_defs[t].fw = int(FOOTPRINT[t][0]); d.obj_defs[t].fh = int(FOOTPRINT[t][1])
+
+## Dec 12: LimeZu's crafting tables and machines are drawn at their real size, so the bigger ones take more than one
+## tile (columns, rows). Pictures from tools/limezu_swap.py.
+const FOOTPRINT := {"workbench": [4, 2], "armory_bench": [3, 2], "ammo_bench": [3, 2], "sewing_table": [3, 2], "loom": [3, 2],
+	"cheese_press": [3, 2], "brick_furnace": [3, 2], "charcoal_kiln": [2, 2], "pump": [2, 1]}
 
 ## Dec 7 (Daniel: "do we have a use for everything zombies drop?" and "weapons ... should be made using a
 ## different bench"). The item sheet's planned uses for zombie leftovers, and the Ammo Bench keeps to ammunition.

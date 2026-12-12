@@ -56,6 +56,11 @@ const FALLS_MAX := {"riverlands": 2, "mountain": 2, "hollow": 2}      # Dec 7: t
 ## waterfall that can't reach water ends in a proper pond (POND) instead of a 3 x 2 puddle.
 const WATER_FALLS := {"hollow": 2}
 const POND := [7, 3]
+## Dec 12 (Daniel: waterfalls need "common sense": "a substantial body of water" feeding each one, and it falls "into a
+## substantial body of water"): the plunge pond is the biggest of these that fits, and the pond on top feeding the
+## fall is up to FEED wide and deep.
+const POND_SIZES := [[11, 5], [9, 4], [7, 3]]
+const FEED := [7, 4]
 ## A cliff picked by hand where a map's river bends (x, y, w, h, the fall's left column), tried before the search:
 ## in Cedar Hollow, east of the bend below the camp, falling into the river where it turns south.
 const WATER_FALL_SPOT := {"hollow": [63, 33, 11, 4, 64]}      # the plunge pond: tiles wide (the fall's 3 in the middle) and deep
@@ -158,40 +163,157 @@ static func apply(m: GameMap, r: Dictionary) -> void:
 		if m.in_bounds(x1 + 1, y) and m.level(x1 + 1, y) < lv: _ov(m, x1 + 1, y, "terrain/shadow_e%s.png" % ("_turf" if st == "turf" else ""))
 	var fx := int(r.get("fall", -1))
 	if fx >= 0:
+		# Dec 12: a pond on the rise feeds the fall (as deep as nothing is in the way), the fall covers the face with
+		# LimeZu's animated waterfall (some with rocks in the spray), and a real pond at the foot
+		for t in feed_tiles(m, r):
+			m.set_tile(t.x, t.y, "water")
+			m.tov.erase(GameMap.k(t.x, t.y))
+			for dy in range(-1, 2):      # and no trees standing in it or leaning over it
+				for dx in range(-1, 2): _clear_natural(m, t.x + dx, t.y + dy)
+		var rocks := (fx * 7 + y1 * 3) % 3 == 0
 		for dx in 3:
 			var x := fx + dx
-			# a pond on top feeds the fall; the fall covers the face; a pool at the foot
-			for y in [y1 - 1, y1]:
-				m.set_tile(x, y, "water"); _clear_natural(m, x, y)
-				m.tov.erase(GameMap.k(x, y))
+			m.set_tile(x, y1, "water"); _clear_natural(m, x, y1)
+			m.tov.erase(GameMap.k(x, y1))
 			_ov(m, x, y1, "terrain/fall_%s_top_%d.png" % [st, dx])
 			for k in f:
 				var kk := GameMap.k(x, y1 + 1 + k)
 				m.tov.erase(kk)
-				_ov(m, x, y1 + 1 + k, "terrain/fall_%s_%d_%d.png" % [st, k, dx])
+				var row := str(k) if k < f - 1 or not rocks else "%dr" % k
+				_ov(m, x, y1 + 1 + k, "terrain/fall_%s_%s_%d.png" % [st, row, dx])
 			if not r.get("into", false) and not r.get("pond", false):      # (plans from before Dec 8)
 				for y in [y1 + f + 1, y1 + f + 2]:
 					m.set_tile(x, y, "water"); _clear_natural(m, x, y)
 					m.tov.erase(GameMap.k(x, y))
 			_ov(m, x, y1 + f + 1, "terrain/fall_foam_%d.png" % dx)
 		if r.get("pond", false):
-			for t in pond_tiles(fx, y1 + f + 1):
+			var size := pond_size(m, r)
+			if not r.has("pw"): r["pw"] = int(size[0]); r["ph"] = int(size[1])      # a plan from before keeps what it grew to
+			var pts := pond_tiles(fx, y1 + f + 1, size, pond_off(r))
+			for t in pts:
 				m.set_tile(t.x, t.y, "water"); _clear_natural(m, t.x, t.y)
 				var kk := GameMap.k(t.x, t.y)
 				if not m.tov.has(kk) or not str(m.tov[kk][-1]).begins_with("terrain/fall_foam"): m.tov.erase(kk)
-		for y in range(y1 + f + 1, y1 + f + 2 + (POND[1] if r.get("pond", false) else 2)):      # keep trees from standing in or hiding the pool
-			for x in range(fx - 3, fx + 6):
-				_clear_natural(m, x, y)
+			# keep trees from standing in, crowding or hiding the pond (their tops reach three rows up)
+			var half: int = (int(size[0]) - 3) / 2
+			for y in range(y1 + f + 1, y1 + f + 2 + int(size[1]) + 3):
+				for x in range(fx + pond_off(r) - half - 1, fx + pond_off(r) + 3 + half + 1):
+					_clear_natural(m, x, y)
+		else:
+			for y in range(y1 + f + 1, y1 + f + 4):      # keep trees from standing in or hiding the pool
+				for x in range(fx - 3, fx + 6):
+					_clear_natural(m, x, y)
 
-## The plunge pond under a fall whose left column is fx, starting at row y: POND wide and deep, centred on the fall,
-## its bottom corners rounded off.
-static func pond_tiles(fx: int, y: int) -> Array:
+## The plunge pond under a fall whose left column is fx, starting at row y: size = [wide, deep], centred on the fall,
+## its lower rows drawn in and its sides wobbling a little so it reads as a pond, not a box; off shifts it sideways
+## (up to the far side of the fall), to keep clear of the steps. ([7, 3] is the pond
+## from before Dec 12, its bottom corners rounded off.)
+static func pond_tiles(fx: int, y: int, size: Array = POND, off := 0) -> Array:
 	var out := []
-	var half: int = (int(POND[0]) - 3) / 2
-	for k in int(POND[1]):
-		for x in range(fx - half, fx + 3 + half):
-			if k == int(POND[1]) - 1 and (x == fx - half or x == fx + 2 + half): continue
+	var w := int(size[0]); var d := int(size[1])
+	var half: int = (w - 3) / 2
+	fx += off      # shifted sideways (off the steps), still under the whole fall
+	for k in d:
+		var inset := 0
+		if k == d - 1: inset = 2 if w >= 9 else 1
+		elif k == d - 2 and d >= 4: inset = 1
+		var mid := k > 0 and k < d - 1 and w >= 9
+		var wl := inset + (1 if mid and (fx * 7 + k * 3) % 5 == 0 else 0)
+		var wr := inset + (1 if mid and (fx * 5 + k * 11) % 5 == 1 else 0)
+		for x in range(fx - half + wl, fx + 3 + half - wr):
 			out.append(Vector2i(x, y + k))
+	return out
+
+## The plunge pond's size: the plan's, or for a plan from before Dec 12 the biggest that now fits (else the old one).
+static func pond_size(m: GameMap, r: Dictionary) -> Array:
+	if r.has("pw"): return [int(r.pw), int(r.ph)]
+	var y1 := int(r.y) + int(r.h) - 1
+	var f: int = FACE[str(r.style)]
+	for size in POND_SIZES:
+		for off in pond_offs(size):
+			if pond_fits(m, r, int(r.fall), y1 + f + 1, size, off):
+				r["po"] = off
+				return size
+	return POND
+
+## The plan's sideways shift for its pond (see pond_tiles).
+static func pond_off(r: Dictionary) -> int:
+	return int(r.get("po", 0))
+
+## The shifts to try for a pond of this size, nearest the middle first.
+static func pond_offs(size: Array) -> Array:
+	var half: int = (int(size[0]) - 3) / 2
+	var out := [0]
+	for k in range(1, half + 1): out += [-k, k]
+	return out
+
+## A pond fits when every tile of it is bare ground at the foot, clear of the steps, and there's open ground all the
+## way round it (so it never cuts anything off: you can always walk round).
+static func pond_fits(m: GameMap, r: Dictionary, fx: int, y: int, size: Array, off := 0) -> bool:
+	var x0 := int(r.x); var x1 := x0 + int(r.w) - 1
+	var sx := int(r.stairs)
+	var pts := pond_tiles(fx, y, size, off)
+	var inside := {}
+	for t in pts: inside[t] = true
+	for t in pts:
+		if not _wettable(m, t) or m.level(t.x, t.y) != 0: return false
+		if absi(t.x - sx) <= 1 or absi(t.x - sx - 1) <= 1: return false      # not across the foot of the steps
+	for t in pts:
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				var q := Vector2i(t.x + dx, t.y + dy)
+				if inside.has(q): continue
+				if q.y < y and q.x >= x0 and q.x <= x1: continue      # the cliff face above
+				if not m.in_bounds(q.x, q.y) or m.level(q.x, q.y) != 0 or m.is_ramp(q.x, q.y): return false
+				if not (str(m.tile_at(q.x, q.y)) in GROUND + ["road", "pave", "water"]): return false
+				if m.structure_at(q.x, q.y) != null: return false
+				var o = m.get_obj(q.x, q.y)
+				if o != null and not NATURAL.has(str(o.type)): return false
+	return true
+
+## Ground that can become pond: grass, dirt or sand (or water already), nothing built or tilled, only wild things on it.
+static func _wettable(m: GameMap, t: Vector2i) -> bool:
+	if not m.in_bounds(t.x, t.y): return false
+	if str(m.tile_at(t.x, t.y)) == "water": return true
+	if not str(m.tile_at(t.x, t.y)) in GROUND: return false
+	if m.structure_at(t.x, t.y) != null or m.is_clear(t.x, t.y) or m.soil.has(GameMap.k(t.x, t.y)) or m.is_ramp(t.x, t.y): return false
+	var o = m.get_obj(t.x, t.y)
+	return o == null or NATURAL.has(str(o.type))
+
+## The pond on top that feeds a fall: up to FEED wide and deep behind the lip, row by row from the lip back while the
+## ground is free, keeping clear of the steps and the rise's sides, and never the back row (so both halves of the
+## rise still join up behind it).
+static func feed_tiles(m: GameMap, r: Dictionary) -> Array:
+	var fx := int(r.fall)
+	var x0 := int(r.x); var x1 := x0 + int(r.w) - 1; var y0 := int(r.y); var y1 := y0 + int(r.h) - 1
+	var sx := int(r.stairs)
+	var depth := mini(int(FEED[1]), y1 - y0 - 1)
+	var half: int = (int(FEED[0]) - 3) / 2
+	# lean away from the steps (or the rise's sides), still behind the whole fall
+	var lo := fx - half; var hi := fx + 2 + half
+	var sh := 0
+	if sx > fx and hi >= sx - 1: sh = -mini(half, hi - (sx - 2))
+	elif sx < fx and lo <= sx + 2: sh = mini(half, (sx + 3) - lo)
+	if lo + sh <= x0: sh = maxi(sh, x0 + 1 - lo)
+	if hi + sh >= x1: sh = mini(sh, x1 - 1 - hi)
+	var out := []
+	for k in range(1, depth + 1):
+		var y := y1 - k
+		var inset := 1 if k == depth and depth >= 2 else 0
+		var row := []
+		var ok := true
+		for x in range(fx - half + inset + sh, fx + 3 + half - inset + sh):
+			if x <= x0 or x >= x1: continue
+			if x >= sx - 1 and x <= sx + 2: continue
+			var t := Vector2i(x, y)
+			if x >= fx and x <= fx + 2:
+				if k == 1 or _wettable(m, t): row.append(t)      # right behind the lip it's always water
+				else: ok = false
+			elif _wettable(m, t): row.append(t)
+			elif k == 1: continue
+			else: ok = false
+		if not ok: break
+		out += row
 	return out
 
 ## A fall at fx drops straight into water already there: the face columns are dry land and the row under them is water.
@@ -466,20 +588,17 @@ static func _try2(m: GameMap, c: Dictionary, r: RandomNumberGenerator, reach0: D
 		pass      # these maps only have waterfalls that drop into their river or lake
 	elif c.style in ["earth", "stone"] and lv == 1 and int(c.h) >= 4 and r.randf() < FALL_CHANCE and n_falls < int(FALLS_MAX.get(m.id, 1)):
 		var falls := []
-		for fx in range(x0 + 1, x1 - 2):
-			if fx + 2 >= int(c2.stairs) - 1 and fx <= int(c2.stairs) + 2: continue      # keep the fall away from the way up
-			var ok := true
-			for t in pond_tiles(fx, y1 + f + 1):
-				var x: int = t.x; var y: int = t.y
-				if not m.in_bounds(x, y) or not str(m.tile_at(x, y)) in GROUND or m.level(x, y) != 0: ok = false; break
-				if m.structure_at(x, y) != null or m.is_clear(x, y) or m.soil.has(GameMap.k(x, y)) or m.is_ramp(x, y): ok = false; break
-				if absi(x - int(c2.stairs)) <= 1 or absi(x - int(c2.stairs) - 1) <= 1: ok = false; break      # not across the foot of the steps
-				var o = m.get_obj(x, y)
-				if o != null and not NATURAL.has(str(o.type)): ok = false; break
-			if ok: falls.append(fx)
+		for size in POND_SIZES:      # the biggest pond that fits anywhere along the face
+			for fx in range(x0 + 1, x1 - 2):
+				if fx + 2 >= int(c2.stairs) - 1 and fx <= int(c2.stairs) + 2: continue      # keep the fall away from the way up
+				for off in pond_offs(size):
+					if pond_fits(m, c2, fx, y1 + f + 1, size, off): falls.append([fx, size, off]); break
+			if not falls.is_empty(): break
 		if not falls.is_empty():
-			c2.fall = falls[r.randi() % falls.size()]
+			var pick: Array = falls[r.randi() % falls.size()]
+			c2.fall = int(pick[0])
 			c2["pond"] = true
+			c2["pw"] = int(pick[1][0]); c2["ph"] = int(pick[1][1]); c2["po"] = int(pick[2])
 		else: _no("no fall spot")
 	# apply on a copy of the map's state, then check nothing got cut off
 	var keep := {"height": m.height.duplicate(), "ramp": m.ramp.duplicate(), "tov": m.tov.duplicate(true), "rises": m.rises.duplicate(),
@@ -488,7 +607,7 @@ static func _try2(m: GameMap, c: Dictionary, r: RandomNumberGenerator, reach0: D
 		if attempt == 1:
 			if int(c2.fall) < 0 or c.get("want_fall", false): break
 			c2.fall = -1      # the pool got in the way: try the same rise without a waterfall
-			c2.erase("pond")
+			c2.erase("pond"); c2.erase("pw"); c2.erase("ph"); c2.erase("po")
 			_no("fall dropped")
 		apply(m, c2)
 		var after := _reach(m)
@@ -499,7 +618,7 @@ static func _try2(m: GameMap, c: Dictionary, r: RandomNumberGenerator, reach0: D
 				var t := GameMap.unk(kk)
 				var covered: bool = t.x >= x0 and t.x <= x1 and t.y >= y0 and t.y <= y1 + f
 				if int(c2.fall) >= 0 and t.x >= int(c2.fall) and t.x <= int(c2.fall) + 2 and t.y <= y1 + f + 2 and _bare(m, t): covered = true      # the pool (unless it blocks the way to a sign or chest)
-				if c2.get("pond", false) and pond_tiles(int(c2.fall), y1 + f + 1).has(t) and _bare(m, t): covered = true
+				if c2.get("pond", false) and pond_tiles(int(c2.fall), y1 + f + 1, pond_size(m, c2), pond_off(c2)).has(t) and _bare(m, t): covered = true
 				if not covered:
 					# a tile or two boxed in beside a waterfall pool is fine if nothing is there
 					if int(c2.fall) >= 0 and absi(t.y - (y1 + f + 1)) <= 2 and _bare(m, t): nook += 1

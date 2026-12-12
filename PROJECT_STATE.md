@@ -1754,6 +1754,47 @@ changed on the calendar: summer 23 is now the Militia Trials, autumn 25 is Hollo
 - Tests `run_hollowfix` (5 checks); screenshot modes `decks` (DECK_STAND=1 puts you on each deck) and `hollow`
   (spot `falls`).
 
+### Dec 12: Daniel's 9-item list (island, elevation, exploring, detail, LimeZu everywhere, waterfalls, gates, ocean, sewer, ammo)
+Order agreed: "Fixes, then world". Answers: ammo "takes no slot in adventure mode, but takes up space in survival";
+the ocean is a new southeast road that crosses the river (Riverlands geography); the hidden island opens in Year 2 by
+boat (a stranger's radio call, a boat fixed at Gull Point). Reference pictures: 39 LimeZu scenes (6 more came in later that day) in
+`design/limezu_refs/` (challenge: one new asset from each where it fits; `README.md` there is the checklist). More
+pictures are coming.
+- DONE Ammo (commit e32d59b): in Adventure, ammo goes to an ammo pouch (`state.ammo_pool`) and takes no slot; Survival
+  keeps it in the pack. Counts on the slot and in weapon details include the pouch. A chainsaw takes gasoline, diesel
+  or biofuel. Tests `run_ammo2`.
+- DONE LimeZu crafting stations at their real size (`tools/limezu_swap.py`, run by the importer before the recolour,
+  which skips what it wrote): Workbench = Modern Farm Woodwork Crafting Table (4 x 2 tiles), Armory Bench and Ammo
+  Bench = DIY Crafting Tables, Sewing Table and Loom = Tailor tables, Cheese Press = Cheese Machine (3 x 2), Brick
+  Furnace and Charcoal Kiln = Stone Ovens, Smoker = camping barbecue, Butter Churn = milk can, Fermentation Barrel =
+  brown barrel, Hay Bale = raw bale, Pump = the usable well (2 x 1). Sizes: `Catalog.FOOTPRINT`. Placing one shows a
+  green or red outline of the space it needs (`Game.place_rect` / `place_fits`); older saves' stations grow to their
+  size where there's room (`Game.fit_footprints`). Picking one up clears its whole space.
+- DONE Lone tires instead of the drawn tire pile (Camping and City Props tires), e.g. outside the mine.
+- DONE Locked-area gates from LimeZu pieces (`DistrictArt.gate_role`, pictures `objects/gate_<region>_<role>.png`):
+  Residential = red-white worksite fence panels with a danger sign, Industrial = yellow-black panels with an electric
+  box, Riverlands = traffic barriers ending in a cone (cones only once open), the coast = a fallen trunk.
+  Tests `run_lzswap` (6 checks); screenshot mode `lzswap`.
+- DONE Waterfalls with common sense (Daniel: "a substantial body of water" feeds each one and it falls "into a
+  substantial body of water"; "the waterfalls in this asset pack are amazing"):
+  - Pictures: LimeZu's animated waterfall sheets (Modern Exteriors `Animated_16x16`), 6 frames, all 3 columns in
+    step; about a third have Waterfall_3's rocks standing in the spray (`fall_<style>_1r_*`); the white water where
+    it lands comes from the same sheet. Built by `tools/terrain_art.py`.
+  - On top: a pond up to 7 wide and 4 deep behind the lip (`Terrain.feed_tiles`), leaning away from the steps and
+    never the back row of the rise (so both sides still join). Trees beside it are cleared.
+  - Below: the biggest of 11 x 5, 9 x 4 or 7 x 3 that fits (`POND_SIZES`, `pond_fits`), shifted sideways off the
+    steps if needed (`po`), with open ground all round it so it never cuts anything off, a wobbly outline, and no
+    trees in or leaning over it. Lilies, reeds and logs come with any pond. Cedar Hollow's falls still drop into the
+    river. Older worlds: the pond on top appears and the pond below grows where there's room, once
+    (`pw`/`ph`/`po` saved on the plan).
+  - The mine: a fall pours into the biggest of 7 x 3, 5 x 3 or 3 x 2 with floor all round (`DeepMine.FALL_POOLS`).
+  - Tests `run_falls12` (5 checks); screenshot mode `falls` (every waterfall, two in the mine).
+- Still to do, in order: town and interiors detail with an asset from each reference picture; wilderness north,
+  south and west of the homestead with natural elevation (dirt sides near town, rock further out) and the mine up a
+  climb; the southeast ocean road; the sewer; the Year 2 island. Stations not yet LimeZu: recycler, dehydrator, seed
+  maker, still, water purifier, grain mill, oil press, preserves jar, tanning rack, anvil. Other drawn objects still on
+  maps: chain fences, specimen tanks, stall rails, watch fires, suitcases, lookouts. The trees are Pixel Crawler.
+
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).
 1. Terrain with height: done Nov 22 (two passes, see above).
@@ -1821,7 +1862,7 @@ Order of 3 to 5 against 1 and 2 still to be confirmed with Daniel.
 - LimeZu pictures are left alone (found by their slate outline share, plus known source folders). Crop and seed icons are left alone.
 - The untouched originals are kept in `art_orig/` (Godot ignores it) with `manifest.json`. Re-running is safe. `tools/import_packs.py` runs the recolour at the end.
 - To undo: copy `art_orig/` back over `art/` and remove the last two lines of `tools/import_packs.py`.
-- Tests: 579 / 579 passed on the branch.
+- Tests: 579 / 579 passed on the branch (600 / 600 on godot-phase1 after the Dec 12 work).
 
 ## Visual direction (agreed with Daniel)
 

@@ -205,6 +205,8 @@ static func shape_floor(m: GameMap, r: RandomNumberGenerator) -> void:
 	if pool:
 		_add_pool(m, r)
 
+const FALL_POOLS := [[7, 3], [5, 3], [3, 2]]
+
 static func _add_pool(m: GameMap, r: RandomNumberGenerator) -> void:
 	if r.randf() < 0.75 and _add_fall_pool(m, r): return
 	_add_still_pool(m, r)
@@ -215,31 +217,43 @@ static func _add_pool(m: GameMap, r: RandomNumberGenerator) -> void:
 static func _add_fall_pool(m: GameMap, r: RandomNumberGenerator) -> bool:
 	var cands: Array = m.floor_tiles.filter(func(t): return abs(t.x - m.entry.x) + abs(t.y - m.entry.y) > 7)
 	cands.shuffle()
-	for c in cands:
-		var ok := true
-		for dx in 3:
-			if not (str(m.tile_at(c.x + dx, c.y - 1)).begins_with("mwall") and str(m.tile_at(c.x + dx, c.y - 2)).begins_with("mwall")): ok = false
-		if not ok: continue
-		var cells := []
-		for dy in 2:
-			for dx in 3: cells.append(Vector2i(c.x + dx, c.y + dy))
-		var ring := [Vector2i(c.x - 1, c.y), Vector2i(c.x - 1, c.y + 1), Vector2i(c.x + 3, c.y), Vector2i(c.x + 3, c.y + 1)]
-		for dx in range(-1, 4): ring.append(Vector2i(c.x + dx, c.y + 2))
-		if not ring.all(func(t): return m.floor_tiles.has(t)): continue
-		if not cells.all(func(t): return m.floor_tiles.has(t) and (not m.objects.has(GameMap.k(t.x, t.y)) or m.objects[GameMap.k(t.x, t.y)].type in ["rock"])): continue
-		if not ring.all(func(t): return not m.objects.has(GameMap.k(t.x, t.y)) or not m.objects[GameMap.k(t.x, t.y)].type in ["ladder_up", "mine_lift", "sign"]): continue
-		for t in cells:
-			m.remove_obj(t.x, t.y)
-			m.set_tile(t.x, t.y, "water")
-			m.decor.erase(GameMap.k(t.x, t.y))
-		for dx in 3:
-			Terrain._ov(m, c.x + dx, c.y - 2, "terrain/fall_stone_0_%d.png" % dx)
-			Terrain._ov(m, c.x + dx, c.y - 1, "terrain/fall_stone_1_%d.png" % dx)
-			Terrain._ov(m, c.x + dx, c.y, "terrain/fall_foam_%d.png" % dx)
-			m.decor.erase(GameMap.k(c.x + dx, c.y - 1))
-		m.fish_zone = "mine"
-		m.floor_tiles = m.floor_tiles.filter(func(t): return not cells.has(t))
-		return true
+	# Dec 12 (Daniel: a waterfall should fall "into a substantial body of water"): the biggest pool that fits
+	for size in FALL_POOLS:
+		var w: int = size[0]; var d: int = size[1]
+		var side: int = (w - 3) / 2
+		for c in cands:
+			var ok := true
+			for dx in 3:
+				if not (str(m.tile_at(c.x + dx, c.y - 1)).begins_with("mwall") and str(m.tile_at(c.x + dx, c.y - 2)).begins_with("mwall")): ok = false
+			if not ok: continue
+			var cells := []
+			for dy in d:
+				var inset := 1 if dy == d - 1 and w >= 5 else 0      # the far corners rounded off
+				for dx in range(-side + inset, 3 + side - inset): cells.append(Vector2i(c.x + dx, c.y + dy))
+			# floor all round it (but the back wall), so it never cuts the floor off
+			var ring := []
+			for t in cells:
+				for oy in range(-1, 2):
+					for ox in range(-1, 2):
+						var q := Vector2i(t.x + ox, t.y + oy)
+						if q.y < c.y or cells.has(q) or ring.has(q): continue
+						ring.append(q)
+			if not ring.all(func(t): return m.floor_tiles.has(t)): continue
+			if not cells.all(func(t): return m.floor_tiles.has(t) and (not m.objects.has(GameMap.k(t.x, t.y)) or m.objects[GameMap.k(t.x, t.y)].type in ["rock"])): continue
+			if not ring.all(func(t): return not m.objects.has(GameMap.k(t.x, t.y)) or not m.objects[GameMap.k(t.x, t.y)].type in ["ladder_up", "mine_lift", "sign"]): continue
+			for t in cells:
+				m.remove_obj(t.x, t.y)
+				m.set_tile(t.x, t.y, "water")
+				m.decor.erase(GameMap.k(t.x, t.y))
+			var rocks := r.randf() < 0.5
+			for dx in 3:
+				Terrain._ov(m, c.x + dx, c.y - 2, "terrain/fall_stone_0_%d.png" % dx)
+				Terrain._ov(m, c.x + dx, c.y - 1, "terrain/fall_stone_%s_%d.png" % ["1r" if rocks else "1", dx])
+				Terrain._ov(m, c.x + dx, c.y, "terrain/fall_foam_%d.png" % dx)
+				m.decor.erase(GameMap.k(c.x + dx, c.y - 1))
+			m.fish_zone = "mine"
+			m.floor_tiles = m.floor_tiles.filter(func(t): return not cells.has(t))
+			return true
 	return false
 
 static func _add_still_pool(m: GameMap, r: RandomNumberGenerator) -> void:

@@ -240,45 +240,63 @@ for style, rows, stony in (("earth", 3, False), ("stone", 3, True), ("turf", 2, 
         save(tr.crop((16, k * 16, 32, k * 16 + 16)), "terrain/trail_%s_%d_r.png" % (style, k))
         n += 2
 
-# waterfalls: LimeZu's falls from the same Modern Exteriors sheet (columns 25-27, rows 49-54), the water rolling
-# down through 4 frames (_f0.._f3); the rock walls stay still. Stone cliffs get the rock in grey.
+# waterfalls (Dec 12, Daniel: "the waterfalls in this asset pack are amazing"): LimeZu's own animated waterfall sheets
+# from Modern Exteriors (Animated_16x16), 6 frames 3 tiles wide. top = the modular top part (the lip, on the
+# rise's bottom row), face row 0 = the middle part, face row 1 = the bottom part's first row (the plain one, or
+# Waterfall_3's with rocks standing in the spray: "1r"). Stone cliffs get the rock in grey. The pool row under it
+# gets the bottom part's white water as a see-through splash (fall_foam). Frames are _f0.._f5; the plain names are
+# frame 0.
 FOAM = (236, 246, 250)
-if os.path.isfile(SHEET):
-    FALL = ME.crop((25 * 16, 49 * 16, 28 * 16, 55 * 16))      # 48 x 96
+ANIM = os.path.join(SRC, "modernexteriors-win", "Modern_Exteriors_16x16", "Animated_16x16", "Animated_sheets_16x16")
+if os.path.isfile(os.path.join(ANIM, "Waterfall_Modular_Top_Part_16x16.png")):
+    def sheet(name):
+        return Image.open(os.path.join(ANIM, name)).convert("RGBA")
+    TOP = sheet("Waterfall_Modular_Top_Part_16x16.png")
+    MID = sheet("Waterfall_Modular_Middle_Part_16x16.png")
+    BOT = sheet("Waterfall_Modular_Bottom_Part_16x16.png")
+    BOT3 = sheet("Waterfall_3_Modular_Bottom_Part_16x16.png")
 
-    def is_water(p):
-        return p[3] and p[2] > p[0] + 30
+    def fr(im, k, row):
+        return im.crop((k * 48, row * 16, k * 48 + 48, row * 16 + 16))
 
-    def frame(k):
-        src = FALL.load()
-        out = FALL.copy()
-        o = out.load()
-        for y in range(16, 80):                            # rows 50-53 cycle
-            sy = 16 + (y - 16 - k * 4) % 64
-            for x in range(48):
-                if is_water(src[x, y]) and is_water(src[x, sy]):
-                    o[x, y] = src[x, sy]
+    def white_water(im):
+        """Only the light spray, see-through elsewhere, for laying over the game's own water."""
+        out = Image.new("RGBA", im.size, (0, 0, 0, 0))
+        src, o = im.load(), out.load()
+        for y in range(im.height):
+            for x in range(8, im.width - 8):
+                r, g, b, a = src[x, y]
+                if a and b > r + 30 and g > 150:
+                    o[x, y] = (min(255, r + 40), min(255, g + 30), min(255, b + 20), int(235 - y * 9))
         return out
 
+    def no_grass(im):
+        """The bottom part starts the grass at its foot; ours ends in a pool, so the rock carries on down."""
+        im = im.copy()
+        px = im.load()
+        for y in range(im.height):
+            for x in range(im.width):
+                r, g, b, a = px[x, y]
+                if a and g > r + 25 and g > b + 10:
+                    px[x, y] = px[x, y - 1] if y > 0 else (0, 0, 0, 0)
+        return im
+
     for style, fn in (("earth", lambda im: im), ("stone", stone)):
-        for k in range(4):
-            fr = fn(frame(k))
-            for dx in range(3):
-                save(fr.crop((dx * 16, 0, dx * 16 + 16, 16)), "terrain/fall_%s_top_%d_f%d.png" % (style, dx, k))
-                for row in range(2):
-                    save(fr.crop((dx * 16, 16 + row * 16, dx * 16 + 16, 32 + row * 16)), "terrain/fall_%s_%d_%d_f%d.png" % (style, row, dx, k))
-                n += 3
-    # foam on the pool at the foot
-    for k in range(4):
+        for k in range(6):
+            parts = {"top": fn(fr(TOP, k, 0)), "0": fn(fr(MID, k, 0)), "1": fn(no_grass(fr(BOT, k, 0))), "1r": fn(no_grass(fr(BOT3, k, 0)))}
+            for name, im in parts.items():
+                for dx in range(3):
+                    tile = im.crop((dx * 16, 0, dx * 16 + 16, 16))
+                    rel = "terrain/fall_%s_%s_%d" % (style, name, dx) if name != "top" else "terrain/fall_%s_top_%d" % (style, dx)
+                    save(tile, rel + "_f%d.png" % k)
+                    if k == 0: save(tile, rel + ".png")
+                    n += 1
+    for k in range(6):
+        sp = white_water(fr(BOT, k, 1))
         for dx in range(3):
-            im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-            d = ImageDraw.Draw(im)
-            for i in range(5):
-                x = (i * 7 + k * 3 + dx * 5) % 16
-                y = 1 + (i * 5 + k * 2) % 9
-                d.line((x, y, min(15, x + 3), y), fill=FOAM + (220 - y * 15,))
-            d.line((0, 0, 15, 0), fill=FOAM + (230,))
-            save(im, "terrain/fall_foam_%d_f%d.png" % (dx, k))
+            tile = sp.crop((dx * 16, 0, dx * 16 + 16, 16))
+            save(tile, "terrain/fall_foam_%d_f%d.png" % (dx, k))
+            if k == 0: save(tile, "terrain/fall_foam_%d.png" % dx)
             n += 1
 
 

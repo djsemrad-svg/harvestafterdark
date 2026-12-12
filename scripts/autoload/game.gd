@@ -1145,6 +1145,7 @@ func start_session() -> void:
 	enemies = []; particles = []; floaters = []; projectiles = []; arcs = []; bombs = []; fires = []
 	fishing = null; charge = null; paused = false; clock_acc = 0.0; mountain_night_spawned = false
 	pool_ammo()      # Adventure Mode: ammo in the pack moves to the ammo pouch (older saves too)
+	fit_footprints()      # Dec 12: LimeZu crafting tables take their real size
 	screen = "game"
 	change_map("house", 2, 4, "down", {"silent": true})
 	sync_npcs()
@@ -1669,6 +1670,58 @@ func get_building_rec(kind: String):
 	return null
 
 ## The footprint a building kit would cover if used now (in front of the player).
+## Dec 12: where a placeable lands. One tile for most things; LimeZu's crafting tables are bigger (obj def fw x fh),
+## laid out away from you like a building kit.
+func place_rect(place: String, t: Vector2i, dir: String) -> Rect2i:
+	var d: Dictionary = Data.obj_defs.get(place, {})
+	var sz := Vector2i(int(d.get("fw", 1)), int(d.get("fh", 1)))
+	if sz == Vector2i.ONE: return Rect2i(t, sz)
+	var hx: int = (sz.x - 1) / 2
+	match dir:
+		"up": return Rect2i(t.x - hx, t.y - sz.y + 1, sz.x, sz.y)
+		"down": return Rect2i(t.x - hx, t.y, sz.x, sz.y)
+		"left": return Rect2i(t.x - sz.x + 1, t.y - sz.y + 1, sz.x, sz.y)
+		_: return Rect2i(t.x, t.y - sz.y + 1, sz.x, sz.y)
+
+## Every tile of the footprint is free, on one level, off steps, and not where you stand.
+func place_fits(m: GameMap, r: Rect2i, me: Vector2i) -> bool:
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			if not m.in_bounds(x, y) or not m.tile_free(x, y) or m.is_ramp(x, y): return false
+			if m.level(x, y) != m.level(r.position.x, r.position.y): return false
+			if Vector2i(x, y) == me: return false
+	return true
+
+## Older saves: crafting tables placed when everything took one tile grow to their new size where there's room
+## (to the right and up first), so the bigger picture doesn't sit over its neighbours.
+func fit_footprints() -> void:
+	for id in maps:
+		var m: GameMap = maps[id]
+		for o in m.objects.values().duplicate():
+			if not (o is Dictionary) or o.get("type", "") == "part": continue
+			var d: Dictionary = Data.obj_defs.get(str(o.type), {})
+			var fw: int = int(d.get("fw", 1)); var fh: int = int(d.get("fh", 1))
+			if fw * fh <= 1 or int(o.get("w", 1)) * int(o.get("h", 1)) > 1: continue
+			var x0 := int(o.x); var y0 := int(o.y)
+			for oy in range(0, fh):
+				var done := false
+				for ox in range(0, fw):
+					var r := Rect2i(x0 - ox, y0 - oy, fw, fh)
+					var ok := true
+					for y in range(r.position.y, r.end.y):
+						for x in range(r.position.x, r.end.x):
+							if Vector2i(x, y) == Vector2i(x0, y0): continue
+							if not m.in_bounds(x, y) or not m.tile_free(x, y) or m.is_ramp(x, y): ok = false
+					if not ok: continue
+					var keep: Dictionary = o.duplicate(true)
+					m.remove_obj(x0, y0)
+					keep.erase("x"); keep.erase("y"); keep.erase("type")
+					keep.w = fw; keep.h = fh
+					m.add_obj(r.position.x, r.position.y, str(o.type), keep)
+					done = true
+					break
+				if done: break
+
 func building_rect(kind: String, t: Vector2i, dir: String) -> Rect2i:
 	var sz := Vector2i(int(Livestock.BUILDINGS[kind].size[0]), int(Livestock.BUILDINGS[kind].size[1]))
 	var hx := sz.x / 2 - 1

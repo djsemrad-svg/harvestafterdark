@@ -1,0 +1,94 @@
+{
+ "written": [
+  "objects/workbench.png",
+  "objects/armory_bench.png",
+  "objects/ammo_bench.png",
+  "objects/sewing_table.png",
+  "objects/loom.png",
+  "objects/cheese_press.png",
+  "objects/smoker.png",
+  "objects/butter_churn.png",
+  "objects/ferment_barrel.png",
+  "objects/brick_furnace.png",
+  "objects/charcoal_kiln.png",
+  "objects/hay_bale.png",
+  "objects/pump.png",
+  "objects/tire_stack_0.png",
+  "objects/tire_stack_1.png",
+  "objects/tire_stack_2.png",
+  "objects/tire_stack_3.png",
+  "objects/gate_residential_s.png",
+  "objects/gate_residential_m.png",
+  "objects/gate_residential_c.png",
+  "objects/gate_residential_e.png",
+  "objects/gate_residential_s_open.png",
+  "objects/gate_residential_e_open.png",
+  "objects/gate_industrial_s.png",
+  "objects/gate_industrial_m.png",
+  "objects/gate_industrial_c.png",
+  "objects/gate_industrial_e.png",
+  "objects/gate_industrial_s_open.png",
+  "objects/gate_industrial_e_open.png",
+  "objects/gate_riverlands_s0.png",
+  "objects/gate_riverlands_s1.png",
+  "objects/gate_riverlands_m0.png",
+  "objects/gate_riverlands_m1.png",
+  "objects/gate_riverlands_c0.png",
+  "objects/gate_riverlands_c1.png",
+  "objects/gate_riverlands_e0.png",
+  "objects/gate_riverlands_e1.png",
+  "objects/gate_riverlands_e0.png",
+  "objects/gate_riverlands_s_open.png",
+  "objects/gate_riverlands_e_open.png",
+  "objects/gate_coast_s.png",
+  "objects/gate_coast_m.png",
+  "objects/gate_coast_c.png",
+  "objects/gate_coast_e.png"
+ ],
+ "sizes": {
+  "workbench": [
+   69,
+   57
+  ],
+  "armory_bench": [
+   48,
+   37
+  ],
+  "ammo_bench": [
+   48,
+   37
+  ],
+  "sewing_table": [
+   48,
+   41
+  ],
+  "loom": [
+   48,
+   41
+  ],
+  "cheese_press": [
+   54,
+   37
+  ],
+  "smoker": [
+   15,
+   23
+  ],
+  "butter_churn": [
+   10,
+   16
+  ],
+  "ferment_barrel": [
+   15,
+   21
+  ],
+  "brick_furnace": [
+   48,
+   51
+  ],
+  "charcoal_kiln": [
+   36,
+   51
+  ]
+ }
+}
