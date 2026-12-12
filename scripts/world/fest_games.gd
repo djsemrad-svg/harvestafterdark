@@ -35,13 +35,15 @@ const MAZE_MAP := "hollow"
 static func register(d) -> void:
 	d.obj_defs["fest_target"] = {"solid": false, "fixture": true, "name": "Target Stand",
 		"text": "A plywood target on a hinge. At Ada's range they flip up when a round starts."}
-	d.obj_defs["fest_bench"] = {"solid": true, "fixture": true, "name": "Range Bench"}
+	d.obj_defs["fest_bench"] = {"solid": true, "fixture": true, "name": "Range Bench",
+		"text": "Ada's range bench. With a gun, bow, crossbow or slingshot in hand, press E to start a round."}
 	d.obj_defs["maze_bale"] = {"solid": true, "fixture": true, "name": "Hay Bale",
 		"text": "Hay bales stacked into the lantern maze's walls."}
 	d.obj_defs["maze_bale_lamp"] = {"solid": true, "fixture": true, "name": "Hay Bale", "light": 40,
 		"text": "A jack-o'-lantern grinning on top of a hay bale."}
 	d.obj_defs["maze_candle"] = {"solid": false, "fixture": true, "name": "Candle"}      # not solid: it may stand in a corridor
-	d.obj_defs["maze_sign"] = {"solid": false, "fixture": true, "name": "Lantern Maze"}
+	d.obj_defs["maze_sign"] = {"solid": false, "fixture": true, "name": "Lantern Maze",
+		"text": "The lantern maze. On Hollow Night evening, press E here to start."}
 
 static func reset() -> void:
 	rng = {}
@@ -163,7 +165,9 @@ static func _targets() -> Array:
 
 ## E at the bench.
 static func use_bench() -> void:
-	if not Festivals.on_now(): return
+	if not Festivals.on_now() or Festivals.today().get("challenge", "") != "gauntlet":
+		Game.ui.say("", str(Data.obj_defs.fest_bench.text))
+		return
 	if not rng.is_empty(): return
 	var hs = Game.selected_stack()
 	var ok: bool = hs != null and Data.weapons.has(hs.id) and str(Data.weapons[hs.id].mode) == "shoot"
@@ -356,7 +360,10 @@ static func maze_live() -> bool:
 
 ## E at the sign by the way in.
 static func use_sign() -> void:
-	if not Festivals.on_now() or layout.is_empty() or not maze.is_empty(): return
+	if not maze.is_empty(): return
+	if not Festivals.on_now() or layout.is_empty():
+		Game.ui.say("", str(Data.obj_defs.maze_sign.text))
+		return
 	if int(Game.state.time) < 1140:
 		Game.ui.say("", "The lantern maze opens when it's properly dark, at 7 pm.")
 		return

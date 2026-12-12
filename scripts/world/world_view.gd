@@ -703,7 +703,8 @@ func _farm_tool_strip(anim: String, tier: int) -> Texture2D:
 	var key := "%s|%d" % [anim, tier]
 	if _farm_tool_tex.has(key): return _farm_tool_tex[key]
 	var tex: Texture2D = Art.override("characters/farm/tool_%s.png" % anim)
-	if tex != null and tier > 0:
+	# Dec 12: basic axe, pickaxe and hoe have stone heads, so tier 0 takes the stone colour too (not the can or shovel)
+	if tex != null and (tier > 0 or anim in ["chop", "pickaxe", "hoe"]):
 		var im: Image = tex.get_image().duplicate()
 		if im.is_compressed(): im.decompress()
 		im.convert(Image.FORMAT_RGBA8)

@@ -242,7 +242,7 @@ func run_all() -> void:
 	var houses := {}
 	for se in Balance.calendar.seasons:
 		grass[sig.call(Art.get_tile("grass", se, 1, 0).get_image())] = true
-		trees[sig.call(Art.get_obj({"type": "tree", "v": 1, "x": 0, "y": 0}, se, 0, 0).tex.get_image())] = true
+		trees[sig.call(Art.get_obj({"type": "tree", "v": 1, "tk": 1, "x": 0, "y": 0}, se, 0, 0).tex.get_image())] = true
 		houses[sig.call(Art.get_building({"kind": "house_a", "x": 3, "y": 24, "w": 6, "h": 5, "door_x": 6, "door_y": 28}, se, false).get_image())] = true
 	check("Seasonal art: grass, trees and buildings differ per season", grass.size() == 4 and trees.size() == 4 and houses.size() >= 2, "grass=%d trees=%d buildings=%d" % [grass.size(), trees.size(), houses.size()])
 
@@ -3671,7 +3671,7 @@ func run_packart() -> void:
 	var G = Game
 	start("adventure", 2)
 	# art files from the asset packs are picked up by name
-	var tree: Dictionary = Art.get_obj({"type": "tree", "v": 0, "x": 0, "y": 0}, "spring", 0)
+	var tree: Dictionary = Art.get_obj({"type": "tree", "v": 0, "tk": 0, "x": 0, "y": 0}, "spring", 0)
 	var tw: int = tree.tex.get_width()
 	var car0: Dictionary = Art.get_obj({"type": "car_wreck", "v": 0, "w": 2, "x": 0, "y": 0}, "spring", 0)
 	var car1: Dictionary = Art.get_obj({"type": "car_wreck", "v": 1, "w": 2, "x": 1, "y": 0}, "spring", 0)
@@ -3680,7 +3680,7 @@ func run_packart() -> void:
 	var g_autumn: Image = Art.get_tile("grass", "autumn", 0).get_image()
 	var own: Image = Art.override("tiles/grass_spring_0.png").get_image()
 	check("Grass, road and dirt tiles come from the pack and change with the season", g_spring.get_pixel(5, 5) == own.get_pixel(5, 5) and g_spring.get_pixel(5, 5) != g_autumn.get_pixel(5, 5), "")
-	var winter_tree: Dictionary = Art.get_obj({"type": "tree", "v": 0, "x": 0, "y": 0}, "winter", 0)
+	var winter_tree: Dictionary = Art.get_obj({"type": "tree", "v": 0, "tk": 0, "x": 0, "y": 0}, "winter", 0)
 	check("Winter trees are snowy versions of the pack's trees", winter_tree.tex.get_width() == Art.override("trees/tree_winter.png").get_width(), "")
 	# a searched container shows its opened picture, or a dimmed copy when it has none
 	var dump := {"type": "dumpster", "v": 0, "w": 2, "x": 3, "y": 3}
@@ -5953,10 +5953,10 @@ func run_town_life() -> void:
 		if walker != null: far = maxf(far, walker.pos.distance_to(p0))
 	var patrols: bool = far > 60.0
 	var ok: bool = int(n.get("watch_fire", 0)) >= 3 and notices >= 3 and int(n.get("ration_stall", 0)) == 1 and int(n.get("garden_bed", 0)) >= 4 \
-		and int(n.get("fest_target", 0)) >= 2 and int(n.get("van_wreck", 0)) >= 1 and int(roles.get("queue", 0)) >= 3 and int(roles.get("tend", 0)) >= 2 \
+		and int(n.get("range_target", 0)) >= 2 and int(n.get("van_wreck", 0)) >= 1 and int(roles.get("queue", 0)) >= 3 and int(roles.get("tend", 0)) >= 2 \
 		and int(roles.get("drill", 0)) >= 2 and int(roles.get("instructor", 0)) == 1 and patrols
 	check("Town life: watch fires, notices, a ration depot with a queue, gardens being tended, a drill yard and armed patrols",
-		ok, "map=" + G.map.id + " objects=%s notices=%d roles=%s patrols=%s" % [{"watch_fire": n.get("watch_fire"), "ration_stall": n.get("ration_stall"), "garden_bed": n.get("garden_bed"), "fest_target": n.get("fest_target"), "van_wreck": n.get("van_wreck")}, notices, roles, patrols])
+		ok, "map=" + G.map.id + " objects=%s notices=%d roles=%s patrols=%s" % [{"watch_fire": n.get("watch_fire"), "ration_stall": n.get("ration_stall"), "garden_bed": n.get("garden_bed"), "range_target": n.get("range_target"), "van_wreck": n.get("van_wreck")}, notices, roles, patrols])
 
 func run_festivals() -> void:
 	var G = Game

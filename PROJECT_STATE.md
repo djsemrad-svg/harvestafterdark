@@ -605,7 +605,7 @@ over it. Scythe sweeps, blades and spears thrust, the watering can tips and pour
   - Donation desk: one of every relic, artifact and mineral; thank-yous at 5, 10, 20, 30, 45, 60, 80 and 100
     (`Relics.DESK_REWARDS`). Six museum cabinets (Modern Interiors museum theme) fill at 1, 12, 25, 40, 55 and 70.
     Repeats sell to Mabel; she sells four relics a week at three times their price.
-  - Metal and gem wall: one bar of every metal (scrap ingot excluded) and one of every gem, 22 in all; the picture
+  - Metal and gem wall: one bar of every metal (scrap ingot excluded) and one of every gem, 32 in all since Dec 12; the picture
     shows each one on its shelf (`Relics.wall_image`); complete pays 8,000 gold and 2 Legendary Unusual Stones.
     Gems are no longer taken at the desk; older saves move donated gems to the wall (`Relics.migrate`).
   - Decided without Daniel (change if wanted): the shop's name and keeper, keeping the Archive restoration project
@@ -1831,13 +1831,59 @@ pictures are coming.
   Waiting on the packs: LimeZu picket fences (the wood fence stands in, `objects/yard_fence_c<mask>_<style>.png`),
   wheelie bins, shop flower boxes, the trampoline, washing lines, picnic tables (placed only once their pictures
   are in; bump the town layout then).
-- The cloud computer was reset on Dec 12 afternoon: the LimeZu pack copies were lost; Daniel was asked to upload
-  Modern Exteriors, Modern Interiors, Modern Farm, Modern Office and Kitchen again.
+- The cloud computer was reset on Dec 12 afternoon: the LimeZu pack copies were lost; Daniel uploaded Modern
+  Exteriors, Modern Interiors and Modern Farm again at 15:27 (Office and Kitchen were still in his uploads). Unzipped
+  to `<packs>/modernexteriors-win`, `moderninteriors-win`, `Modern_Farm_v1_3` (linked as `Modern_Farm`), `Modern_Zoo`.
+- DONE Soft reveal circle (Daniel: "Yes to softening the circle"): the hole in a building you walk behind fades out
+  over its last 12 px in six rings (`WorldView.CUT_SOFT`, `CUT_BANDS`). Screenshot mode `softcut`.
+- DONE LimeZu trees mixed in (Daniel: "add the limezu trees for even more diversity"), `tools/limezu_trees.py`:
+  Modern Farm oaks (medium, big), birches (big, medium) and pines (three greens), and Modern Exteriors' tall tree
+  and wide tree and two rounded conifers (their painted grass shadow made see-through). Seasons from the packs'
+  own colours (green, blue-green, yellow, brown, orange); winter: oaks and birches keep a few dry brown leaves under
+  snow, pines get snow on each layer. A "tree" picks one of 10 kinds and a "pine" one of 8 by where it stands
+  (`Art.TREE_KINDS`, `PINE_KINDS`); the recolour skips `lz*` trees. Old trees just change looks.
+- DONE Watchtower removed (Daniel): gone from the item sheet. Older saves: one carried or in a box becomes 60 wood,
+  20 hardwood and 5 rope; a placed one comes down with its materials in your pack (`Game._fix_watchtower`).
+  The town's "Watchtowers" restoration project is a different thing and stays.
+- DONE Stone heads on the basic tools (Daniel, 16:27: "make the 'head' of each basic level tool ... look like a stone
+  color ... keep the handles brown ... different enough from all the other upgrades"): `tools/stone_tools.py` maps
+  the head of the basic axe, pickaxe and hoe icons onto a warm grey stone ramp with two darker flecks (the haft is
+  left as it was); `Data.tool_tiers[0]` is stone (#8a8174), and the axe, pickaxe and hoe in your hands take it at
+  the basic tier too. Iron stays cool blue-grey, Silver near white. (LimeZu itself only draws an axe, shovel,
+  watering can and fishing rod.) The watering can and scythe have no bronze head and are unchanged.
+- DONE Fishing spots (Daniel: bubbles or fish shadows that raise bites and rare fish), `scripts/world/fish_spots.gd`,
+  art `tools/fish_spot_art.py` (LimeZu Modern Exteriors Bubbles and Fishes sheets, water colour taken out): 1 to 3
+  per fishing water by size, moving every two game hours (from the seed, day and hour; nothing saved), a slow ring
+  spreading round each. A line landing within 24 px: bite wait x0.45, fish up to 2.4x likelier the rarer they are
+  (`rare_mult`), junk half as likely. Screenshot mode `fishspot`.
+- DONE Fists (Daniel: yes): Brass Knuckles and Brute Force show on the fist at the body's strike frame, with a
+  streak and a small burst; a shove (V) shows a bare fist (`WorldView._draw_fist`).
+- DONE Ten new gems (Daniel: "For sure!"): peridot, citrine, aquamarine, lapis lazuli, tourmaline, moonstone,
+  sunstone, onyx, tanzanite, alexandrite (130 to 650 gold), in `design/items.csv`; icons and mine rocks recoloured
+  from an existing gem's cut (`tools/new_gems_art.py`, colours in `tools/new_gems.json`); in the mine bands, Unusual
+  Stone pools and (four of them) the metal detector. The gem wall now has 21 gems (32 places in all); a crowded
+  shelf stands every other piece on a riser.
+- DONE Ada's range at the Militia Trials (`scripts/world/fest_games.gd`, art `tools/fest_games_art.py`): a lane of
+  five target stands and a bench on open ground near the square. E at the bench with anything that shoots: 40
+  seconds, free range ammo, no wear. Cut-outs flip up: zombies +1 (+2 within half a second), townsfolk with hands up
+  -3; quicker as the round goes, sometimes one of each together. 20 points first prize, 10 second (once a year).
+- DONE The lantern maze at Hollow Night: the town has no open ground that big, so it's built each year in the Cedar
+  Hollow meadow (as many cells as fit, up to 9 x 7; trees and tall grass on the spot are lifted for the day and put
+  back the next morning, `state.fest_lifted`). Hay-bale walls with jack-o'-lanterns on the outer ones. From 7 pm, E
+  at the sign: two minutes to light three candles at its far corners and come out the top right; three sheet ghosts
+  drift the corridors (they lean toward you when close) and send you back to the start (candles stay lit). Out with
+  45 s to spare first prize, otherwise second. The militia sweeps the hollow that evening: no infected spawn there
+  (`FestGames.swept`). Tests `run_dec12c` (5 checks), `run_festgames` (6); screenshot mode `festgames`.
+- Full run after this round: 609 / 614 before fixes; the 5 (tree pictures picked by place in three old checks, a
+  name clash with the drill yard's targets, the new bench and sign saying nothing off-festival) fixed and their
+  sections rerun: all pass.
 - Still to do, in order: town and interiors detail with an asset from each reference picture; wilderness north,
   south and west of the homestead with natural elevation (dirt sides near town, rock further out) and the mine up a
   climb; the southeast ocean road; the sewer; the Year 2 island. Stations not yet LimeZu: recycler, dehydrator, seed
   maker, still, water purifier, grain mill, oil press, preserves jar, tanning rack, anvil. Other drawn objects still on
-  maps: chain fences, specimen tanks, stall rails, watch fires, suitcases, lookouts. The trees are Pixel Crawler.
+  maps: chain fences, specimen tanks, stall rails, watch fires, suitcases, lookouts. Pack pieces still to redo after
+  the reset: picket yard fences, wheelie bins, flower boxes, toys and washing lines (town `town_v7`), then the dirt
+  ridges, sticks, rocks and mushrooms, and drain-pipe outfalls.
 
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).

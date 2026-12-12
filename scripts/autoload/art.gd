@@ -1147,7 +1147,7 @@ func obj_override(o: Dictionary, season: String) -> Dictionary:
 		v = int(o.wv) if o.has("wv") else WRECKS[int(hash2(int(o.x), int(o.y), 91) * WRECKS.size()) % WRECKS.size()]
 	elif t == "tree" or t == "pine":   # Dec 12: LimeZu trees mixed in (Daniel: "even more diversity")
 		var kinds: Array = TREE_KINDS if t == "tree" else PINE_KINDS
-		v = int(hash2(int(o.x), int(o.y), 93) * kinds.size()) % kinds.size()
+		v = int(o.tk) if o.has("tk") else int(hash2(int(o.x), int(o.y), 93) * kinds.size()) % kinds.size()      # "tk": a kind on purpose
 	elif MANY_LOOKS.has(t):
 		v = int(o.wv) if o.has("wv") else int(hash2(int(o.x), int(o.y), 92) * int(MANY_LOOKS[t])) % int(MANY_LOOKS[t])
 	var searched: bool = (d.get("container", false) or t in ["supply_crate", "car_wreck"]) and DistrictArt.searched(o)

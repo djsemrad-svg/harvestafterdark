@@ -2535,3 +2535,5 @@ _sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__))
 _sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "new_gems_art.py"), OUT], check=True)
 # ---- Dec 12: the Militia Trials range and the Hollow Night lantern maze
 _sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "fest_games_art.py"), OUT], check=True)
+# ---- Dec 12: basic axe, pickaxe and hoe icons get stone heads (after the recolour)
+_sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "stone_tools.py"), OUT], check=True)

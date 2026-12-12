@@ -51,7 +51,7 @@ func def_item(id: String, o: Dictionary) -> void:
 
 # ---------------- Tools ----------------
 var tool_tiers := [
-	{"name": "Basic", "color": "#8b8f96", "dark": "#55585e"},
+	{"name": "Basic", "color": "#8a8174", "dark": "#5a5249"},      # Dec 12: stone heads (Daniel), warm grey, apart from Iron
 	{"name": "Copper", "color": "#d07a3c", "dark": "#8a4a22"},
 	{"name": "Iron", "color": "#c4ccd6", "dark": "#7a828c"},
 	{"name": "Silver", "color": "#eef3f8", "dark": "#9aa4b0"},
