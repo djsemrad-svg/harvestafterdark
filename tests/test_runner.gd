@@ -1346,6 +1346,7 @@ func run_all() -> void:
 	run_lzswap()
 	run_falls12()
 	run_dec12b()
+	run_dec12c()
 	run_dumpobjs()
 	run_dec8()
 	await run_tutorial()
@@ -4403,6 +4404,82 @@ func run_dumpobjs() -> void:
 ## well, and LimeZu gates into locked areas.
 ## Dec 12, 10:04 (Daniel): the camper in place of the town ambulance, many more car wrecks, the sea rocks, buoys and
 ## beach plants from his picture, and smooth shorelines with an earth bank.
+## Dec 12, 15:27 and 15:38: LimeZu trees, no more watchtower, fishing spots
+func run_dec12c() -> void:
+	var G = Game
+	start("adventure", 2)
+	var miss := []
+	for k in Art.TREE_KINDS + Art.PINE_KINDS:
+		for sn in ["spring", "summer", "autumn", "winter"]:
+			if Art.override("trees/%s_%s.png" % [k, sn]) == null: miss.append("%s_%s" % [k, sn])
+	var kinds := {}
+	for i in 300:
+		var o := {"type": "tree" if i % 2 == 0 else "pine", "x": i * 5, "y": i * 3}
+		kinds[Art.obj_override(o, "summer").get("tex")] = true
+	check("Trees (Dec 12): LimeZu oaks, birches, elms and pines in every season, mixed in with the old ones",
+		miss.is_empty() and kinds.size() >= 15, "missing=%s kinds=%d" % [str(miss), kinds.size()])
+	# watchtower: gone from the game; an older save gets its materials back
+	var w0: int = G.count_item("wood"); var h0: int = G.count_item("hardwood"); var r0: int = G.count_item("rope")
+	var free := -1
+	for i in G.inv().size():
+		if G.inv()[i] == null: free = i; break
+	G.inv()[free] = {"id": "watchtower", "qty": 2}
+	var hm: GameMap = G.maps.homestead
+	hm.add_obj(3, 3, "chest", {"items": [{"id": "watchtower", "qty": 1}, null, null, null]})
+	G._fix_watchtower()
+	var box: Dictionary = hm.get_obj(3, 3)
+	var box_wood := 0
+	for st in box.items:
+		if st is Dictionary and st.id == "wood": box_wood += int(st.qty)
+	var left: bool = G.inv().any(func(st): return st is Dictionary and st.id == "watchtower") or box.items.any(func(st): return st is Dictionary and st.id == "watchtower")
+	check("Watchtower (Dec 12): no longer an item; one in an older save becomes 60 wood, 20 hardwood and 5 rope",
+		not Data.items.has("watchtower") and not left and G.count_item("wood") - w0 == 120 and G.count_item("hardwood") - h0 == 40
+		and G.count_item("rope") - r0 == 10 and box_wood == 60,
+		"item=%s left=%s wood+%d hard+%d rope+%d box=%d" % [Data.items.has("watchtower"), left, G.count_item("wood") - w0, G.count_item("hardwood") - h0, G.count_item("rope") - r0, box_wood])
+	hm.remove_obj(3, 3)
+	# fishing spots
+	var counts := {}
+	for mid in ["town", "homestead", "riverlands", "hollow", "coast"]:
+		if G.maps.has(mid): counts[mid] = FishSpots.spots(G.maps[mid]).size()
+	var tm: GameMap = G.maps.town
+	var sp: Array = FishSpots.spots(tm)
+	var moved := false
+	if not sp.is_empty():
+		var t0 = G.state.time
+		G.state.time = int(t0) + FishSpots.BLOCK * 3
+		for b in range(1, 7):
+			G.state.time = int(t0) % 1440 + FishSpots.BLOCK * b
+			var sp2: Array = FishSpots.spots(tm)
+			if sp2.is_empty() or sp2[0].tile != sp[0].tile: moved = true
+		G.state.time = t0
+	check("Fishing spots (Dec 12): bubbles or fish shadows on every fishing water, moving every two hours",
+		int(counts.get("town", 0)) >= 1 and int(counts.get("homestead", 0)) >= 1 and int(counts.get("riverlands", 0)) >= 1 and moved,
+		str(counts))
+	if sp.is_empty(): return
+	var tl: Vector2i = sp[0].tile
+	G.change_map("town", tl.x, tl.y - 3, "down", {"silent": true})
+	var waits := [[], []]
+	for on in [true, false]:
+		for i in 20:
+			var tgt: Vector2i = tl if on else Vector2i(-50, -50)
+			if not on:
+				# a water tile far from every spot
+				for tt in FishSpots.tiles(tm):
+					if not FishSpots.near(tm, Vector2(tt.x * 16 + 8, tt.y * 16 + 8)) and Vector2(tt - tl).length() > 6: tgt = tt; break
+			G.fishing = {"phase": "cast", "t": 0.29, "tile": tgt, "bob": Vector2(tgt.x * 16 + 8, tgt.y * 16 + 8), "power": 0.5}
+			W.update_fishing(0.05)
+			if G.fishing != null and G.fishing.phase == "wait": waits[0 if on else 1].append([G.fishing.t, G.fishing.get("spot", false)])
+	G.fishing = null
+	var avg := func(a: Array) -> float:
+		var t := 0.0
+		for x in a: t += float(x[0])
+		return t / maxf(1.0, a.size())
+	var on_ok: bool = waits[0].size() == 20 and waits[0].all(func(x): return x[1])
+	var off_ok: bool = waits[1].size() == 20 and waits[1].all(func(x): return not x[1])
+	check("Fishing spots (Dec 12): a line on a spot gets bites in under half the time; rare fish up to 2.4x, junk half",
+		on_ok and off_ok and avg.call(waits[0]) < avg.call(waits[1]) * 0.6 and FishSpots.rare_mult(1.0) > 2.3 and is_equal_approx(FishSpots.rare_mult(12.0), 1.0),
+		"on=%.1fs off=%.1fs n=%d/%d" % [avg.call(waits[0]), avg.call(waits[1]), waits[0].size(), waits[1].size()])
+
 func run_dec12b() -> void:
 	var G = Game
 	start("adventure", 2)

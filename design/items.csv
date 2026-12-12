@@ -643,7 +643,6 @@ Spiked Barricade,spiked_barricade,Defense,New,Craft,Workbench,Wood x10 + Nails x
 Tripwire Alarm,tripwire_alarm,Defense,New,Craft,Workbench,Old Tin Can x5 + Rope,Rattles when zombies cross it
 Metal Gate,metal_gate,Defense,New,Craft,Armory Bench,Steel Bar x4 + Spring,Strong gate (500 durability)
 Concrete Wall,concrete_wall,Defense,New,Craft,Workbench,Cement x5 + Rebar x2,"Strongest wall (1,200 durability)"
-Watchtower,watchtower,Defense,New,Craft,Workbench,Wood x60 + Hardwood x20 + Rope x5,"Raised platform;' +50% vision; zombies cannot climb it"
 Decoy Radio,decoy_radio,Defense,New,Craft,Electronics Bench,Radio Dial + Copper Wire x2 + Screamer Sac,Plays noise for 30 s to lure zombies away
 Crossbow Turret,crossbow_turret,Defense,New,Craft,Armory Bench,Crossbow + Gear Assembly + Spring x2,"Silent turret; uses Bolts; no power needed"
 Flame Turret,flame_turret,Defense,New,Craft,Electronics Bench,Metal Pipe x3 + Propane Tank + Circuit Board,"Short fire cone; uses Gasoline"

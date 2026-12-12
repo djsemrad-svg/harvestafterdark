@@ -1760,6 +1760,42 @@ func _ready() -> void:
 			await frames(30)
 			await shot("mine_%s_%d" % [pair[1], int(pair[0])])
 		return
+	if only == "fishspot":
+		# Dec 12: bubbles and fish shadows on the water where the fish are biting
+		main.ui.close_all()
+		main.ui.visible = false
+		Game.state.flags.tut_done = true
+		Game.state.time = 720; Game.state.weather = "sun"
+		for mid in ["town", "homestead", "riverlands"]:
+			if mid == "riverlands": Game.unlock_region(mid, true)
+			var mm: GameMap = Game.maps[mid]
+			var sps: Array = FishSpots.spots(mm)
+			for i in sps.size():
+				Game.change_map(mid, sps[i].tile.x, sps[i].tile.y, "down", {"silent": true})
+				Game.player.pos = Vector2(sps[i].tile.x * 16 + 8 - 64, sps[i].tile.y * 16 + 8)   # spot 4 tiles to your right
+				Game.enemies.clear()
+				main.world.view.snap_camera()
+				for f in 3:
+					await frames(9)
+					await shot("fishspot_%s_%d_%d" % [mid, i, f])
+		get_tree().quit()
+		return
+	if only == "softcut":
+		# Dec 12: the reveal circle with its soft edge, behind three town buildings
+		main.ui.close_all()
+		Game.state.weather = "sun"
+		Game.state.day = 40
+		Game.state.time = 600
+		Game.change_map("town", 26, 17, "down", {"silent": true})
+		var n := 0
+		for st in Game.map.structures:
+			if n >= 3 or not st.has("warp") or int(st.h) < 4: continue
+			Game.player.pos = Vector2((int(st.x) + int(st.w) / 2) * 16 + 8, (int(st.y) + 1) * 16 + 12)
+			if main.world.box_blocked(Game.map, Game.player.pos, 5.0, 4.0): continue
+			main.world.view.snap_camera()
+			await frames(40)
+			await shot("softcut_%d" % n)
+			n += 1
 	if only == "dec7c":
 		# Dec 7 evening: kids at play, lawns and the ledger on the square, walking behind a house, a porch, a mine camp
 		main.ui.close_all()
@@ -2166,7 +2202,7 @@ func _ready() -> void:
 			m.objects[GameMap.k(10 + i * 4, 24)] = {"type": row2[i], "x": 10 + i * 4, "y": 24, "w": 2, "h": 1}
 		m.objects[GameMap.k(36, 24)] = {"type": "fire_truck", "x": 36, "y": 24, "w": 3, "h": 1}
 		m.objects[GameMap.k(42, 25)] = {"type": "heli_wreck", "x": 42, "y": 24, "w": 3, "h": 2}
-		var row3 := ["fuel_pump", "sandbags", "barricade", "jersey_barrier", "fryer", "server_rack", "lab_bench", "cell_bars", "watchtower", "gravestone", "gravestone", "gravestone", "gravestone"]
+		var row3 := ["fuel_pump", "sandbags", "barricade", "jersey_barrier", "fryer", "server_rack", "lab_bench", "cell_bars", "gravestone", "gravestone", "gravestone", "gravestone"]
 		for i in row3.size():
 			m.objects[GameMap.k(10 + i * 2, 29)] = {"type": row3[i], "x": 10 + i * 2, "y": 29, "v": i}
 		# fences: a ring of each kind
@@ -2437,23 +2473,6 @@ func _ready() -> void:
 		await shot("det_mark")
 		get_tree().quit()
 		return
-	if only == "watchtower":
-		# Nov 30: what the Watchtower placeable looks like on the farm (day and night), next to a person and a fence
-		main.ui.close_all()
-		main.ui.visible = false
-		var wm: GameMap = Game.maps.homestead
-		Game.change_map("homestead", 24, 30, "up", {"silent": true})
-		for dx in range(-4, 8):
-			for dy in range(-6, 4): wm.remove_obj(24 + dx, 30 + dy)
-		wm.add_obj(26, 28, "watchtower", {})
-		for x in range(20, 24): wm.add_obj(x, 27, "fence", {})
-		for tm in [[720, "day"], [1290, "night"]]:
-			Game.state.time = tm[0]
-			Game.enemies.clear(); main.world.view.snap_camera()
-			await frames(10)
-			await shot("wt_%s" % tm[1])
-		get_tree().quit()
-		return
 	if only == "corefeel":
 		# Nov 30: the two-row pack, a chest with Quick stack, crafting with x5 / All, and the dodge roll mid-dive
 		main.ui.close_all()
@@ -2675,6 +2694,7 @@ func _ready() -> void:
 		main.ui.visible = false
 		Game.state.flags.tut_done = true
 		Game.state.time = 720; Game.state.weather = "sun"
+		if OS.get_environment("TOUR_DAY") != "": Game.state.day = int(OS.get_environment("TOUR_DAY"))   # 1 spring, 31 summer, 61 autumn, 91 winter
 		var mid := OS.get_environment("TOUR_MAP") if OS.get_environment("TOUR_MAP") != "" else "town"
 		if mid in ["residential", "industrial", "riverlands", "coast"]: Game.unlock_region(mid, true)
 		Game.change_map(mid, 5, 5, "down", {"silent": true})

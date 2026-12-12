@@ -987,6 +987,7 @@ func build_persistent_maps() -> void:
 	Relics.migrate()
 	_fix_lift()
 	_fix_scythe()
+	_fix_watchtower()
 	_fix_trade_crate()
 	Relics.daily()
 	# older saves: clear anything sitting where a newer building now stands
@@ -1029,6 +1030,35 @@ func _fix_scythe() -> void:
 	if not found and not state.flags.get("scythe_back", false) and not sandbox_on():
 		state.flags.scythe_back = true
 		add_item("scythe", 1, {"silent": true})
+
+## Dec 12: the craftable Watchtower was taken out of the game (Daniel: "Remove watchtower"; it never did anything).
+## Older saves: one in a pack or a box becomes what it cost (60 wood, 20 hardwood, 5 rope each, in the pack or the
+## box it was in), and a placed one is taken down and its materials put in your pack.
+const WATCHTOWER_REFUND := [["wood", 60], ["hardwood", 20], ["rope", 5]]
+func _fix_watchtower() -> void:
+	var back := 0
+	for i in inv().size():
+		var s = inv()[i]
+		if s is Dictionary and str(s.get("id", "")) == "watchtower":
+			back += int(s.get("qty", 1))
+			inv()[i] = null
+	for mid in maps:
+		var m: GameMap = maps[mid]
+		for k in m.objects.keys():
+			var o: Dictionary = m.objects[k]
+			if str(o.get("type", "")) == "watchtower":
+				back += 1
+				m.remove_obj(int(o.x), int(o.y))
+				continue
+			if o.get("items") is Array:
+				for j in o.items.size():
+					var s = o.items[j]
+					if s is Dictionary and str(s.get("id", "")) == "watchtower":
+						var cnt := int(s.get("qty", 1))
+						o.items[j] = null
+						for r in WATCHTOWER_REFUND: add_item(str(r[0]), int(r[1]) * cnt, {"list": o.items, "silent": true})
+	for r in WATCHTOWER_REFUND:
+		if back > 0: add_item(str(r[0]), int(r[1]) * back, {"silent": true})
 
 ## Dec 8: the trade crate is two tiles wide now (LimeZu's crate), with a sign beside it saying what it's for.
 ## Older saves: widen it if the tile to its right is free, and put the sign on a free tile next to it.

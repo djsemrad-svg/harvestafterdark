@@ -279,6 +279,7 @@ func _draw() -> void:
 	for w in wd:
 		_water_detail(m, w.x, w.y, Vector2(w.x * 16, w.y * 16), season)
 	_fall_spray(m, x0, y0, x1, y1)
+	FishSpots.draw(self, m, x0, y0, x1, y1)      # Dec 12: bubbles and fish shadows where the fish are biting
 	_t = Prof.add("water", _t)
 	for dd in m.dress_flat:      # Dresser (Dec 2): rugs on the floor, pictures on the back wall
 		var dtx: Texture2D = Art.override("decor/%s.png" % dd.n)
@@ -800,6 +801,50 @@ func _draw_melee(p: Dictionary, wid: String, stab: bool, behind: bool) -> void:
 	draw_rect(Rect2(hp, Vector2(1, 1)), skin.lightened(0.15))
 
 ## A shield is shoved straight out the way you face, held upright (Dec 2), not swung like a club.
+## Dec 12 (Daniel: "add detail to that as long as it improves the game"): a punch shows the fist going out where you
+## face, with the knuckle-duster on it (brass, or the dark iron of Brute Force), a short white streak behind it and a
+## little burst at full stretch. A shove (V) shows the streak and burst with a bare hand.
+func _draw_fist(p: Dictionary, wid: String, behind: bool) -> void:
+	if behind != (p.dir == "up"): return       # facing away, the fist is hidden by your back: drawn before you
+	var sw: Dictionary = p.swing
+	var pr: float = clampf(float(sw.t) / maxf(float(sw.dur), 0.01), 0.0, 1.0)
+	if pr < 0.42 or pr > 0.82: return          # the body's own punch frames show the wind-up and the pull back
+	var dv: Vector2 = {"up": Vector2(0, -1), "down": Vector2(0, 1), "left": Vector2(-1, 0), "right": Vector2(1, 0)}[p.dir]
+	# out fast, a moment at full stretch (the body's strike frame), then back
+	var reach := lerpf(2.0, 6.0, (pr - 0.42) / 0.08) if pr < 0.5 else (6.0 if pr < 0.67 else lerpf(6.0, 1.0, (pr - 0.67) / 0.15))
+	# where the hand leaves the body (the body sheet's strike frame has the hand at x +-7, y -8 side on)
+	var base: Vector2 = p.pos.round() + {"up": Vector2(3, -17), "down": Vector2(-3, -7), "left": Vector2(-6, -9), "right": Vector2(6, -9)}[p.dir]
+	var c: Vector2 = (base + dv * reach).round()
+	var skin := Color(str(Game.state.character.look.get("skin", "#e8b48f")))
+	var ink := Color("#3a3a50")
+	# streak behind the fist while it flies out, from the body to the fist
+	if pr < 0.6 and reach > 2.0:
+		var a := 0.6 * (1.0 - absf(pr - 0.5) / 0.12)
+		for i in [-1, 1]:
+			var off: Vector2 = Vector2(-dv.y, dv.x) * float(i) * 2.0
+			draw_line(base + off, c + off - dv * 3.0, Color(1, 1, 1, maxf(0.0, a)), 1.0)
+	# the fist: a rounded 4x4 of skin with an outline and a lit top
+	draw_rect(Rect2(c - Vector2(3, 3), Vector2(6, 6)), ink)
+	draw_rect(Rect2(c - Vector2(2, 2), Vector2(4, 4)), skin)
+	draw_rect(Rect2(c - Vector2(2, 2), Vector2(4, 1)), skin.lightened(0.18))
+	if wid != "":
+		var metal := Color("#c9a227") if wid == "brass_knuckles" else Color("#3c3a44")
+		var shine := metal.lightened(0.35)
+		var across := Vector2(-dv.y, dv.x)
+		for k in range(-2, 2):      # the duster across the knuckles, on the side the fist points
+			draw_rect(Rect2((c + dv * 2.0 + across * k).round(), Vector2(1, 1)), shine if k == -1 else metal)
+		if wid == "brute_force":      # studs
+			draw_rect(Rect2((c + dv * 3.0 - across).round(), Vector2(1, 1)), Color("#9a9aa8"))
+			draw_rect(Rect2((c + dv * 3.0 + across).round(), Vector2(1, 1)), Color("#9a9aa8"))
+	# a small burst at full stretch
+	if pr >= 0.5 and pr < 0.64 and Game.settings.get("effects", true):
+		var tip := c + dv * 5.0
+		var a2 := 1.0 - absf(pr - 0.57) / 0.07
+		for n in 8:
+			var ang := n * PI * 0.25
+			var ln := 3.0 if n % 2 == 0 else 2.0
+			draw_line(tip + Vector2.from_angle(ang) * 1.5, tip + Vector2.from_angle(ang) * (1.5 + ln), Color(1, 0.96, 0.8, 0.8 * a2), 1.0)
+
 func _draw_shield_push(p: Dictionary, wid: String, behind: bool) -> void:
 	var sw: Dictionary = p.swing
 	var pr: float = clampf(float(sw.t) / maxf(float(sw.dur), 0.01), 0.0, 1.0)
@@ -842,7 +887,8 @@ func _draw_tool_swing(p: Dictionary, behind: bool) -> void:
 	var sw: Dictionary = p.swing
 	var wid: String = str(sw.get("weapon", sw.tool))
 	var wt: String = str(Data.weapons.get(wid, {}).get("type", "")) if sw.has("weapon") else ""
-	if wt == "Fist":
+	if wt == "Fist" or sw.get("shove", false):
+		_draw_fist(p, wid if wt == "Fist" else "", behind)
 		return
 	var pr: float = clampf(float(sw.t) / maxf(float(sw.dur), 0.01), 0.0, 1.0)
 	var flip: bool = p.dir == "left"
@@ -2124,6 +2170,8 @@ func _draw_play_ball(g: Dictionary) -> void:
 ## through". A building you walk behind gets a round hole in its roof around you that opens out over a moment
 ## (and closes again after), like LimeZu's zoo huts; a tall tree or post you're behind fades.
 const CUT_R := 30.0
+const CUT_SOFT := 12.0  # px of soft edge just inside the rim (Dec 12)
+const CUT_BANDS := 6
 var _cuts := {}         # building -> the hole's radius now
 
 ## Is the player standing behind something drawn in this rectangle, whose base is at base_y?
@@ -2160,4 +2208,18 @@ func _draw_building(st: Dictionary, bt: Texture2D, at: Vector2, m: GameMap) -> v
 		var lx := clampf(round(c.x - half), 0, size.x); var rx := clampf(round(c.x + half), 0, size.x)
 		if lx > 0: draw_texture_rect_region(bt, Rect2(at + Vector2(0, yy), Vector2(lx, hgt)), Rect2(0, yy, lx, hgt))
 		if rx < size.x: draw_texture_rect_region(bt, Rect2(at + Vector2(rx, yy), Vector2(size.x - rx, hgt)), Rect2(rx, yy, size.x - rx, hgt))
+		# Dec 12 (Daniel: "yes to softening the circle"): rings just inside the rim, fading from nearly solid at
+		# the rim to clear, so the hole reads like the soft fade on trees and cars instead of a hard cut.
+		var soft: float = minf(CUT_SOFT, r * 0.6)
+		var outer_half := half
+		for k in CUT_BANDS:
+			var rin: float = r - soft * float(k + 1) / CUT_BANDS
+			var ih: float = sqrt(maxf(0.0, rin * rin - dy * dy)) if absf(dy) < rin else 0.0
+			var col := Color(1, 1, 1, 0.85 * (1.0 - (float(k) + 0.5) / CUT_BANDS))
+			var l0 := clampf(round(c.x - outer_half), 0, size.x); var l1 := clampf(round(c.x - ih), 0, size.x)
+			if l1 > l0: draw_texture_rect_region(bt, Rect2(at + Vector2(l0, yy), Vector2(l1 - l0, hgt)), Rect2(l0, yy, l1 - l0, hgt), col)
+			var r0 := clampf(round(c.x + ih), 0, size.x); var r1 := clampf(round(c.x + outer_half), 0, size.x)
+			if r1 > r0 and r0 >= l1: draw_texture_rect_region(bt, Rect2(at + Vector2(r0, yy), Vector2(r1 - r0, hgt)), Rect2(r0, yy, r1 - r0, hgt), col)
+			outer_half = ih
+			if ih <= 0.0: break
 		yy += hgt

@@ -1132,6 +1132,10 @@ func joined_override(o: Dictionary, nb: int) -> Dictionary:
 ## cars, 4-6 rusted, 7-12 on their roofs, 13-16 stacked (only where asked for, "wv"), 17-22 more weathered models
 ## (tools/limezu_swap.py). Other things with more than four looks, picked by where they stand.
 const WRECKS := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 17, 18, 19, 20, 21, 22]
+## Dec 12: the trees a "tree" or "pine" can be, picked by where it stands (Pixel Crawler first, then LimeZu's
+## Modern Farm and Modern Exteriors trees from tools/limezu_trees.py). A kind with no picture falls back to tree / pine.
+const TREE_KINDS := ["tree", "tree2", "tree3", "tree4", "lzoak", "lzoak2", "lzbirch", "lzbirch2", "lzelm", "lzwide"]
+const PINE_KINDS := ["pine", "pine2", "pine3", "lzpine", "lzpine2", "lzpine3", "lzpine4", "lzpine5"]
 const MANY_LOOKS := {"sea_rock": 10, "dune_grass": 8, "big_sea_rock": 2, "sea_arch": 4}
 func obj_override(o: Dictionary, season: String) -> Dictionary:
 	var t: String = o.type
@@ -1141,6 +1145,9 @@ func obj_override(o: Dictionary, season: String) -> Dictionary:
 	var v: int = int(o.get("v", 0)) % 4
 	if t == "car_wreck":      # Dec 12: many more kinds of wreck (a map can ask for one with "wv", e.g. stacked ones)
 		v = int(o.wv) if o.has("wv") else WRECKS[int(hash2(int(o.x), int(o.y), 91) * WRECKS.size()) % WRECKS.size()]
+	elif t == "tree" or t == "pine":   # Dec 12: LimeZu trees mixed in (Daniel: "even more diversity")
+		var kinds: Array = TREE_KINDS if t == "tree" else PINE_KINDS
+		v = int(hash2(int(o.x), int(o.y), 93) * kinds.size()) % kinds.size()
 	elif MANY_LOOKS.has(t):
 		v = int(o.wv) if o.has("wv") else int(hash2(int(o.x), int(o.y), 92) * int(MANY_LOOKS[t])) % int(MANY_LOOKS[t])
 	var searched: bool = (d.get("container", false) or t in ["supply_crate", "car_wreck"]) and DistrictArt.searched(o)
@@ -1159,10 +1166,10 @@ func obj_override(o: Dictionary, season: String) -> Dictionary:
 	var names: Array = []
 	match t:
 		"tree":
-			var tn: String = ["tree", "tree2", "tree3", "tree4"][v]
+			var tn: String = TREE_KINDS[v]
 			names = ["trees/%s_%s.png" % [tn, season], "trees/tree_%s.png" % season]
 		"pine":
-			var pn: String = ["pine", "pine2", "pine", "pine3"][v]
+			var pn: String = PINE_KINDS[v]
 			names = ["trees/%s_%s.png" % [pn, season], "trees/pine_%s.png" % season, "trees/pine.png"]
 		"rock":
 			var pal_name: String = str(o.get("palette", "field"))

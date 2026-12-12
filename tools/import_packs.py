@@ -2525,5 +2525,9 @@ _sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__))
 _sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "ship_crate_art.py"), SRC, OUT], check=True)
 # ---- Dec 12: LimeZu crafting tables, lone tires, hay bales, the well, the gates into locked areas
 _sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "limezu_swap.py"), SRC, OUT], check=True)
+# ---- Dec 12: LimeZu trees (Modern Farm and Modern Exteriors) next to the Pixel Crawler ones, for variety
+_sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "limezu_trees.py"), SRC, OUT], check=True)
+# ---- Dec 12: LimeZu bubbles and fish shadows for fishing spots
+_sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "fish_spot_art.py"), SRC, OUT], check=True)
 # ---- Dec 8: last of all, every picture that isn't LimeZu is recoloured toward LimeZu's style (originals in art_orig/)
 _sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "limezu_recolour.py"), OUT], check=True)

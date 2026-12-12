@@ -77,7 +77,9 @@ def targets(source_of):
             if not stem_starts(os.path.basename(f)[:-4], prefixes): continue
             if kind == "sprite" and slate_share(Image.open(source_of(rel))) >= 0.15: continue
             out.append((rel, kind))
-    for f in sorted(glob.glob(os.path.join(ART, "trees", "*.png"))): out.append((os.path.join("trees", os.path.basename(f)), "sprite"))
+    # Dec 12: lz* trees are LimeZu's own (tools/limezu_trees.py)
+    for f in sorted(glob.glob(os.path.join(ART, "trees", "*.png"))):
+        if not os.path.basename(f).startswith("lz"): out.append((os.path.join("trees", os.path.basename(f)), "sprite"))
     add("objects", OBJECTS); add("mine", MINE); add("critters", CRITTERS); add("terrain", TERRAIN)
     add("tiles", TILES, "tile")
     crops = crop_names()

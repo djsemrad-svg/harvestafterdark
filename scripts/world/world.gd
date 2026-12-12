@@ -2096,7 +2096,8 @@ func update_fishing(dt: float) -> void:
 				Sfx.play("splash")
 				if fx_on(): splash(tl)
 				f.phase = "wait"
-				f.t = (F.bite_min_sec + Game.rng.randf() * (F.bite_max_sec - F.bite_min_sec)) * (0.5 if f.get("bait", false) else 1.0) * (0.6 if f.get("premium", false) else 1.0) * (0.75 if has_tackle("spinner") else 1.0) * (0.7 if has_tackle("glow_lure") and (Game.map.mine or int(Game.state.time) >= 1140) else 1.0) * bite_bonus()
+				f.spot = FishSpots.near(Game.map, f.bob)      # Dec 12: on bubbles or a fish shadow
+				f.t = (FishSpots.BITE if f.spot else 1.0) * (F.bite_min_sec + Game.rng.randf() * (F.bite_max_sec - F.bite_min_sec)) * (0.5 if f.get("bait", false) else 1.0) * (0.6 if f.get("premium", false) else 1.0) * (0.75 if has_tackle("spinner") else 1.0) * (0.7 if has_tackle("glow_lure") and (Game.map.mine or int(Game.state.time) >= 1140) else 1.0) * bite_bonus()
 		"wait":
 			f.t -= dt
 			if f.t <= 0:
@@ -2193,11 +2194,13 @@ func pick_fish(zone: String) -> String:
 			if has_tackle("spoon_lure") and _fish_name_has(id, ["pike", "pickerel", "gar"]): w *= 3.0
 			if has_tackle("moonlight_lure") and int(d.time[0]) >= 1080: w *= 2.0
 			if Game.fishing != null and Game.fishing.get("minnows", false) and _fish_name_has(id, PREDATORS): w *= 2.5
+			if Game.fishing != null and Game.fishing.get("spot", false): w *= FishSpots.rare_mult(float(d.w))
 			if zone == "ocean" and float(d.w) <= 6.0:
 				if has_tackle("jig_lure"): w *= 2.5      # the rare sea fish go for a jig
 				if Game.fishing != null and Game.fishing.get("shrimp", false): w *= 1.8
 			pool.append({"id": id, "w": w})
-	if pool.is_empty() or Game.rng.randf() < Balance.fishing.junk_chance:
+	var junk_k: float = FishSpots.JUNK if Game.fishing != null and Game.fishing.get("spot", false) else 1.0
+	if pool.is_empty() or Game.rng.randf() < Balance.fishing.junk_chance * junk_k:
 		if has_tackle("treasure_hook") and Game.rng.randf() < 0.4:
 			var arts := ["old_coin", "wedding_ring", "pocket_watch", "polaroid", "cassette_tape", "rusted_key", "silver_dollar", "life_ring", "brass_compass"]
 			return arts[Game.rng.randi() % arts.size()]
