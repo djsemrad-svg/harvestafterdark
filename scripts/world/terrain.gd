@@ -49,21 +49,28 @@ const FIXED := {"town": [[6, 74, 12, 3, "stone", "steps"], [24, 74, 12, 3, "ston
 ## How often the way up is a steep trail instead of steps, and how often a cliff gets a waterfall (one per map)
 const TRAIL := {"earth": 0.5, "turf": 0.5, "stone": 0.2, "boulder": 0.0}
 const FALL_CHANCE := 0.9      # Dec 7: was 0.65 (Daniel wants waterfalls); new maps only, old worlds keep their land
-const FALLS_MAX := {"riverlands": 2, "mountain": 2, "hollow": 2}      # Dec 7: the wild places can have two
+const FALLS_MAX := {"riverlands": 2, "mountain": 2, "hollow": 2, "coast": 1}      # Dec 7: the wild places can have two
+## Dec 12, 10:05 (Daniel: "the source of the water should be much larger and so should the body of water it falls
+## into. It may not make sense to have the waterfall on the homestead"): waterfalls only in the wild (FALLS_MAX),
+## never on the farm or in town and the districts; only on big cliffs (FALL_MIN w x h), and each of those maps first
+## looks for one big cliff made for a waterfall (FALL_RISE sizes, a fall a must). Older worlds lose the falls on maps
+## that no longer get them, and the rest are sized again once (terrain._falls3).
+const FALL_MIN := [12, 7]
+const FALL_RISE := [12, 16, 7, 9]
 ## Dec 8 (Daniel: the hollow's waterfall "just falls into a small set of water tiles ... It seems so randomly
 ## placed. Have it fall into a larger body of water."): these maps first look along their river or lake for a cliff
 ## whose waterfall drops straight into it (how many), and their other cliffs get no waterfall. Everywhere else a
 ## waterfall that can't reach water ends in a proper pond (POND) instead of a 3 x 2 puddle.
-const WATER_FALLS := {"hollow": 2}
+const WATER_FALLS := {"hollow": 2, "riverlands": 1}      # Dec 12: the Riverlands' falls drop into its lake or river
 const POND := [7, 3]
 ## Dec 12 (Daniel: waterfalls need "common sense": "a substantial body of water" feeding each one, and it falls "into a
 ## substantial body of water"): the plunge pond is the biggest of these that fits, and the pond on top feeding the
 ## fall is up to FEED wide and deep.
-const POND_SIZES := [[11, 5], [9, 4], [7, 3]]
-const FEED := [7, 4]
+const POND_SIZES := [[17, 8], [15, 7], [13, 6], [11, 5]]
+const FEED := [13, 6]
 ## A cliff picked by hand where a map's river bends (x, y, w, h, the fall's left column), tried before the search:
 ## in Cedar Hollow, east of the bend below the camp, falling into the river where it turns south.
-const WATER_FALL_SPOT := {"hollow": [63, 33, 11, 4, 64]}      # the plunge pond: tiles wide (the fall's 3 in the middle) and deep
+const WATER_FALL_SPOT := {"hollow": [63, 33, 11, 4, 64]}      # (the camp above leaves no room for a taller cliff here)      # the plunge pond: tiles wide (the fall's 3 in the middle) and deep
 const MAX_RISES := {"riverside": 2, "coast": 3, "homestead": 3, "town": 4, "residential": 4, "industrial": 3, "riverlands": 5, "mountain": 5, "dry_creek": 3, "halvorsen": 3, "hollow": 4}
 
 # ================================================================ applying
@@ -76,6 +83,20 @@ static func setup(maps: Dictionary) -> void:
 	if not Game.state.terrain.get("_boulder", false):     # boulder rises came later: wild maps get them once (not your farm)
 		Game.state.terrain.erase("riverlands"); Game.state.terrain.erase("mountain")
 		Game.state.terrain["_boulder"] = true
+	if not Game.state.terrain.get("_falls3", false):      # Dec 12: no falls on the farm or in town; bigger lakes
+		for id in Game.state.terrain:
+			if not (Game.state.terrain[id] is Array): continue
+			for q in Game.state.terrain[id]:
+				if not (q is Dictionary) or int(q.get("fall", -1)) < 0: continue
+				if not FALLS_MAX.has(id):
+					q.fall = -1
+					for kk in ["pond", "pw", "ph", "po", "into"]: q.erase(kk)
+				else:
+					for kk in ["pw", "ph", "po"]: q.erase(kk)
+		Game.state.terrain["_falls3"] = true
+	if not Game.state.terrain.get("_falls4", false):      # Dec 12: the hollow and Riverlands falls made again, bigger
+		Game.state.terrain.erase("hollow"); Game.state.terrain.erase("riverlands")
+		Game.state.terrain["_falls4"] = true
 	if not Game.state.terrain.get("_falls2", false):      # Dec 8: the hollow's falls now drop into the river
 		Game.state.terrain.erase("hollow")
 		Game.state.terrain["_falls2"] = true
@@ -213,13 +234,18 @@ static func pond_tiles(fx: int, y: int, size: Array = POND, off := 0) -> Array:
 	var w := int(size[0]); var d := int(size[1])
 	var half: int = (w - 3) / 2
 	fx += off      # shifted sideways (off the steps), still under the whole fall
+	if w <= 7:      # the small pond from before Dec 12: bottom corners rounded off
+		for k in d:
+			for x in range(fx - half, fx + 3 + half):
+				if k == d - 1 and (x == fx - half or x == fx + 2 + half): continue
+				out.append(Vector2i(x, y + k))
+		return out
+	# Dec 12: a rounded lake, widest along the cliff and curving in toward the far bank, its sides wobbling a little
 	for k in d:
-		var inset := 0
-		if k == d - 1: inset = 2 if w >= 9 else 1
-		elif k == d - 2 and d >= 4: inset = 1
-		var mid := k > 0 and k < d - 1 and w >= 9
-		var wl := inset + (1 if mid and (fx * 7 + k * 3) % 5 == 0 else 0)
-		var wr := inset + (1 if mid and (fx * 5 + k * 11) % 5 == 1 else 0)
+		var t := (float(k) + 0.5) / float(d)
+		var shrink := float(half) * (1.0 - sqrt(maxf(0.0, 1.0 - t * t * 0.85)))
+		var wl := int(round(shrink)) + (1 if k > 0 and (fx * 7 + k * 3) % 5 == 0 else 0)
+		var wr := int(round(shrink)) + (1 if k > 0 and (fx * 5 + k * 11) % 5 == 1 else 0)
 		for x in range(fx - half + wl, fx + 3 + half - wr):
 			out.append(Vector2i(x, y + k))
 	return out
@@ -234,6 +260,7 @@ static func pond_size(m: GameMap, r: Dictionary) -> Array:
 			if pond_fits(m, r, int(r.fall), y1 + f + 1, size, off):
 				r["po"] = off
 				return size
+	r["po"] = 0
 	return POND
 
 ## The plan's sideways shift for its pond (see pond_tiles).
@@ -297,23 +324,30 @@ static func feed_tiles(m: GameMap, r: Dictionary) -> Array:
 	if lo + sh <= x0: sh = maxi(sh, x0 + 1 - lo)
 	if hi + sh >= x1: sh = mini(sh, x1 - 1 - hi)
 	var out := []
+	var prev := {}      # the columns of the row in front: each row joins on to it, so the lake is one piece
+	for x in range(fx, fx + 3): prev[x] = true
 	for k in range(1, depth + 1):
 		var y := y1 - k
-		var inset := 1 if k == depth and depth >= 2 else 0
-		var row := []
-		var ok := true
-		for x in range(fx - half + inset + sh, fx + 3 + half - inset + sh):
-			if x <= x0 or x >= x1: continue
-			if x >= sx - 1 and x <= sx + 2: continue
-			var t := Vector2i(x, y)
-			if x >= fx and x <= fx + 2:
-				if k == 1 or _wettable(m, t): row.append(t)      # right behind the lip it's always water
-				else: ok = false
-			elif _wettable(m, t): row.append(t)
-			elif k == 1: continue
-			else: ok = false
-		if not ok: break
-		out += row
+		var inset := 1 if k == depth and depth >= 2 else (1 if k == depth - 1 and depth >= 4 else 0)
+		var rlo := fx - half + inset + sh
+		var rhi := fx + 2 + half - inset + sh
+		var can := func(x: int) -> bool:
+			if x < rlo or x > rhi or x <= x0 or x >= x1: return false
+			if x >= sx - 1 and x <= sx + 2: return false
+			return (k == 1 and x >= fx and x <= fx + 2) or _wettable(m, Vector2i(x, y))
+		var row := {}
+		for x in prev:
+			if can.call(x): row[x] = true
+		if row.is_empty(): break
+		for x in row.keys():      # spread sideways from there
+			var xl: int = x - 1
+			while can.call(xl) and not row.has(xl):
+				row[xl] = true; xl -= 1
+			var xr: int = x + 1
+			while can.call(xr) and not row.has(xr):
+				row[xr] = true; xr += 1
+		for x in row: out.append(Vector2i(x, y))
+		prev = row
 	return out
 
 ## A fall at fx drops straight into water already there: the face columns are dry land and the row under them is water.
@@ -363,8 +397,8 @@ static func plan(m: GameMap, id: String) -> Array:
 		for cd in cands:
 			if made >= int(WATER_FALLS[id]) or tries >= 60: break
 			if kept.any(func(q): return absi(int(q.get("fall", -99)) - cd.x) < 16): continue      # two falls well apart
-			var rw := r.randi_range(9, 12)
-			var rh := r.randi_range(4, 5)
+			var rw := r.randi_range(11, 15)      # Dec 12: big enough for a real lake on top
+			var rh := r.randi_range(5, 8)
 			var spot: Array = WATER_FALL_SPOT.get(id, [])
 			if cd.x < 0:
 				if spot.is_empty(): continue
@@ -403,6 +437,40 @@ static func plan(m: GameMap, id: String) -> Array:
 			kept.append(got)
 			reach0 = _reach(m)
 			made += 1
+	# Dec 12: one big cliff made for a waterfall, a lake on top and a lake at its foot (wild maps)
+	if FALLS_MAX.has(id) and not WATER_FALLS.has(id):
+		var fst := "stone" if id in ["mountain", "coast"] else "earth"
+		var fspots := []
+		for yy in range(0, m.h - 22, 2):
+			for xx in range(2, m.w - 20, 2):
+				fspots.append(Vector2i(xx, yy))
+		for i in range(fspots.size() - 1, 0, -1):
+			var j := r.randi_range(0, i)
+			var tmp: Vector2i = fspots[i]; fspots[i] = fspots[j]; fspots[j] = tmp
+		var ftries := 0
+		for sp in fspots:
+			if ftries >= 40 or kept.size() >= int(MAX_RISES.get(id, 3)): break
+			var fw := r.randi_range(int(FALL_RISE[0]), int(FALL_RISE[1]))
+			var fh := r.randi_range(int(FALL_RISE[2]), int(FALL_RISE[3]))
+			if not _quick_ok(m, sp.x, sp.y, fw, fh + FACE[fst] + 5): continue      # room for the lake below
+			ftries += 1
+			why["fallrise_" + id] = int(why.get("fallrise_" + id, 0)) + 1
+			var snap_o: Dictionary = m.objects.duplicate()
+			var snap_s: PackedByteArray = m.solid_mask.duplicate()
+			for yy in range(sp.y - 2, sp.y + fh + FACE[fst] + 11):
+				for xx in range(sp.x - 4, sp.x + fw + 4):
+					var o = m.get_obj(xx, yy) if m.in_bounds(xx, yy) else null
+					if o != null and NATURAL.has(str(o.type)): m.remove_obj(int(o.x), int(o.y))
+			var gf := _try(m, {"x": sp.x, "y": sp.y, "w": fw, "h": fh, "lvl": 1, "style": fst, "stairs": -1, "force_fall": true}, r, _reach(m))
+			if gf.is_empty():
+				m.objects.clear()
+				m.objects.merge(snap_o)
+				m.solid_mask = snap_s
+				continue
+			gf.erase("force_fall")
+			kept.append(gf)
+			reach0 = _reach(m)
+			break
 	# one proper hill with a second level, where a map has room for it (Nov 23: the farm hardly ever got one)
 	if HILL.has(id):
 		var hz: Array = HILL[id]
@@ -549,6 +617,10 @@ static func _try2(m: GameMap, c: Dictionary, r: RandomNumberGenerator, reach0: D
 				if o != null and not NATURAL.has(str(o.type)) and not (on_top and str(o.type) in ["boulder", "big_stump"]): return _no("obj:" + str(o.type))
 			elif m.structure_at(x, y) != null:
 				return _no("near structure")
+	for stc in m.structures:      # Dec 12: never over the ground in front of a door (the Riverlands cabin's deck steps)
+		if not stc.has("door_x"): continue
+		var front := Rect2i(int(stc.door_x) - 1, int(stc.y) + int(stc.h), 3, 3)
+		if front.intersects(Rect2i(x0 - 1, y0 - 1, int(c.w) + 2, int(c.h) + f + 2)): return _no("door front")
 	if c.get("clear", false):
 		for y in range(y0, y1 + f + 3):
 			for x in range(x0 - 1, x1 + 2):
@@ -586,7 +658,8 @@ static func _try2(m: GameMap, c: Dictionary, r: RandomNumberGenerator, reach0: D
 		c2["into"] = true
 	elif WATER_FALLS.has(m.id):
 		pass      # these maps only have waterfalls that drop into their river or lake
-	elif c.style in ["earth", "stone"] and lv == 1 and int(c.h) >= 4 and r.randf() < FALL_CHANCE and n_falls < int(FALLS_MAX.get(m.id, 1)):
+	elif FALLS_MAX.has(m.id) and c.style in ["earth", "stone"] and lv == 1 and int(c.w) >= int(FALL_MIN[0]) and int(c.h) >= int(FALL_MIN[1]) \
+			and (c.get("force_fall", false) or r.randf() < FALL_CHANCE) and n_falls < int(FALLS_MAX.get(m.id, 1)):
 		var falls := []
 		for size in POND_SIZES:      # the biggest pond that fits anywhere along the face
 			for fx in range(x0 + 1, x1 - 2):
@@ -594,6 +667,7 @@ static func _try2(m: GameMap, c: Dictionary, r: RandomNumberGenerator, reach0: D
 				for off in pond_offs(size):
 					if pond_fits(m, c2, fx, y1 + f + 1, size, off): falls.append([fx, size, off]); break
 			if not falls.is_empty(): break
+		if falls.is_empty() and c.get("force_fall", false): return _no("no fall spot")
 		if not falls.is_empty():
 			var pick: Array = falls[r.randi() % falls.size()]
 			c2.fall = int(pick[0])

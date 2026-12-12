@@ -1776,19 +1776,40 @@ pictures are coming.
   box, Riverlands = traffic barriers ending in a cone (cones only once open), the coast = a fallen trunk.
   Tests `run_lzswap` (6 checks); screenshot mode `lzswap`.
 - DONE Waterfalls with common sense (Daniel: "a substantial body of water" feeds each one and it falls "into a
-  substantial body of water"; "the waterfalls in this asset pack are amazing"):
+  substantial body of water"; "the waterfalls in this asset pack are amazing"; then at 10:05 "the source of the water
+  should be much larger and so should the body of water it falls into. It may not make sense to have the waterfall on
+  the homestead"):
   - Pictures: LimeZu's animated waterfall sheets (Modern Exteriors `Animated_16x16`), 6 frames, all 3 columns in
     step; about a third have Waterfall_3's rocks standing in the spray (`fall_<style>_1r_*`); the white water where
     it lands comes from the same sheet. Built by `tools/terrain_art.py`.
-  - On top: a pond up to 7 wide and 4 deep behind the lip (`Terrain.feed_tiles`), leaning away from the steps and
-    never the back row of the rise (so both sides still join). Trees beside it are cleared.
-  - Below: the biggest of 11 x 5, 9 x 4 or 7 x 3 that fits (`POND_SIZES`, `pond_fits`), shifted sideways off the
-    steps if needed (`po`), with open ground all round it so it never cuts anything off, a wobbly outline, and no
-    trees in or leaning over it. Lilies, reeds and logs come with any pond. Cedar Hollow's falls still drop into the
-    river. Older worlds: the pond on top appears and the pond below grows where there's room, once
-    (`pw`/`ph`/`po` saved on the plan).
+  - Only in the wild (`Terrain.FALLS_MAX`: Riverlands, the Ridge, Cedar Hollow, Gull Point); none on the farm, in
+    town or in the districts. Only on big cliffs (`FALL_MIN` 12 x 7). Gull Point and the Ridge first look for one big
+    cliff made for a waterfall (`FALL_RISE` 12-16 x 7-9); the Riverlands and Cedar Hollow falls drop straight into
+    their lake or river (`WATER_FALLS`; the Ridge is small and usually has no room).
+  - On top: a lake up to 13 wide and 6 deep behind the lip (`Terrain.feed_tiles`), in one piece, leaning away from
+    the steps, never the back row of the rise. Cedar Hollow's is smaller (the camp sits right above that cliff).
+  - Below: the biggest of 17 x 8, 15 x 7, 13 x 6 or 11 x 5 that fits (`POND_SIZES`, `pond_fits`), rounded, shifted
+    sideways off the steps if needed (`po`), with open ground all round it. Lilies, reeds and logs come with it.
+  - Older worlds (`terrain._falls3`, `_falls4`): falls on maps that no longer get them are taken away (the cliff
+    stays); the others are sized again; Riverlands and Cedar Hollow land is planned again once.
   - The mine: a fall pours into the biggest of 7 x 3, 5 x 3 or 3 x 2 with floor all round (`DeepMine.FALL_POOLS`).
-  - Tests `run_falls12` (5 checks); screenshot mode `falls` (every waterfall, two in the mine).
+  - Tests `run_falls12` (6 checks); screenshot mode `falls`.
+- DONE Smooth shorelines (Daniel: "I love how the edge of the grass meets the water in the close up dock image. It
+  gives the world more dimension" and "make the water edges smoother like in all the pictures"): `Art.shore_tile`
+  works out every pond, lake, river and sea edge per pixel from the 3 x 3 tiles round it, smoothed with a 13 x 13 box
+  (one-tile steps become diagonals, corners round off), in LimeZu's grass-and-water colours: a dark outline round the
+  land, and under land that stands above the water an earth bank, a dark lip and lighter water; sand gets wet sand and
+  a foam line. Drawn over the moving water (`WorldView._shore_case`, kept per map). Cliff faces, steps, waterfalls and
+  ground on another level get no edge.
+- DONE The town's ambulance is now LimeZu's camper with the yellow awning (`objects/van_wreck_2.png`).
+- DONE Car wrecks (Daniel: "There isn't enough variety in the cars littered through the world"): 23 kinds
+  (`Art.WRECKS`): the 4 weathered cars, 3 rusted, 6 on their roofs, 6 more weathered models, all picked by where they
+  stand, and 4 stacked two or three high that only maps ask for (`wv`): the Industrial scrapyard has three stacks and
+  one on its roof (new worlds; older worlds' wrecks still get the new kinds).
+- DONE Gull Point (Daniel's sea picture: rocks, buoys, beach plants): sea rocks in all ten LimeZu looks, broken
+  arches (`sea_arch`), the three bobbing buoys (`sea_buoy_0-2`, 8 frames), dune plants in all eight looks
+  (`Coast.dress_dec12`, once per world, so older saves get them too). Tests `run_dec12b` (4 checks); screenshot mode
+  `dec12b`.
 - Still to do, in order: town and interiors detail with an asset from each reference picture; wilderness north,
   south and west of the homestead with natural elevation (dirt sides near town, rock further out) and the mine up a
   climb; the southeast ocean road; the sewer; the Year 2 island. Stations not yet LimeZu: recycler, dehydrator, seed

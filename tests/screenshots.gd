@@ -2669,6 +2669,65 @@ func _ready() -> void:
 			await shot("riverpost_%d_%s" % [int(r.x), str(RiverPosts.layout_of(r).kind)])
 		get_tree().quit()
 		return
+	if only == "dec12b":
+		# Dec 12 10:04: the town camper, car wrecks of every kind, the scrapyard, Gull Point's rocks, buoys and plants,
+		# and the new rounded shorelines (town river, Riverlands lake)
+		main.ui.close_all()
+		main.ui.visible = false
+		Game.state.flags.tut_done = true
+		Game.state.time = 720; Game.state.weather = "sun"
+		for reg in ["residential", "industrial", "riverlands", "coast"]: Game.unlock_region(reg, true)
+		var go := func(mid: String, x: int, y: int, name: String) -> void:
+			Game.change_map(mid, x, y, "down", {"silent": true})
+			Game.enemies.clear()
+			Game.player.pos = Vector2(x * 16 + 8, y * 16 + 14)
+			main.world.view.snap_camera()
+		# the camper in town
+		var vw = null
+		for o in Game.maps.town.objects.values():
+			if o is Dictionary and o.get("type", "") == "van_wreck": vw = o
+		if vw != null:
+			print("CAMPER at %d,%d v=%d" % [int(vw.x), int(vw.y), int(vw.get("v", 0))])
+			go.call("town", int(vw.x) + 2, int(vw.y) + 3, "")
+			await frames(20)
+			await shot("d12_camper")
+		# a row of every roadside wreck, laid out on the farm for a look
+		Game.change_map("homestead", 30, 30, "down", {"silent": true})
+		var hm: GameMap = Game.maps.homestead
+		for y in range(16, 34):
+			for x in range(14, 56):
+				var o = hm.get_obj(x, y)
+				if o != null: hm.remove_obj(int(o.x), int(o.y))
+		var i := 0
+		for wv in Art.WRECKS + [13, 14, 15, 16]:
+			hm.add_obj(15 + (i % 8) * 5, 19 + (i / 8) * 5, "car_wreck", {"w": 4, "h": 2, "wv": wv})
+			i += 1
+		go.call("homestead", 34, 25, "")
+		await frames(20)
+		await shot("d12_wrecks")
+		# the scrapyard and a residential street
+		go.call("industrial", 42, 50, "")
+		await frames(20)
+		await shot("d12_scrapyard")
+		go.call("residential", 40, 46, "")
+		await frames(20)
+		await shot("d12_street")
+		# Gull Point
+		for sp in [["beach", 30, 40], ["pier", 51, 50], ["point", 86, 50], ["west", 14, 44]]:
+			go.call("coast", int(sp[1]), int(sp[2]), "")
+			await frames(30)
+			await shot("d12_coast_" + str(sp[0]))
+		# shorelines
+		for sp in [["town_river", "town", 60, 66], ["riverlands_lake", "riverlands", 70, 50], ["hollow", "hollow", 40, 36]]:
+			go.call(str(sp[1]), int(sp[2]), int(sp[3]), "")
+			await frames(20)
+			await shot("d12_shore_" + str(sp[0]))
+		Game.state.day = 100
+		go.call("hollow", 40, 36, "")
+		await frames(20)
+		await shot("d12_shore_winter")
+		get_tree().quit()
+		return
 	if only == "falls":
 		# Dec 12 (Daniel: waterfalls need "common sense": real water above feeding them, real water below): every fall
 		main.ui.close_all()

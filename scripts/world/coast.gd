@@ -154,8 +154,11 @@ static func register(d) -> void:
 	d.obj_defs["motorboat"].w = 5; d.obj_defs["motorboat"].h = 2
 	d.obj_defs["rowboat"].w = 4; d.obj_defs["rowboat"].h = 2
 	d.obj_defs["big_sea_rock"].w = 4; d.obj_defs["big_sea_rock"].h = 3
-	for t in ["beach_towel", "beach_bucket", "dune_grass", "buoy"]:
+	for t in ["beach_towel", "beach_bucket", "dune_grass", "buoy", "sea_buoy_0", "sea_buoy_1", "sea_buoy_2"]:
 		d.obj_defs[t] = {"solid": false, "fixture": true, "district_art": true}
+	for t in ["sea_buoy_0", "sea_buoy_1", "sea_buoy_2"]:
+		d.obj_defs[t]["text"] = "A channel buoy, still bobbing where the harbor put it. Nobody has steered by it in a long time."
+	d.obj_defs["sea_arch"] = {"solid": true, "fixture": true, "district_art": true, "text": "A sea stack worn through into an arch. The waves boom inside it."}
 	d.obj_defs["fish_crate"] = {"solid": true, "fixture": true, "container": true, "name": "Fish Crate", "what": "the fish crate", "tags": ["marina", "kitchen"], "district_art": true, "w": 2}
 	# building looks (condition drives the weathering: 1 abandoned, 2 weathered)
 	d.buildings["c_cottage_a"] = {"roof": "#5a5e6a", "roof2": "#464a54", "wall": "#e8e4ec", "trim": "#5a5a5a", "windows": 2, "condition": 1}
@@ -189,6 +192,55 @@ static func all_maps(world_seed: int) -> Dictionary:
 				w.tx = int(st.door_x); w.ty = int(st.door_y) + 1
 		out[b.id] = room
 	return out
+
+## Dec 12 (Daniel's sea picture: "make sure we are using the rocks, buoys and beach plants"): rocks out in the water in
+## all ten LimeZu looks, a few broken arches, the three bobbing buoys (a marker, a red bell buoy, an orange one) and
+## more dune plants on the sand. Once per world (flags.coast_dec12), so older saves get them too.
+static func dress_dec12(maps: Dictionary) -> void:
+	if not maps.has(OUT.id) or Game.state.get("flags", {}).get("coast_dec12", false): return
+	var m: GameMap = maps[OUT.id]
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("coast12|%d" % int(Game.state.get("seed", 0)))
+	var near_bridge := func(x: int, y: int) -> bool:
+		for dy in range(-3, 4):
+			for dx in range(-3, 4):
+				if m.tile_at(x + dx, y + dy) == "bridge": return true
+		return false
+	var open_sea := func(x: int, y: int, lo: int, hi: int) -> bool:
+		if not m.in_bounds(x, y) or x < 2 or x > m.w - 3 or y > m.h - 2: return false
+		var d := y - shore_y(x)
+		if d < lo or d > hi or m.tile_at(x, y) != "water" or near_bridge.call(x, y): return false
+		for dy in range(-1, 2):
+			for dx in range(-2, 3):
+				if m.get_obj(x + dx, y + dy) != null: return false
+		return true
+	var put := func(type: String, lo: int, hi: int, n: int, extra := {}) -> int:
+		var made := 0
+		for i in 300:
+			if made >= n: break
+			var x := r.randi_range(2, m.w - 3)
+			var y := shore_y(x) + r.randi_range(lo, hi)
+			if not open_sea.call(x, y, lo, hi): continue
+			var ex: Dictionary = extra.duplicate()
+			if type == "sea_rock": ex["wv"] = r.randi() % 10
+			if type == "sea_arch": ex["wv"] = r.randi() % 4
+			m.add_obj(x, y, type, ex)
+			made += 1
+		return made
+	put.call("sea_rock", 2, 9, 14)
+	put.call("sea_arch", 4, 10, 3)
+	for b in 3:
+		put.call("sea_buoy_%d" % b, 6, 12, 1)
+	# more beach plants on the dry sand above the tide line
+	var plants := 0
+	for i in 400:
+		if plants >= 26: break
+		var x := r.randi_range(1, m.w - 2)
+		var y := r.randi_range(1, m.h - 2)
+		if m.tile_at(x, y) != "sand" or y >= shore_y(x) - 2 or m.get_obj(x, y) != null or m.structure_at(x, y) != null: continue      # (not solid: fine on the open beach)
+		m.add_obj(x, y, "dune_grass", {"wv": r.randi() % 8})
+		plants += 1
+	Game.state.flags["coast_dec12"] = true
 
 ## The shoreline: the first water row in column x (the coast wanders a little).
 static func shore_y(x: int) -> int:

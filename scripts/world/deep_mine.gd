@@ -236,7 +236,7 @@ static func _add_fall_pool(m: GameMap, r: RandomNumberGenerator) -> bool:
 				for oy in range(-1, 2):
 					for ox in range(-1, 2):
 						var q := Vector2i(t.x + ox, t.y + oy)
-						if q.y < c.y or cells.has(q) or ring.has(q): continue
+						if (q.y < c.y and q.x >= c.x and q.x <= c.x + 2) or cells.has(q) or ring.has(q): continue      # (the rock face behind the fall)
 						ring.append(q)
 			if not ring.all(func(t): return m.floor_tiles.has(t)): continue
 			if not cells.all(func(t): return m.floor_tiles.has(t) and (not m.objects.has(GameMap.k(t.x, t.y)) or m.objects[GameMap.k(t.x, t.y)].type in ["rock"])): continue

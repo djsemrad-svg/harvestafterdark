@@ -175,6 +175,73 @@ for role in "smce":
     c.alpha_composite(seg, ((16 - seg.width) // 2, 16 - seg.height))
     save(dull(c), "objects/gate_coast_%s.png" % role)
 
+# ---------------------------------------------------------------- Dec 12, 10:04: cars, the camper, the beach
+# Daniel: "The turned over and run down cars are awesome in the junkyard photo. There isn't enough variety in the cars
+# littered through the world." car_wreck_4-6 rusted (City Props Car_Wreck 1-3), 7-12 on their roofs (Car_Wreck 8-13),
+# 13-16 stacked (Car_Wreck 4-7, only where a map asks for them: scrapyards), 17-22 more weathered car models.
+# Art.WRECKS lists which ones turn up by the road.
+import random
+def weathered(im, seed, fade=0.45, dust=0.5, rust=0.025):
+    """Faded paint, road dust low down, a little rust, dim glass (as import_packs.py does for car_wreck_0-3)."""
+    r = random.Random(seed)
+    out = im.copy()
+    px = out.load()
+    b = out.getbbox()
+    for y in range(out.height):
+        low = max(0.0, (y - b[1]) / max(1, b[3] - b[1]) - 0.45) / 0.55
+        for x in range(out.width):
+            R, G, B, A = px[x, y]
+            if not A: continue
+            h, s_, v = colorsys.rgb_to_hsv(R / 255, G / 255, B / 255)
+            if B > R + 20 and v > 0.6 and s_ < 0.45:
+                R, G, B = int(R * 0.72 + 18), int(G * 0.72 + 16), int(B * 0.68 + 12)
+            else:
+                s_ *= 1.0 - fade
+                v *= 0.88
+                R, G, B = [int(c * 255) for c in colorsys.hsv_to_rgb(h, s_, v)]
+                if r.random() < rust * (0.5 + low):
+                    R, G, B = int(R * 0.6 + 50), int(G * 0.45 + 22), int(B * 0.3 + 8)
+            k = dust * low * (0.7 + 0.3 * r.random())
+            R, G, B = int(R + (150 - R) * k), int(G + (128 - G) * k), int(B + (98 - B) * k)
+            px[x, y] = (R, G, B, A)
+    return out
+
+for i, n in enumerate([1, 2, 3]):
+    save(dull(load("ME_Singles_City_Props_16x16_Car_Wreck_%d.png" % n)), "objects/car_wreck_%d.png" % (4 + i))
+for i, n in enumerate([8, 9, 10, 11, 12, 13]):
+    save(dull(load("ME_Singles_City_Props_16x16_Car_Wreck_%d.png" % n)), "objects/car_wreck_%d.png" % (7 + i))
+for i, n in enumerate([4, 5, 6, 7]):
+    save(dull(load("ME_Singles_City_Props_16x16_Car_Wreck_%d.png" % n)), "objects/car_wreck_%d.png" % (13 + i))
+for i, (n, sd) in enumerate([("Car_Right_5", 31), ("Car_Left_14", 33), ("Car_Right_8", 35), ("Car_Left_11", 37), ("Car_Right_25", 39), ("Car_Left_20", 41)]):
+    save(weathered(load("ME_Singles_Vehicles_16x16_%s.png" % n), sd, fade=0.5, dust=0.6, rust=0.05), "objects/car_wreck_%d.png" % (17 + i))
+# the ambulance in town becomes a camper like the one in Daniel's camp picture (the yellow-awning one)
+save(weathered(load("ME_Singles_Vehicles_16x16_Camper_Left_3.png"), 25, fade=0.35), "objects/van_wreck_2.png")
+
+# the beach (Daniel's sea picture: "make sure we are using the rocks, buoys and beach plants"): every sea rock in
+# both looks, the broken arches, every dune plant, and the three bobbing buoys (8 frames each)
+BEACH = "21_Beach_16x16_%s.png"
+rocks = ["Medium_Sea_Rock_%d_Vers_%d" % (a, b) for a in (1, 2, 3, 4) for b in (1, 2)] + ["Small_Sea_Rock_1_Vers_1", "Small_Sea_Rock_2_Vers_2"]
+for i, n in enumerate(rocks):
+    save(dull(load(BEACH % n)), "objects/sea_rock_%d.png" % i)
+for i, n in enumerate(["Big_Sea_Rock_Vers_1", "Big_Sea_Rock_Vers_2"]):
+    save(dull(load(BEACH % n)), "objects/big_sea_rock_%d.png" % i)
+arches = ["Broken_Arch_Sea_Rock_1_Vers_2", "Broken_Arch_Sea_Rock_2_Vers_1", "Small_Broken_Arch_Sea_Rock_1_Vers_1", "Small_Broken_Arch_Sea_Rock_3_Vers_2"]
+for i, n in enumerate(arches):
+    try: im = load(BEACH % n)
+    except SystemExit: im = load(BEACH % n.replace("Vers_1", "Vers_1 -"))
+    save(dull(im), "objects/sea_arch_%d.png" % i)
+plants = ["Big_Sprout_Vers_1", "Big_Sprout_Vers_2", "Small_Sprout_1_Vers_1", "Small_Sprout_1_Vers_2", "Small_Sprout_2_Vers_1",
+          "Small_Sprout_2_Vers_2", "Small_Sprout_3_Vers_1", "Small_Sprout_3_Vers_2"]
+for i, n in enumerate(plants):
+    save(dull(load(BEACH % n)), "objects/dune_grass_%d.png" % i)
+ANIM = os.path.join(ME, "Animated_16x16", "Animated_sheets_16x16")
+for b in (1, 2, 3):
+    sh = Image.open(os.path.join(ANIM, "Beach_Water_Buoy_%d_16x16.png" % b)).convert("RGBA")
+    nf = sh.width // 32
+    for k in range(nf):
+        save(dull(sh.crop((k * 32, 0, k * 32 + 32, 32))), "objects/sea_buoy_%d_f%d.png" % (b - 1, k))
+    save(dull(sh.crop((0, 0, 32, 32))), "objects/sea_buoy_%d.png" % (b - 1))
+
 json.dump({"written": written, "sizes": sizes}, open(os.path.join(HERE, "limezu_swap.json"), "w"), indent=1)
 print("limezu swap: %d pictures" % len(written))
 for k, v in sizes.items(): print("  %-14s %dx%d px" % (k, v[0], v[1]))

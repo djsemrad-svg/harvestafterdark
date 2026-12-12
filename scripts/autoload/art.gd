@@ -194,6 +194,78 @@ func get_tile(type: String, season: String, v: int, frame: int = 0) -> ImageText
 		if detail and not type in ["water", "walltop", "void"]: im = texture_pass(im, v)
 		return im)
 
+## Dec 12 (Daniel: "make the water edges smoother like in all the pictures", and the grass meeting the water with
+## an earth bank: "It gives the world more dimension"): the edge of every pond, lake and river is worked out per pixel
+## from the 3 x 3 tiles round it. Which tiles are water (pattern: 9 bits, row by row, 1 = water) is smoothed with a
+## 13 x 13 box, so one-tile steps become diagonals and corners round off. Then, in LimeZu's colours (Modern Exteriors
+## grass-and-water tiles): a dark outline round the land, and where land stands above the water an earth bank, a dark
+## lip and lighter water (sand: wet sand and a line of foam instead). The picture is clear where it's open water, so
+## draw the moving water first. base_type and v say which ground fills the land part.
+const SHORE_BANK := ["6b5052", "b5754d", "a85f46", "22648d", "2a709b", "2987a6", "369ab0"]
+const SHORE_TOP := ["3690ae", "369ab0"]
+var _shore_box: PackedInt32Array
+func shore_tile(pattern: int, base_type: String, season: String, v: int) -> ImageTexture:
+	return cached("shr|%d|%s|%s|%d" % [pattern, base_type, season, v], func():
+		var base: Image = get_tile(base_type, season, v, 0).get_image()
+		base.convert(Image.FORMAT_RGBA8)
+		# summed-area table over the 48 x 48 pixels of the 3 x 3 tiles
+		var n := 48
+		var sat := PackedInt32Array()
+		sat.resize((n + 1) * (n + 1))
+		for yy in n:
+			var row := 0
+			for xx in n:
+				var bit := (pattern >> ((yy / 16) * 3 + (xx / 16))) & 1
+				row += bit
+				sat[(yy + 1) * (n + 1) + xx + 1] = sat[yy * (n + 1) + xx + 1] + row
+		var wet := func(px: int, py: int) -> bool:      # px, py: pixels in the middle tile (may be -8..23)
+			var cx := px + 16; var cy := py + 16
+			var x0 := clampi(cx - 6, 0, n); var x1 := clampi(cx + 7, 0, n)
+			var y0 := clampi(cy - 6, 0, n); var y1 := clampi(cy + 7, 0, n)
+			var sm := sat[y1 * (n + 1) + x1] - sat[y0 * (n + 1) + x1] - sat[y1 * (n + 1) + x0] + sat[y0 * (n + 1) + x0]
+			return sm * 2 > (x1 - x0) * (y1 - y0)
+		var m := {}      # the smoothed water mask, a margin of 8 round the tile
+		for py in range(-8, 24):
+			for px in range(-8, 24):
+				m[Vector2i(px, py)] = wet.call(px, py)
+		var sand := base_type == "sand"
+		var snow := season == "winter"
+		var out := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+		for py in 16:
+			for px in 16:
+				var here: bool = m[Vector2i(px, py)]
+				var g := base.get_pixel(px, py)
+				if not here:
+					var edge := false
+					for d in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]:
+						if m[Vector2i(px + d.x, py + d.y)]: edge = true
+					var near2 := false
+					for d in [Vector2i(0, 2), Vector2i(0, -2), Vector2i(2, 0), Vector2i(-2, 0), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+						if m[Vector2i(px + d.x, py + d.y)]: near2 = true
+					if edge: out.set_pixel(px, py, Color(g.r * 0.82, g.g * 0.78, g.b * 0.72) if sand else (Color(g.r * 0.62, g.g * 0.68, g.b * 0.78) if snow else Color("34555d")))
+					elif near2: out.set_pixel(px, py, Color(g.r * 0.9, g.g * 0.88, g.b * 0.84) if sand else Color(g.r * 0.8, g.g * 0.8, g.b * 0.82))
+					else: out.set_pixel(px, py, g)
+					continue
+				# water: an earth bank and a dark lip under land that stands above it
+				var k_up := 0
+				for k in range(1, 8):
+					if not m.get(Vector2i(px, py - k), true): k_up = k; break
+				if k_up > 0:
+					if sand:
+						if k_up <= 2: out.set_pixel(px, py, Color(g.r * (0.78 - 0.06 * k_up), g.g * (0.74 - 0.06 * k_up), g.b * (0.68 - 0.05 * k_up)))
+						elif k_up == 3: out.set_pixel(px, py, Color("cfe9ea"))
+						elif k_up == 4: out.set_pixel(px, py, Color("7cc8cf"))
+					else:
+						out.set_pixel(px, py, Color(SHORE_BANK[k_up - 1]))
+					continue
+				var k_dn := 0
+				for k in range(1, 3):
+					if not m.get(Vector2i(px, py + k), true): k_dn = k; break
+				var side: bool = not m[Vector2i(px - 1, py)] or not m[Vector2i(px + 1, py)]
+				if k_dn > 0: out.set_pixel(px, py, Color(SHORE_TOP[k_dn - 1]))
+				elif side: out.set_pixel(px, py, Color("369ab0"))
+		return out)
+
 ## Detailed grass: soft light and dark patches, clumps of blades with bright tips.
 func _grass_hd(season: String, v: int) -> Image:
 	var x := img(16, 16)
@@ -1025,12 +1097,21 @@ func joined_override(o: Dictionary, nb: int) -> Dictionary:
 	_ovjoin[key] = res
 	return res
 
+## Dec 12 (Daniel: "There isn't enough variety in the cars littered through the world"): car_wreck_0-3 weathered
+## cars, 4-6 rusted, 7-12 on their roofs, 13-16 stacked (only where asked for, "wv"), 17-22 more weathered models
+## (tools/limezu_swap.py). Other things with more than four looks, picked by where they stand.
+const WRECKS := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 17, 18, 19, 20, 21, 22]
+const MANY_LOOKS := {"sea_rock": 10, "dune_grass": 8, "big_sea_rock": 2, "sea_arch": 4}
 func obj_override(o: Dictionary, season: String) -> Dictionary:
 	var t: String = o.type
 	var d: Dictionary = Data.obj_defs.get(t, {})
 	if d.get("barrier", false) and (o.get("broken", false) or o.get("open", false)):
 		return {}
 	var v: int = int(o.get("v", 0)) % 4
+	if t == "car_wreck":      # Dec 12: many more kinds of wreck (a map can ask for one with "wv", e.g. stacked ones)
+		v = int(o.wv) if o.has("wv") else WRECKS[int(hash2(int(o.x), int(o.y), 91) * WRECKS.size()) % WRECKS.size()]
+	elif MANY_LOOKS.has(t):
+		v = int(o.wv) if o.has("wv") else int(hash2(int(o.x), int(o.y), 92) * int(MANY_LOOKS[t])) % int(MANY_LOOKS[t])
 	var searched: bool = (d.get("container", false) or t in ["supply_crate", "car_wreck"]) and DistrictArt.searched(o)
 	var state := ""
 	if t == "display_case":

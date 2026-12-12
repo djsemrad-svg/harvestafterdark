@@ -40,7 +40,7 @@ picture where it fits the game. One still frame of each is kept here (the origin
 | 33 | Subway station: graffiti, platforms, trains, homeless camp | | |
 | 34 | Beach bar (second look): volleyball court, umbrellas, sandcastle, shells and driftwood sheet | | |
 | 35 | Beach close-up: crabs, sandcastle, beach sign, buckets, starfish, the foam line | | |
-| 36 | Sea rocks, buoys, seagulls, beach plants (second look) | | |
-| 37 | Docks close-up: broken planks, posts, crates, life ring, fishermen, lily pads | | |
-| 38 | Scrapyard (second look): chain fences, stacked cars, containers, hazard signs, junk piles | | |
-| 39 | Camp (second look): mobile home deck, RV, picnic tables, notice board, low dirt ledges | | |
+| 36 | Sea rocks, buoys, seagulls, beach plants (second look) | Sea rocks (all 10), arches, bobbing buoys, dune plants | Gull Point |
+| 37 | Docks close-up: broken planks, posts, crates, life ring, fishermen, lily pads | Grass meeting the water with an earth bank | every pond, lake and river edge |
+| 38 | Scrapyard (second look): chain fences, stacked cars, containers, hazard signs, junk piles | Overturned, rusted and stacked car wrecks | roadsides everywhere; stacks in the Industrial scrapyard |
+| 39 | Camp (second look): mobile home deck, RV, picnic tables, notice board, low dirt ledges | The camper with the yellow awning | Brightwater (was an ambulance) |

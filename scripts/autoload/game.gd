@@ -980,6 +980,7 @@ func build_persistent_maps() -> void:
 	Terrain.setup(maps)
 	RiverPosts.setup(maps)      # Dec 5: guard posts on the town's riverbanks (needs the terrain)
 	ZooDress.setup(maps)        # Dec 6: Modern Zoo pieces about the world (needs the terrain)
+	Coast.dress_dec12(maps)     # Dec 12: more LimeZu sea rocks, arches, bobbing buoys and dune plants
 	TallGrass.setup(maps)       # Dec 7: tall grass in the wild places
 	Festivals.setup(maps)
 	Refugees.setup(maps)

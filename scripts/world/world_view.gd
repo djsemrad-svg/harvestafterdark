@@ -236,7 +236,12 @@ func _draw() -> void:
 			var pos := Vector2(x * 16, y * 16)
 			if t == "cliff" and _cliff(m, x, y, v, pos, season): pass
 			elif not (m.mine and t.begins_with("mwall") and _mine_wall(m, t, x, y, v, pos)):
-				draw_texture(Art.get_tile(t, season, v, (wf + v) % 4 if t == "water" else 0), pos)
+				var sc: Array = _shore_case(m, x, y, t)
+				if not sc.is_empty():      # Dec 12: a smooth shoreline with an earth bank, over the moving water
+					draw_texture(Art.get_tile("water", season, int(Art.hash2(x, y, 5) * 4), (wf + int(Art.hash2(x, y, 5) * 4)) % 4), pos)
+					draw_texture(Art.shore_tile(int(sc[0]), str(sc[1]), season, v % 4 if t == "water" else v), pos)
+				else:
+					draw_texture(Art.get_tile(t, season, v, (wf + v) % 4 if t == "water" else 0), pos)
 			if m.mine and t.begins_with("mfloor") and m.tile_at(x, y - 1).begins_with("mwall"):
 				for i in 4: draw_rect(Rect2(pos + Vector2(0, i), Vector2(16, 1)), Color(0, 0, 0, 0.34 - i * 0.08))
 			if t == "road" or t == "dirt" or t == "sand":
@@ -257,7 +262,7 @@ func _draw() -> void:
 				if dt != null: draw_texture(dt, pos + Vector2(0, 16 - dt.get_height()) if t.begins_with("mwall") else pos)
 			if t == "water":
 				var above := m.tile_at(x, y - 1)
-				if above != "water" and above != "bridge":
+				if above != "water" and above != "bridge" and _shore_case(m, x, y, t).is_empty():
 					draw_rect(Rect2(pos, Vector2(16, 1)), Color(1, 1, 1, 0.35))
 					draw_rect(Rect2(pos + Vector2(0, 1), Vector2(16, 2)), Color(0, 0, 0, 0.18))
 				if m.outdoor: wd.append(Vector2i(x, y))
@@ -443,6 +448,58 @@ func _draw() -> void:
 				for tt in tiles:
 					draw_rect(Rect2(tt.x * 16 + 0.5, tt.y * 16 + 0.5, 15, 15), Color(1, 1, 1, 0.55), false, 1.0)
 	Prof.add("rest", _t)
+
+## Dec 12: the smooth shoreline for a tile (Art.shore_tile): [pattern, ground type], or [] where there's no shore.
+## Grass, dirt and sand meet ponds, lakes, rivers and the sea; anything else next to water (paving, cliff faces,
+## waterfalls, ground on another level) counts as whatever the tile itself is, so it gets no edge. Kept per map.
+const SHORE_LAND := ["grass", "dirt", "sand"]
+var _shore := {}
+var _shore_map: GameMap = null
+func _shore_case(m: GameMap, x: int, y: int, t: String) -> Array:
+	if not m.outdoor: return []
+	if _shore_map != m:
+		_shore_map = m
+		_shore = {}
+	var kk := y * m.w + x
+	if _shore.has(kk): return _shore[kk]
+	var res := []
+	var me_wet := t == "water"
+	if (me_wet or t in SHORE_LAND) and not _tov_solid(m, x, y):
+		var lv := m.level(x, y)
+		var pat := 0
+		var mixed := false
+		var lands := {}
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				var wet := me_wet
+				if m.in_bounds(x + dx, y + dy) and (dx != 0 or dy != 0):
+					var tt := m.tile_at(x + dx, y + dy)
+					var same_lv := m.level(x + dx, y + dy) == lv and not _tov_solid(m, x + dx, y + dy)
+					if (tt == "water" or tt == "bridge") and same_lv: wet = true
+					elif tt in SHORE_LAND and same_lv:
+						wet = false
+						lands[tt] = int(lands.get(tt, 0)) + 1
+				if wet != me_wet: mixed = true
+				if wet: pat |= 1 << ((dy + 1) * 3 + dx + 1)
+		if mixed:
+			var bt := t
+			if me_wet:
+				bt = "grass"
+				var best := 0
+				for k in lands:
+					if int(lands[k]) > best: best = int(lands[k]); bt = k
+			res = [pat, bt]
+	_shore[kk] = res
+	return res
+
+## A tile with a cliff face, steps, a trail or a waterfall on it (lips round a rise's top and a fall's foam are fine).
+func _tov_solid(m: GameMap, x: int, y: int) -> bool:
+	for pth in m.tov.get(GameMap.k(x, y), []):
+		var ps := str(pth)
+		if ps.begins_with("terrain/fall_foam") or ps.begins_with("terrain/shadow"): continue
+		if ps.begins_with("terrain/fall_") or ps.begins_with("terrain/steps_") or ps.begins_with("terrain/trail_"): return true
+		if ps.contains("_f1") or ps.contains("_f2"): return true
+	return false
 
 ## Rivers get rocks with a little white water round them; ponds and lakes get lily pads, reeds along the
 ## banks and one sunken log. Only pictures: nothing here gets in the way of fishing or swimming.
@@ -816,7 +873,7 @@ func _draw_folk_gun(f: Dictionary) -> void:
 const JOINED_FIXTURES := ["rail_fence", "salvage_wall", "post_fence", "palisade"]
 
 ## Objects with frames: [frame count, seconds a frame]
-const ANIMATED := {"mine_lamp": [4, 0.22], "camp_bonfire": [6, 0.12], "camp_cookpot": [6, 0.12], "laundry_line": [6, 0.2], "laundry_line_2": [6, 0.2],
+const ANIMATED := {"sea_buoy_0": [8, 0.17], "sea_buoy_1": [8, 0.17], "sea_buoy_2": [8, 0.17], "mine_lamp": [4, 0.22], "camp_bonfire": [6, 0.12], "camp_cookpot": [6, 0.12], "laundry_line": [6, 0.2], "laundry_line_2": [6, 0.2],
 	"watch_fire": [6, 0.12, "camp_bonfire"]}      # a third entry: use another type's frames (Dec 2: the town's watch fires)
 
 ## Dec 8: the trade crate's lid: up while its window is open (and just before), then down again.

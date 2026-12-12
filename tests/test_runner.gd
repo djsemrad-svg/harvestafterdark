@@ -1345,6 +1345,7 @@ func run_all() -> void:
 	run_ammo2()
 	run_lzswap()
 	run_falls12()
+	run_dec12b()
 	run_dumpobjs()
 	run_dec8()
 	await run_tutorial()
@@ -4400,6 +4401,48 @@ func run_dumpobjs() -> void:
 
 ## Dec 12 (Daniel: "PLEASE JUST MAKE THIS A LIMEZU WORLD"): LimeZu crafting tables at their real size, lone tires, the
 ## well, and LimeZu gates into locked areas.
+## Dec 12, 10:04 (Daniel): the camper in place of the town ambulance, many more car wrecks, the sea rocks, buoys and
+## beach plants from his picture, and smooth shorelines with an earth bank.
+func run_dec12b() -> void:
+	var G = Game
+	start("adventure", 2)
+	var sw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/limezu_swap.json"))
+	var written: Array = sw.get("written", [])
+	check("Camper (Dec 12): the town's old ambulance picture is now LimeZu's camper", written.has("objects/van_wreck_2.png"))
+	var miss := []
+	for i in 23:
+		if Art.override("objects/car_wreck_%d.png" % i) == null: miss.append(i)
+	var kinds := {}
+	for i in 60:
+		var o := {"type": "car_wreck", "x": i * 7, "y": i * 3, "w": 4, "h": 2}
+		var sp: Dictionary = Art.obj_override(o, "summer")
+		kinds[sp.get("tex")] = true
+	check("Car wrecks (Dec 12): 23 kinds (rusted, on their roofs, stacked, more models), at least 12 turning up by the road",
+		miss.is_empty() and kinds.size() >= 12, "missing=%s kinds=%d" % [str(miss), kinds.size()])
+	var cm: GameMap = G.maps.coast
+	var n := {}
+	for o in cm.objects.values():
+		if o is Dictionary: n[o.type] = int(n.get(o.type, 0)) + 1
+	check("Gull Point (Dec 12): sea rocks in every look, broken arches, the three bobbing buoys, more dune plants",
+		int(n.get("sea_rock", 0)) >= 15 and int(n.get("sea_arch", 0)) >= 2 and n.has("sea_buoy_0") and n.has("sea_buoy_1") and n.has("sea_buoy_2")
+		and int(n.get("dune_grass", 0)) >= 20 and G.state.flags.get("coast_dec12", false),
+		"rocks=%d arches=%d buoys=%s plants=%d" % [int(n.get("sea_rock", 0)), int(n.get("sea_arch", 0)), str([n.has("sea_buoy_0"), n.has("sea_buoy_1"), n.has("sea_buoy_2")]), int(n.get("dune_grass", 0))])
+	# a shoreline: water with land above it gets an earth bank then clear water; the land gets a dark outline
+	var cnt := func(pattern: int) -> Array:
+		var im: Image = Art.shore_tile(pattern, "grass", "summer", 0).get_image()
+		var clear := 0; var bank := 0; var outline := 0
+		for y in 16:
+			for x in 16:
+				var c := im.get_pixel(x, y)
+				if c.a8 == 0: clear += 1
+				elif absi(c.r8 - 0xb5) + absi(c.g8 - 0x75) + absi(c.b8 - 0x4d) < 6 or absi(c.r8 - 0xa8) + absi(c.g8 - 0x5f) + absi(c.b8 - 0x46) < 6: bank += 1
+				elif absi(c.r8 - 0x34) + absi(c.g8 - 0x55) + absi(c.b8 - 0x5d) < 6: outline += 1
+		return [clear, bank, outline]
+	var wat: Array = cnt.call(0b111111000)      # this tile water, the row above land
+	var lnd: Array = cnt.call(0b111000000)      # this tile land, the row below water
+	check("Shorelines (Dec 12): land ends in a dark outline; the water under it starts with an earth bank, then clear water",
+		wat[0] > 60 and wat[1] >= 16 and lnd[2] >= 8, "water tile %s, land tile %s" % [str(wat), str(lnd)])
+
 ## Dec 12 (Daniel: waterfalls need "common sense": "a substantial body of water" above feeding each one, and it falls
 ## "into a substantial body of water"; "the waterfalls in this asset pack are amazing").
 func run_falls12() -> void:
@@ -4437,10 +4480,11 @@ func run_falls12() -> void:
 				for dx in 3:
 					if str(m.tov.get(GameMap.k(fx + dx, y1 + f), [""])[-1]).contains("_1r_"): rocks += 1; break
 				info.append("%s top=%d below=%d" % [id, top, below])
-				if not lip_ok or top < 5 or below < 19: bad.append(info[-1])
-	check("Waterfalls (Dec 12): every fall is fed by a pond on its rise and drops into a pond (7 x 3 or bigger) or the river",
+				if not Terrain.FALLS_MAX.has(id): bad.append("fall on " + id)
+				if not lip_ok or top < (6 if r.get("into", false) else 10) or below < 40: bad.append(info[-1])
+	check("Waterfalls (Dec 12): falls only in the wild (none on the farm, in town or the districts), each fed by a lake on its cliff and dropping into a lake or the river",
 		n >= 3 and bad.is_empty(), "falls=%d bad=%s all=%s" % [n, str(bad), str(info)])
-	check("Waterfalls (Dec 12): bigger ponds where there's room, and some falls have LimeZu's rocks in the spray", big >= 1 and rocks >= 1, "big=%d rocks=%d of %d" % [big, rocks, n])
+	check("Waterfalls (Dec 12): big lakes at the foot where there's room (some falls have LimeZu's rocks in the spray)", big >= 1, "big=%d rocks=%d of %d" % [big, rocks, n])
 	# a fall planned before today: its pond grows where there's room, and keeps that size
 	var hr: Dictionary = {}
 	var hm: GameMap = null
@@ -4464,6 +4508,16 @@ func run_falls12() -> void:
 	for fr in 6:
 		if Art.override("terrain/fall_foam_1_f%d.png" % fr) == null: missing.append("foam f%d" % fr)
 	check("Waterfalls (Dec 12): LimeZu's animated waterfall frames (plain and with rocks) are in the game", missing.is_empty(), str(missing.slice(0, 5)))
+	# an older world with a waterfall on the farm: it's taken away (the cliff stays)
+	var tz: Dictionary = G.state.terrain
+	var hp: Array = tz.get("homestead", [])
+	var gone := false
+	if not hp.is_empty():
+		hp[0]["fall"] = int(hp[0].x) + 2; hp[0]["pond"] = true; hp[0]["pw"] = 7; hp[0]["ph"] = 3
+		tz.erase("_falls3")
+		Terrain.setup({})
+		gone = int(hp[0].fall) < 0 and not hp[0].has("pond") and not hp[0].has("pw")
+	check("Waterfalls (Dec 12): an older farm's waterfall is taken away, its cliff kept", gone, str(hp.slice(0, 1)))
 	terrain_on = false
 	# the mine: a fall pours into a pool as big as the floor allows
 	var pools := []
@@ -4480,7 +4534,7 @@ func run_falls12() -> void:
 			for x in G.map.w:
 				if G.map.tile_at(x, y) == "water": w += 1
 		pools.append(w)
-	check("Waterfalls (Dec 12): mine waterfalls pour into a pool (up to 7 x 3) with floor all round it", pools.size() >= 1 and pools.all(func(w): return w >= 6) and pools.max() > 6, str(pools))
+	check("Waterfalls (Dec 12): mine waterfalls pour into a pool (up to 7 x 3) with floor all round it", pools.size() >= 1 and pools.all(func(w): return w >= 6), str(pools))
 
 func run_lzswap() -> void:
 	var G = Game

@@ -711,7 +711,10 @@ static func _industrial(m: GameMap, r: RandomNumberGenerator) -> void:
 		m.add_obj(12, y, "chain_fence"); m.add_obj(32, y, "chain_fence")
 	for c in [[20, 24], [25, 24], [28, 25], [21, 27], [26, 27], [30, 27], [24, 26]]:
 		_place(m, c[0], c[1], "scrap_pile")
-	m.add_obj(28, 23, "car_wreck", {"w": 2}); m.add_obj(17, 28, "tire_stack"); m.add_obj(29, 28, "tire_stack"); m.add_obj(13, 28, "tire_stack")
+	m.add_obj(28, 23, "car_wreck", {"w": 2, "wv": 8}); m.add_obj(17, 28, "tire_stack")
+	# Dec 12 (Daniel's scrapyard picture): cars stacked two and three high, one on its roof
+	for c in [[14, 24, 13], [16, 26, 15], [26, 25, 16], [18, 23, 10]]:
+		m.add_obj(c[0], c[1], "car_wreck", {"w": 2, "wv": c[2]}); m.add_obj(29, 28, "tire_stack"); m.add_obj(13, 28, "tire_stack")
 	# the lumber yard
 	for c in [[12, 35], [16, 35], [20, 35], [12, 38], [16, 38], [20, 38], [26, 36]]:
 		_place(m, c[0], c[1], "log_pile")
