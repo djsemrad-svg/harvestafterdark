@@ -270,6 +270,7 @@ static func _color(e: Dictionary) -> String:
 		["silver", "#e0e8f0"], ["gold", "#f0c040"], ["tin", "#c8ccd0"], ["zinc", "#9aa8b0"], ["lead", "#6a6e78"], ["bronze", "#c8903a"],
 		["brass", "#d8b040"], ["steel", "#8a96a4"], ["egg", "#f0e8d8"], ["honey", "#e8b030"], ["milk", "#f8f8f0"], ["cheese", "#f0d070"],
 		["wool", "#f0ece0"], ["blood", "#a8102a"], ["frost", "#a0d8e8"], ["ember", "#e8602a"], ["crystal", "#c8e0f8"], ["fossil", "#c8b090"],
+		["peridot", "#9ccf3c"], ["citrine", "#efb63a"], ["aquamarine", "#6fd3df"], ["lapis lazuli", "#2f4fb0"], ["tourmaline", "#d8508e"], ["moonstone", "#d6def2"], ["sunstone", "#ea7a3a"], ["onyx", "#33303c"], ["tanzanite", "#6a4fd8"], ["alexandrite", "#3a9a86"],
 		["ruby", "#d02040"], ["garnet", "#8a1a2a"], ["jade", "#40a070"], ["sapphire", "#2a4ad8"], ["opal", "#e0d8f0"], ["diamond", "#e8f8ff"],
 		["emerald", "#30b060"], ["amethyst", "#9a60d0"], ["topaz", "#e8b030"], ["glow", "#80f0a0"], ["moss", "#5a8a3a"], ["salmon", "#e88a6a"],
 		["trout", "#8aa860"], ["koi", "#f0a020"], ["frog", "#5a8a3a"], ["turtle", "#5a6a3a"], ["clam", "#c8c0b0"], ["crayfish", "#c84a2a"]]

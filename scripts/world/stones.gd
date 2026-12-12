@@ -45,6 +45,9 @@ static func register(d) -> void:
 	for a in d.artifacts:
 		pools.district.append({"id": a, "w": 4, "q": [1, 1]})
 	pools.mine.append({"id": "iron_bar", "w": 3, "q": [1, 1]})
+	# Dec 12: the ten newer gems (peridot to alexandrite)
+	for g in [["peridot", 4], ["citrine", 4], ["aquamarine", 3], ["lapis_lazuli", 2]]: pools.mine.append({"id": g[0], "w": g[1], "q": [1, 1]})
+	for g in [["tourmaline", 3], ["moonstone", 3], ["sunstone", 3], ["onyx", 3], ["tanzanite", 2], ["alexandrite", 1]]: pools.deep.append({"id": g[0], "w": g[1], "q": [1, 1]})
 	pools.deep.append({"id": "gold_bar", "w": 2, "q": [1, 1]})
 	d.stone_pools = {}
 	for src in pools:

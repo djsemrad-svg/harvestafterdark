@@ -23,7 +23,7 @@ const POOLS := {
 	"uncommon": [["silver_ore", 1, 3], ["gold_ore", 1, 2], ["copper_bar", 1, 2], ["iron_bar", 1, 2], ["tin_ore", 2, 4], ["lead_ore", 2, 4], ["quartz", 1, 2], ["unusual_stone", 1, 1]],
 	"rare": [["silver_bar", 1, 2], ["gold_bar", 1, 1], ["rare_unusual_stone", 1, 1], ["steel_bar", 1, 2], ["precision_parts", 1, 1]],
 	"ultra": [["diamond", 1, 1], ["aurium_ore", 1, 2], ["epic_unusual_stone", 1, 1], ["legendary_unusual_stone", 1, 1]],
-	"gem": [["amethyst", 1, 1], ["topaz", 1, 1], ["garnet", 1, 1], ["jade", 1, 1], ["emerald", 1, 1], ["ruby", 1, 1], ["sapphire", 1, 1], ["opal", 1, 1]],
+	"gem": [["amethyst", 1, 1], ["topaz", 1, 1], ["garnet", 1, 1], ["jade", 1, 1], ["emerald", 1, 1], ["ruby", 1, 1], ["sapphire", 1, 1], ["opal", 1, 1], ["peridot", 1, 1], ["citrine", 1, 1], ["aquamarine", 1, 1], ["onyx", 1, 1]],
 	"ammo": [["ammo_9mm", 6, 15], ["ammo_22lr", 8, 20], ["buckshot", 4, 10], ["ammo_45acp", 5, 12], ["ammo_556", 5, 12], ["arrow", 4, 10]],
 }
 

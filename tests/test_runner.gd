@@ -4437,6 +4437,21 @@ func run_dec12c() -> void:
 		and G.count_item("rope") - r0 == 10 and box_wood == 60,
 		"item=%s left=%s wood+%d hard+%d rope+%d box=%d" % [Data.items.has("watchtower"), left, G.count_item("wood") - w0, G.count_item("hardwood") - h0, G.count_item("rope") - r0, box_wood])
 	hm.remove_obj(3, 3)
+	# ten newer gems
+	var ng := ["peridot", "citrine", "aquamarine", "lapis_lazuli", "tourmaline", "moonstone", "sunstone", "onyx", "tanzanite", "alexandrite"]
+	var gbad := []
+	for gid in ng:
+		var in_band := Data.mine_bands.any(func(b): return b.gems.has(gid))
+		var in_stone := false
+		for src in Data.stone_pools:
+			for tier in ["common", "rare"]:
+				if Data.stone_pools[src][tier].any(func(e): return e.id == gid): in_stone = true
+		if not Data.items.has(gid) or str(Data.items[gid].cat) != "gem" or int(Data.items[gid].price) < 100 or Art.override("icons/%s.png" % gid) == null \
+			or Art.override("objects/ore_rock_%s.png" % gid) == null or not in_band or not in_stone:
+			gbad.append(gid)
+	var wall_gems: Array = Relics.wall_items()[1]
+	check("Gems (Dec 12): ten more, each with its own picture and mine rock, found in the mine and in Unusual Stones, all on the gem wall",
+		gbad.is_empty() and ng.all(func(g): return wall_gems.has(g)), "bad=%s wall=%d" % [str(gbad), wall_gems.size()])
 	# fishing spots
 	var counts := {}
 	for mid in ["town", "homestead", "riverlands", "hollow", "coast"]:

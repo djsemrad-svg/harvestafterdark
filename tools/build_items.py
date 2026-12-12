@@ -212,7 +212,7 @@ BASE = {"Resource": 5, "Fuel": 40, "Ore": 20, "Gemstone": 150, "Mineral": 60, "A
         "Fruit": 70, "Animal Product": 50, "Provisions": 40, "Medical": 50, "Geode": 30, "Ammunition": 4, "Component": 15, "Livestock": 0,
         "Crop": 60, "Fishing Tackle": 80, "Farm Supply": 20, "Upgrade": 300, "Tool": 200, "Crafting Station": 150, "Farm Equipment": 120,
         "Defense": 60, "Placeable": 60, "Seed": 20, "Sapling": 400, "Artisan Good": 120, "Cooked Dish": 100, "Metal Bar": 80, "Fish": 50}
-SPECIAL_PRICE = {"truffle": 600, "golden_egg": 1000, "truffle_oil": 1500, "aged_roe": 800, "diamond": 750, "ember_opal": 600, "mammoth_tooth": 900,
+SPECIAL_PRICE = {"peridot": 140, "citrine": 130, "aquamarine": 190, "lapis_lazuli": 210, "tourmaline": 240, "moonstone": 280, "sunstone": 300, "onyx": 260, "tanzanite": 420, "alexandrite": 650, "truffle": 600, "golden_egg": 1000, "truffle_oil": 1500, "aged_roe": 800, "diamond": 750, "ember_opal": 600, "mammoth_tooth": 900,
                  "wild_ginseng": 300, "infected_sample": 120, "glimmerite": 300, "milk": 90, "large_milk": 140, "goat_milk": 120, "wool": 160,
                  "honey": 120, "wildflower_honey": 200, "cheese": 230, "goat_cheese": 300, "propane_tank": 80, "diesel": 60, "mre": 120}
 

@@ -262,8 +262,13 @@ static func wall_image(base: Image) -> Image:
 static func _shelf(im: Image, list: Array, top: int, x0: int, x1: int) -> void:
 	if list.is_empty(): return
 	var step := float(x1 - x0) / list.size()
+	# Dec 12: with the ten newer gems the bottom shelf holds 21: every other one stands on a little riser, so each
+	# row is spaced twice as wide and nothing overlaps
+	var two := list.size() > 14
+	var lim := 7.0 if not two else minf(7.0, step * 2.0 - 1.0)
 	for i in list.size():
 		var cx := int(x0 + step * (i + 0.5))
+		var lift := 6 if two and i % 2 == 1 else 0
 		var id: String = list[i]
 		if wall().has(id):
 			var ic: Image = Art.icon_image(id, 0)
@@ -271,12 +276,12 @@ static func _shelf(im: Image, list: Array, top: int, x0: int, x1: int) -> void:
 			var r := ic.get_used_rect()
 			if r.size.x == 0: continue
 			var piece := ic.get_region(r)
-			var s := minf(7.0 / piece.get_width(), 7.0 / piece.get_height())
+			var s := minf(lim / piece.get_width(), lim / piece.get_height())
 			piece.resize(maxi(1, int(piece.get_width() * s)), maxi(1, int(piece.get_height() * s)), Image.INTERPOLATE_NEAREST)
-			im.blend_rect(piece, Rect2i(Vector2i.ZERO, piece.get_size()), Vector2i(cx - piece.get_width() / 2, top + 7 - piece.get_height()))
+			im.blend_rect(piece, Rect2i(Vector2i.ZERO, piece.get_size()), Vector2i(cx - piece.get_width() / 2, top + 7 - lift - piece.get_height()))
 		else:
 			for dx in [-1, 0, 1]:
-				im.set_pixel(cx + dx, top + 6, Color(0, 0, 0, 0.25))
+				im.set_pixel(cx + dx, top + 6 - lift, Color(0, 0, 0, 0.25))
 
 ## Older saves: gems donated to the Archive move to the wall.
 static func migrate() -> void:
