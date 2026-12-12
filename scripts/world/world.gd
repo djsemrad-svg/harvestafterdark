@@ -1518,7 +1518,7 @@ func spawn_map_enemies() -> void:
 				if s.has("tint"): en.tint = str(s.tint)
 	if m.id == "mountain" and int(Game.state.time) >= 1200:
 		spawn_night_infected()
-	if not m.foes.is_empty():
+	if not m.foes.is_empty() and not FestGames.swept(m):      # Dec 12: Cedar Hollow is swept on Hollow Night
 		spawn_district_foes(m)
 	Radio.spawn_on_map(m, self)      # a horde or a cache the radio told you about (Dec 2)
 	Story.on_enter(m)      # Dec 7: Dutch at Dry Creek's gate; Dry Creek empties once Duncan goes home
@@ -1658,6 +1658,7 @@ func spawn_roamers(m: GameMap, n: int, table: Array, asleep: float) -> int:
 func spawn_night_infected() -> void:
 	Game.mountain_night_spawned = true
 	var m: GameMap = Game.map
+	if FestGames.swept(m): return
 	if m.foes.has("night"):
 		var F: Dictionary = m.foes
 		if spawn_roamers(m, Game.rng.randi_range(int(F.night[0]), int(F.night[1])), F.table, 0.0) > 0:
@@ -2436,6 +2437,12 @@ func interact_object(o: Dictionary) -> void:
 			Festivals.hit_dummy(o)
 		"whack_hole":
 			Festivals.whack(o)
+		"fest_bench":
+			FestGames.use_bench()
+		"maze_sign":
+			FestGames.use_sign()
+		"maze_candle":
+			FestGames.use_candle(o)
 		"fest_ghost":
 			Game.ui.say("", "A bedsheet ghost on a pole. Someone drew the eyes on with charcoal.")
 		"fest_cauldron":

@@ -1347,6 +1347,7 @@ func run_all() -> void:
 	run_falls12()
 	run_dec12b()
 	run_dec12c()
+	run_festgames()
 	run_dumpobjs()
 	run_dec8()
 	await run_tutorial()
@@ -4495,6 +4496,108 @@ func run_dec12c() -> void:
 		on_ok and off_ok and avg.call(waits[0]) < avg.call(waits[1]) * 0.6 and FishSpots.rare_mult(1.0) > 2.3 and is_equal_approx(FishSpots.rare_mult(12.0), 1.0),
 		"on=%.1fs off=%.1fs n=%d/%d" % [avg.call(waits[0]), avg.call(waits[1]), waits[0].size(), waits[1].size()])
 
+## Dec 12: Ada's shooting range (Militia Trials) and the lantern maze (Hollow Night)
+func run_festgames() -> void:
+	var G = Game
+	start("adventure", 2)
+	var t: GameMap = G.maps.town
+	# ---- the range
+	G.state.day = 53; G.state.time = 600
+	Festivals.setup(G.maps)
+	var targets := FestGames._targets()
+	var bench = null
+	for kk in t.objects:
+		if t.objects[kk].type == "fest_bench": bench = t.objects[kk]
+	check("Range (Dec 12): five target stands and a bench set up for the Militia Trials", targets.size() == 5 and bench != null,
+		"targets=%d bench=%s" % [targets.size(), bench != null])
+	if bench == null: return
+	G.change_map("town", int(bench.x), int(bench.y) + 1, "up", {"silent": true})
+	var gun := ""
+	for wid in Data.weapons:
+		if str(Data.weapons[wid].mode) == "shoot" and str(Data.weapons[wid].category) == "Firearm": gun = wid; break
+	FestGames.use_bench()
+	var refused: bool = not FestGames.range_live()
+	close_all()
+	G.add_item(gun, 1, {"silent": true}); select(gun)
+	FestGames.use_bench()
+	var live: bool = FestGames.range_live()
+	var free_ammo: bool = G.count_item(str(Data.weapons[gun].ammo).split("|")[0]) >= 999
+	# a real shot flying up into a zombie cut-out that has just flipped up
+	var tg: Dictionary = targets[2]
+	FestGames.rng.up = {2: 1.5}; FestGames.rng.kind = {2: "z"}; FestGames.rng.age = {2: 0.0}; FestGames.rng.next = 99.0
+	var foot := Vector2(int(tg.x) * 16 + 8, int(tg.y) * 16 + 14)
+	G.projectiles.append({"pos": foot + Vector2(0, 60), "vel": Vector2(0, -400), "dmg": 10.0, "life": 1.0, "kind": "bullet", "owner": "player", "src": gun})
+	tick(300)
+	var after_z: int = int(FestGames.rng.get("score", -99))
+	FestGames.rng.up = {1: 1.5}; FestGames.rng.kind = {1: "c"}; FestGames.rng.age = {1: 0.8}
+	var t1: Dictionary = targets[1]
+	FestGames.range_shot(Vector2(int(t1.x) * 16 + 8, int(t1.y) * 16 + 4))
+	var after_c: int = int(FestGames.rng.get("score", -99))
+	check("Range (Dec 12): needs something that shoots; free ammo; a quick zombie hit is +2, a townsperson -3",
+		refused and live and free_ammo and after_z == 2 and after_c == -1, "refused=%s live=%s ammo=%s z=%d c=%d" % [refused, live, free_ammo, after_z, after_c])
+	var g0: int = int(G.state.money)
+	FestGames.rng.score = 22; FestGames.rng.t = 0.01
+	tick(100)
+	check("Range (Dec 12): 20 points wins first prize, once a year", not FestGames.range_live() and int(G.state.money) - g0 >= 700 and Festivals._won("range"),
+		"gold+%d" % (int(G.state.money) - g0))
+	# ---- the maze
+	G.state.day = 85; G.state.time = 1150
+	Festivals.setup(G.maps)
+	var lay: Dictionary = FestGames.layout
+	var mt: GameMap = G.maps.hollow
+	var n := {}
+	for kk in mt.objects:
+		var o: Dictionary = mt.objects[kk]
+		if o.get("fest", false): n[o.type] = int(n.get(o.type, 0)) + 1
+	var reach_ok := false
+	if not lay.is_empty():
+		var seen := {lay.entry: true}
+		var q: Array = [lay.entry]
+		while not q.is_empty():
+			var c: Vector2i = q.pop_front()
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var nx: Vector2i = c + d
+				if seen.has(nx) or mt.is_solid(nx.x, nx.y): continue
+				if nx.x < lay.o.x or nx.y < lay.o.y - 1 or nx.x > lay.o.x + lay.cw * 2 or nx.y > lay.o.y + lay.ch * 2 + 1: continue
+				seen[nx] = true
+				q.append(nx)
+		var cand := 0
+		for kk in mt.objects:
+			if mt.objects[kk].type == "maze_candle" and seen.has(Vector2i(int(mt.objects[kk].x), int(mt.objects[kk].y))): cand += 1
+		reach_ok = cand == 3 and seen.has(lay.exit)
+	check("Lantern maze (Dec 12): built for Hollow Night, every candle and the way out reachable from the way in",
+		not lay.is_empty() and int(n.get("maze_bale", 0)) + int(n.get("maze_bale_lamp", 0)) > 30 and int(n.get("maze_candle", 0)) == 3 and n.has("maze_sign") and reach_ok,
+		"cells=%sx%s bales=%d candles=%d reach=%s" % [lay.get("cw", 0), lay.get("ch", 0), int(n.get("maze_bale", 0)), int(n.get("maze_candle", 0)), reach_ok])
+	if lay.is_empty(): return
+	G.change_map("hollow", lay.entry.x, lay.entry.y + 1, "up", {"silent": true})
+	var no_foes: bool = G.enemies.is_empty()
+	FestGames.use_sign()
+	var started: bool = FestGames.maze_live()
+	# a ghost on top of you: back to the start
+	G.player.pos = FestGames._cell_px(Vector2i(2, 1))
+	FestGames.maze.ghosts[0].pos = G.player.pos
+	FestGames.maze.ghosts[0].to = Vector2i(2, 1); FestGames.maze.ghosts[0].cell = Vector2i(2, 1)
+	FestGames._maze_tick(0.01)
+	var sent_back: bool = Vector2i(G.player.pos / 16.0) == lay.entry
+	for kk in mt.objects:
+		if mt.objects[kk].type == "maze_candle": FestGames.use_candle(mt.objects[kk])
+	for g in FestGames.maze.ghosts: g.pos = Vector2(-999, -999); g.to = g.cell
+	var g1: int = int(G.state.money)
+	G.player.pos = Vector2(lay.exit.x * 16 + 8, lay.exit.y * 16 + 2)
+	FestGames._maze_tick(0.01)
+	check("Lantern maze (Dec 12): the hollow is swept that night; a ghost sends you back; all three candles lit and out in time wins first prize",
+		no_foes and started and sent_back and not FestGames.maze_live() and int(G.state.money) - g1 >= 600 and Festivals._won("maze"),
+		"foes=%s started=%s back=%s gold+%d" % [no_foes, started, sent_back, int(G.state.money) - g1])
+	var lifted: int = (G.state.get("fest_lifted", []) as Array).size()
+	G.state.day = 86
+	Festivals.setup(G.maps)
+	var bales_left := 0
+	for mm in [t, mt]:
+		for kk in mm.objects:
+			if mm.objects[kk].type in ["maze_bale", "maze_bale_lamp", "maze_candle", "fest_target"]: bales_left += 1
+	check("Festival games (Dec 12): the next morning the maze comes down and anything lifted for it goes back",
+		bales_left == 0 and (G.state.get("fest_lifted", []) as Array).is_empty(), "lifted=%d left=%d" % [lifted, bales_left])
+
 func run_dec12b() -> void:
 	var G = Game
 	start("adventure", 2)
@@ -5850,10 +5953,10 @@ func run_town_life() -> void:
 		if walker != null: far = maxf(far, walker.pos.distance_to(p0))
 	var patrols: bool = far > 60.0
 	var ok: bool = int(n.get("watch_fire", 0)) >= 3 and notices >= 3 and int(n.get("ration_stall", 0)) == 1 and int(n.get("garden_bed", 0)) >= 4 \
-		and int(n.get("range_target", 0)) >= 2 and int(n.get("van_wreck", 0)) >= 1 and int(roles.get("queue", 0)) >= 3 and int(roles.get("tend", 0)) >= 2 \
+		and int(n.get("fest_target", 0)) >= 2 and int(n.get("van_wreck", 0)) >= 1 and int(roles.get("queue", 0)) >= 3 and int(roles.get("tend", 0)) >= 2 \
 		and int(roles.get("drill", 0)) >= 2 and int(roles.get("instructor", 0)) == 1 and patrols
 	check("Town life: watch fires, notices, a ration depot with a queue, gardens being tended, a drill yard and armed patrols",
-		ok, "map=" + G.map.id + " objects=%s notices=%d roles=%s patrols=%s" % [{"watch_fire": n.get("watch_fire"), "ration_stall": n.get("ration_stall"), "garden_bed": n.get("garden_bed"), "range_target": n.get("range_target"), "van_wreck": n.get("van_wreck")}, notices, roles, patrols])
+		ok, "map=" + G.map.id + " objects=%s notices=%d roles=%s patrols=%s" % [{"watch_fire": n.get("watch_fire"), "ration_stall": n.get("ration_stall"), "garden_bed": n.get("garden_bed"), "fest_target": n.get("fest_target"), "van_wreck": n.get("van_wreck")}, notices, roles, patrols])
 
 func run_festivals() -> void:
 	var G = Game

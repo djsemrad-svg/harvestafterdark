@@ -667,6 +667,9 @@ func update_projectiles(dt: float) -> void:
 				Game.projectiles.remove_at(i)
 				continue
 		else:
+			if owner == "player" and FestGames.range_shot(pr.pos):      # Dec 12: a cut-out at Ada's range
+				Game.projectiles.remove_at(i)
+				continue
 			var hit = null
 			for e in Game.enemies:
 				if pr.hit.has(e) or e.get("turned", 0.0) > 0: continue

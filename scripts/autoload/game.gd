@@ -165,7 +165,7 @@ func selected_stack():
 	return inv()[int(state.selected)]
 
 func count_item(id: String) -> int:
-	if sandbox_on() and is_ammo(id):
+	if (sandbox_on() or FestGames.range_live()) and is_ammo(id):
 		return 999       # the sandbox never runs out of ammo
 	var n := pool_count(id)
 	for s in inv():
@@ -374,7 +374,7 @@ func add_item(id: String, qty: int, opts := {}) -> int:
 	return left
 
 func remove_item(id: String, qty: int) -> bool:
-	if sandbox_on() and is_ammo(id):
+	if (sandbox_on() or FestGames.range_live()) and is_ammo(id):
 		return true
 	if count_item(id) < qty:
 		return false
@@ -624,7 +624,7 @@ func _remove_stack_ref(s: Dictionary) -> void:
 ## Wears an item down. At zero it breaks: gone for good in Survivor Mode,
 ## unusable until repaired in Adventure Mode.
 func wear_item(s: Dictionary, n := 1) -> void:
-	if sandbox_on():
+	if sandbox_on() or FestGames.range_live():
 		return
 	var m := max_dur(s.id)
 	if m <= 0 or is_broken(s):

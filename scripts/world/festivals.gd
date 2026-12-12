@@ -38,7 +38,7 @@ const FEST := {
 		"stock": [["pumpkin_pie", 260], ["wildflower_honey", 120], ["goat_cheese", 180], ["quality_fertilizer", 60], ["pumpkin_seed", 90], ["truffle", 700]],
 		"challenge": "showcase"},
 	"Hollow Night": {"id": "hollow", "talk": "hollow_corvina", "open": 1080, "close": 1440, "keeper": "Corvina", "stall": "fest_stall_1",
-		"blurb": "Hollow Night. Whack the zombies as they pop up, wear a costume for Corvina, and don't wander off past the pumpkins.",
+		"blurb": "Hollow Night. Whack the zombies as they pop up and wear a costume for Corvina. From 7 pm the lantern maze is lit in the Cedar Hollow meadow, over the footbridge: the militia has swept the hollow for the night.",
 		"stock": [["candy_apple", 40], ["viking_horns", 600], ["cowboy_hat", 500], ["fox_mask", 450], ["festival_mask", 600], ["pumpkin_pie", 260]],
 		"challenge": "whack"},
 	"Frostlight Gathering": {"id": "frostlight", "talk": "frost_henrik", "open": 960, "close": 1380, "keeper": "Henrik", "stall": "fest_stall_0",
@@ -130,6 +130,7 @@ static func register(d) -> void:
 		d.obj_defs[id] = {"solid": true, "fixture": true}
 	d.obj_defs["fest_dummy"] = {"solid": true, "fixture": true, "name": "Training Dummy"}
 	d.obj_defs["whack_hole"] = {"solid": false, "fixture": true, "name": "Hole"}
+	FestGames.register(d)      # Dec 12: Ada's range and the lantern maze
 
 ## Clear yesterday's set-up and, on a festival day, put up today's. Run on load and every morning.
 static func setup(maps: Dictionary) -> void:
@@ -140,12 +141,19 @@ static func setup(maps: Dictionary) -> void:
 	race = {}
 	game = {}
 	lanterns = []
+	FestGames.reset()
 	if t == null:
 		return
 	for kk in t.objects.keys():
 		var o = t.objects.get(kk)
 		if o != null and o.get("fest", false):
 			t.remove_obj(int(o.x), int(o.y))
+	var hm: GameMap = maps.get(FestGames.MAZE_MAP)      # Dec 12: the lantern maze comes down, and what it stood on goes back
+	if hm != null:
+		for kk in hm.objects.keys():
+			var ho = hm.objects.get(kk)
+			if ho != null and ho.get("fest", false): hm.remove_obj(int(ho.x), int(ho.y))
+	FestGames.put_back(maps)
 	var f := today()
 	if f.is_empty():
 		return
@@ -181,12 +189,14 @@ static func setup(maps: Dictionary) -> void:
 		"gauntlet":
 			for i in DUMMIES:
 				_put(t, c + Vector2i(-7 + i * 2, 7 + (i % 2)), "fest_dummy", {"v": 0, "hits": 0})
+			FestGames.setup_range(t, c)      # Dec 12: Ada's shooting range beside the gauntlet
 		"showcase":
 			var st := _put(t, c + Vector2i(3, 5), "fest_table", {})
 			if not st.is_empty(): st.showcase = true
 		"whack":
 			for i in 9:
 				_put(t, c + Vector2i(-2 + (i % 3) * 2, 6 + (i / 3) * 2), "whack_hole", {"i": i}, false)
+			FestGames.setup_maze(maps)       # Dec 12: the lantern maze, in the Cedar Hollow meadow
 		"exchange":
 			var xt := _put(t, c + Vector2i(-1, 7), "fest_table", {})
 			if not xt.is_empty(): xt.exchange = true
@@ -346,6 +356,7 @@ static func use_dock() -> void:
 
 # ---------------------------------------------------------------- every frame
 static func update(dt: float) -> void:
+	FestGames.update(dt)
 	if not race.is_empty():
 		race.t = float(race.t) - dt
 		if int(race.t) != int(race.t + dt) and int(race.t) <= 10 and int(race.t) >= 0:
@@ -380,6 +391,7 @@ static func update(dt: float) -> void:
 
 ## Drawn over the world (so they glow at night).
 static func draw(ci: CanvasItem) -> void:
+	FestGames.draw(ci)
 	if not game.is_empty() and game.kind == "whack" and Game.map != null and Game.map.id == "town":
 		for i in game.up:
 			var h: Dictionary = game.holes[int(i)]

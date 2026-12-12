@@ -1760,6 +1760,50 @@ func _ready() -> void:
 			await frames(30)
 			await shot("mine_%s_%d" % [pair[1], int(pair[0])])
 		return
+	if only == "festgames":
+		# Dec 12: Ada's range mid-round, and the lantern maze at night with its ghosts and a lit candle
+		main.ui.close_all()
+		Game.state.flags.tut_done = true
+		Game.state.weather = "sun"
+		Game.state.day = 53; Game.state.time = 600
+		Festivals.setup(Game.maps)
+		var t: GameMap = Game.maps.town
+		var bench = null
+		for kk in t.objects:
+			if t.objects[kk].type == "fest_bench": bench = t.objects[kk]
+		if bench != null:
+			var gun := ""
+			for wid in Data.weapons:
+				if str(Data.weapons[wid].mode) == "shoot" and str(Data.weapons[wid].category) == "Firearm": gun = wid; break
+			Game.change_map("town", int(bench.x), int(bench.y) + 1, "up", {"silent": true})
+			Game.player.pos = Vector2(int(bench.x) * 16 + 8, (int(bench.y) - 1) * 16 + 8)
+			Game.add_item(gun, 1, {"silent": true})
+			for i in Game.inv().size():
+				if Game.inv()[i] != null and Game.inv()[i].id == gun: Game.state.selected = i
+			FestGames.use_bench()
+			FestGames.rng.up = {1: 99.0, 3: 99.0}; FestGames.rng.kind = {1: "z", 3: "c"}; FestGames.rng.age = {1: 0.5, 3: 0.5}; FestGames.rng.next = 99.0
+			Game.enemies.clear(); main.world.view.snap_camera()
+			await frames(12)
+			await shot("fg_range")
+			FestGames.rng = {}
+		Game.state.day = 85; Game.state.time = 1200
+		Festivals.setup(Game.maps)
+		var lay: Dictionary = FestGames.layout
+		if not lay.is_empty():
+			Game.change_map("hollow", lay.entry.x, lay.entry.y + 1, "up", {"silent": true})
+			Game.enemies.clear(); main.world.view.snap_camera()
+			await frames(12)
+			await shot("fg_maze_door")
+			FestGames.use_sign()
+			Game.player.pos = FestGames._cell_px(Vector2i(int(lay.cw) / 2, int(lay.ch) / 2))
+			var hm: GameMap = Game.maps.hollow
+			for kk in hm.objects:
+				if hm.objects[kk].type == "maze_candle": FestGames.use_candle(hm.objects[kk]); break
+			main.world.view.snap_camera()
+			for f in 30: await frames(2)
+			await shot("fg_maze_inside")
+		get_tree().quit()
+		return
 	if only == "fishspot":
 		# Dec 12: bubbles and fish shadows on the water where the fish are biting
 		main.ui.close_all()

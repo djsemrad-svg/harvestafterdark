@@ -1158,6 +1158,8 @@ func obj_override(o: Dictionary, season: String) -> Dictionary:
 		state = str(Relics.cabinet_full(o)) + str(int(o.get("i", 0)))
 	elif t == "curio_wall":
 		state = str(Relics.wall().size()) if Game.state.has("day") else "0"
+	elif t == "maze_candle":
+		state = str(o.get("lit", false))
 	elif t == "stolen_goods":
 		state = str(Game.state.get("stolen") is Array and not Game.state.stolen.is_empty())
 	var key := "%s|%s|%d|%s|%d|%d|%s|%s|%s" % [t, season, v, searched, int(o.get("w", 1)), int(o.get("h", 1)), o.get("ore", ""), o.get("palette", ""), state]
@@ -1181,6 +1183,7 @@ func obj_override(o: Dictionary, season: String) -> Dictionary:
 		"curio_cabinet": names = ["objects/curio_cabinet_full_%d.png" % (int(o.get("i", 0)) % 3)] if Relics.cabinet_full(o) else ["objects/curio_cabinet_empty.png"]
 		"curio_wide": names = ["objects/curio_wide_full.png"] if Relics.cabinet_full(o) else ["objects/curio_wide_empty.png"]
 		"curio_vase": names = ["objects/curio_vase_%d.png" % (int(o.get("v", 0)) % 3)]
+		"maze_candle": names = ["objects/maze_candle_lit.png", "objects/maze_candle.png"] if o.get("lit", false) else ["objects/maze_candle.png"]
 		"stolen_goods": names = ["objects/stolen_goods_full.png", "objects/stolen_goods.png"] if state == "true" else ["objects/stolen_goods.png"]
 		_: names = ["objects/%s_%s_%d.png" % [t, season, v], "objects/%s_%d.png" % [t, v], "objects/%s_%s.png" % [t, season], "objects/%s.png" % t]
 	var tex: Texture2D = null
