@@ -1907,9 +1907,30 @@ pictures are coming.
   Fixes: pale squares in riverbank sand (the edge asked for a fifth sand tile); sidewalks now carry on in front of
   buildings sitting on the road and under the bare edges of their pictures (`TownDress._fronts`, `town_v7`).
   Screenshot modes `tiledump` (DUMP_MAP, writes /tmp/dump_<map>.json) and `tavern`.
-- Seen, to do next: the tavern is a plain room (counter, round tables, two lamps, metal drums for kegs), not built
-  from Daniel's references; rebuild it from refs 02 (restaurant) and 12 (basement bar). Footprints in snow, mud and
-  sand have no pack art: to be drawn in LimeZu's colours.
+- DONE The Lantern Post Tavern rebuilt (Dec 12-13; Daniel: bigger and "WAY more detailed", then "slightly smaller,
+  cozy, more detailed, more dimension", a "small town bar / watering hole ... postapocalyptic ... small town charm and
+  some remaining polish", "USE LIMEZU FIRST ALWAYS", LimeZu wall divisions and animated doors, and LimeZu's pool,
+  ping pong and other bar games). `scripts/world/tavern.gd` (Tavern), art `tools/tavern_art.py` (all LimeZu pieces:
+  the long bar is LimeZu's modular kitchen counter, top over cabinet fronts, one tile each, `tavern_bar` with 8
+  looks; the back bar is LimeZu wall shelves with the Modern Exteriors ship bar's bottles; Basement pool tables,
+  ping pong, arcades, pinball, cue rack, high table, rugs; Music piano, bench, guitar; Classroom chalkboard (the tab),
+  corkboard (the wall of faces), county map; Kitchen rugs; candle tables from the table and LimeZu's candle). 28 x
+  18, layout `tavern_v3`: bar room (bar, stools, back counter, fire corner with piano, booths, candle tables on rugs),
+  kitchen behind the bar, games room (two pool tables, ping pong, two arcades, pinball). Rugs and wall pictures are
+  set by hand (`m.dressed`, Dresser skips it). Ruth works the register at (12, 3). From 5 pm: 13 to 17 townsfolk
+  (sitting side on with the generator's sitting row, on stools, playing pool, ping pong and the arcade), Bram the cook
+  and Della the server (`Tavern.patrons`, `Tavern.anim`, `Townsfolk` sort key `sort_y`). Lines for every piece
+  (`Tavern.LINES`, used by `Describe.line`). Test `run_tavern` (3 checks); screenshot mode `tavern` (four corner
+  shots and `/tmp/tavern_cams.txt` to stitch the whole room; `Game.player.hidden_for_shot`).
+- DONE Doors (Daniel, 20:24: "add this everywhere applicable"): `WorldView._doorways` finds every one-tile doorway
+  in a wall between rooms indoors and draws LimeZu's animated door there (`objects/door_h_f0-4` for walls running
+  across, `door_v_f0-4` for walls running up and down; `tools/door_art.py`). It opens as the player, a neighbour or a
+  townsperson comes within 22 px and closes behind them (with the door sound for the player). Pictures only; the
+  doorway is never blocked. The farmhouse's rooms open into each other without one-tile doorways, so it has none yet.
+- DONE Contact shadows indoors (`WorldView._contact_shadows`): solid furniture and seats get a soft shadow below and
+  to the right, so they sit on the floor.
+- To do next: footprints in snow, mud and sand (no pack art; draw them in LimeZu's colours); doors for the farmhouse's
+  bedroom and spare room if Daniel wants them.
 - Still to sweep: specimen tanks, stall rails, lookouts, furnace, the overpass flare, dig spots; placeables (traps,
   brick path, cold frame, concrete wall, decoy radio, fire trench, gnome, sapling, string lights, torch post,
   trellis, tripwire, power cable, spiked barricade); and from other packs: salvage walls, police tape, flower patches,
