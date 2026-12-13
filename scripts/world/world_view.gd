@@ -237,12 +237,17 @@ func _draw() -> void:
 			if t == "cliff" and _cliff(m, x, y, v, pos, season): pass
 			elif not (m.mine and t.begins_with("mwall") and _mine_wall(m, t, x, y, v, pos)):
 				var sc: Array = _shore_case(m, x, y, t)
+				var dc: Array = [] if not sc.is_empty() else _dirt_case(m, x, y, t)
 				if not sc.is_empty():      # Dec 12: a smooth shoreline with an earth bank, over the moving water
 					draw_texture(Art.get_tile("water", season, int(Art.hash2(x, y, 5) * 4), (wf + int(Art.hash2(x, y, 5) * 4)) % 4), pos)
 					draw_texture(Art.shore_tile(int(sc[0]), str(sc[1]), season, v % 4 if t == "water" else v), pos)
+				elif not dc.is_empty():    # Dec 12, 17:22: round, meandering dirt edges with grass tufts and a dark rim
+					draw_texture(_dirt_pic(m, x, y, dc, season, v % 4), pos)
+				elif t == "dirt":          # eight LimeZu dirt tiles: plain grains, pebbles, a tuft, a damp patch
+					draw_texture(Art.get_tile(t, season, int(Art.hash2(x, y, 6) * 997.0) % 8, 0), pos)
 				else:
 					draw_texture(Art.get_tile(t, season, v, (wf + v) % 4 if t == "water" else 0), pos)
-			if t == "grass" and m.outdoor:
+			if t == "grass" and m.outdoor and _dirt_case(m, x, y, t).is_empty():
 				var gd: Array = _grass_detail(m, x, y)
 				if not gd.is_empty(): draw_texture(Art.grass_detail(int(gd[0]), int(gd[1]), season, str(gd[2])), pos)
 			if m.mine and t.begins_with("mfloor") and m.tile_at(x, y - 1).begins_with("mwall"):
@@ -456,6 +461,98 @@ func _draw() -> void:
 ## Dec 12: the smooth shoreline for a tile (Art.shore_tile): [pattern, ground type], or [] where there's no shore.
 ## Grass, dirt and sand meet ponds, lakes, rivers and the sea; anything else next to water (paving, cliff faces,
 ## waterfalls, ground on another level) counts as whatever the tile itself is, so it gets no edge. Kept per map.
+## Dec 12, 17:22: a tile where dirt or sand meets grass on the same level: [pattern, fill, wobble] for Art.dirt_tile,
+## or [] (kept per map). Only grass counts as "the other side": next to a road, paving or water the dirt just runs on.
+var _dirt := {}
+var _dirt_map: GameMap = null
+var _dirt_rev := -1
+func _dirt_case(m: GameMap, x: int, y: int, t: String) -> Array:
+	if not m.outdoor or not (t == "grass" or t == "dirt" or t == "sand"): return []
+	if _dirt_map != m or _dirt_rev != m.tile_rev:
+		_dirt_map = m
+		_dirt_rev = m.tile_rev
+		_dirt = {}
+	var kk := y * m.w + x
+	if _dirt.has(kk): return _dirt[kk]
+	var res := []
+	if not _tov_solid(m, x, y) and not m.ramp.has(GameMap.k(x, y)):
+		var fill := t
+		if t == "grass":      # which path is next door (the one with more tiles round here)
+			var nd := 0; var ns := 0
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					var tt := m.tile_at(x + dx, y + dy) if m.in_bounds(x + dx, y + dy) else ""
+					if tt == "dirt": nd += 1
+					elif tt == "sand": ns += 1
+			fill = "dirt" if nd >= ns else "sand"
+			if nd + ns == 0: fill = ""
+		if fill != "":
+			var lv := m.level(x, y)
+			var pat := 0
+			var mixed := false
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					var on := t != "grass"
+					if m.in_bounds(x + dx, y + dy) and (dx != 0 or dy != 0):
+						var tt := m.tile_at(x + dx, y + dy)
+						if m.level(x + dx, y + dy) == lv and not _tov_solid(m, x + dx, y + dy):
+							if tt == "grass": on = false
+							elif tt == fill: on = true
+					if on != (t != "grass"): mixed = true
+					if on: pat |= 1 << ((dy + 1) * 3 + dx + 1)
+			if mixed: res = [pat, fill, int(Art.hash2(x, y, 23) * 4)]
+	_dirt[kk] = res
+	return res
+
+## The noise that bends dirt edges: a lattice every 8 pixels (and a coarser one every 24 for slow bends), per map,
+## smoothly interpolated; and the finished edge pictures, per map and season.
+var _dn_map: GameMap = null
+var _dn_lat := PackedFloat32Array()
+var _dn_lat2 := PackedFloat32Array()
+var _dn_pics := {}
+func _dirt_noise_setup(m: GameMap) -> void:
+	if _dn_map == m: return
+	_dn_map = m
+	_dn_pics = {}
+	var lw := m.w * 2 + 3
+	var lh := m.h * 2 + 3
+	_dn_lat.resize(lw * lh)
+	var sd := hash(m.id) % 1000
+	for j in lh:
+		for i in lw: _dn_lat[j * lw + i] = Art.hash2(i, j, 300 + sd) * 2.0 - 1.0
+	var lw2 := m.w * 16 / 24 + 3
+	var lh2 := m.h * 16 / 24 + 3
+	_dn_lat2.resize(lw2 * lh2)
+	for j in lh2:
+		for i in lw2: _dn_lat2[j * lw2 + i] = Art.hash2(i, j, 700 + sd) * 2.0 - 1.0
+
+func _dn_at(lat: PackedFloat32Array, lw: int, step: float, wx: float, wy: float) -> float:
+	var gx := wx / step + 1.0
+	var gy := wy / step + 1.0
+	var ix := int(floor(gx)); var iy := int(floor(gy))
+	var fx := gx - ix; var fy := gy - iy
+	fx = fx * fx * (3.0 - 2.0 * fx); fy = fy * fy * (3.0 - 2.0 * fy)
+	var a := lat[iy * lw + ix]; var b := lat[iy * lw + ix + 1]
+	var c := lat[(iy + 1) * lw + ix]; var d := lat[(iy + 1) * lw + ix + 1]
+	return lerpf(lerpf(a, b, fx), lerpf(c, d, fx), fy)
+
+func _dirt_pic(m: GameMap, x: int, y: int, dc: Array, season: String, v: int) -> Texture2D:
+	_dirt_noise_setup(m)
+	var key := "%d|%d|%s|%d|%d" % [x, y, season, int(dc[0]), m.tile_rev]
+	if _dn_pics.has(key): return _dn_pics[key]
+	if _dn_pics.size() > 6000: _dn_pics = {}
+	var lw := m.w * 2 + 3
+	var lw2 := m.w * 16 / 24 + 3
+	var nz := PackedFloat32Array()
+	nz.resize(22 * 22)
+	for py in range(-3, 19):
+		for px in range(-3, 19):
+			var wx := float(x * 16 + px); var wy := float(y * 16 + py)
+			nz[(py + 3) * 22 + px + 3] = 0.55 * _dn_at(_dn_lat, lw, 8.0, wx, wy) + 0.45 * _dn_at(_dn_lat2, lw2, 24.0, wx, wy)
+	var tex := Art.dirt_tile(int(dc[0]), str(dc[1]), "grass", season, v, nz, int(dc[2]))
+	_dn_pics[key] = tex
+	return tex
+
 const SHORE_LAND := ["grass", "dirt", "sand"]
 var _shore := {}
 var _shore_map: GameMap = null
@@ -2100,7 +2197,7 @@ func _ground_edges(m: GameMap, t: String, x: int, y: int, pos: Vector2, season: 
 		if t == "road" and nt in ["pave", "grass", "sand"]:
 			tex = Art.override("tiles/road_edge_%s.png" % sd[0])
 		elif (t == "dirt" or t == "sand") and nt == "grass":
-			tex = Art.override("tiles/dirt_edge_%s_%s.png" % [season, sd[0]])
+			tex = null      # Dec 12, 17:22: dirt and sand edges are drawn whole by Art.dirt_tile now
 		if tex != null:
 			draw_texture(tex, pos)
 

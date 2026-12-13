@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dpeglo5s40830"
-path="res://.godot/imported/dirt_edge_autumn_s.png-cf2e37a5dcbd83e9c2b9430c2f1eed01.ctex"
+uid="uid://beol3igtdduv5"
+path="res://.godot/imported/dirt_winter_1.png-b46feee14fe7156b811c87210c0ea3c7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/tiles/dirt_edge_autumn_s.png"
-dest_files=["res://.godot/imported/dirt_edge_autumn_s.png-cf2e37a5dcbd83e9c2b9430c2f1eed01.ctex"]
+source_file="res://art/tiles/dirt_winter_1.png"
+dest_files=["res://.godot/imported/dirt_winter_1.png-b46feee14fe7156b811c87210c0ea3c7.ctex"]
 
 [params]
 

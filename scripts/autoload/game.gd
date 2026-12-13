@@ -978,6 +978,7 @@ func build_persistent_maps() -> void:
 	_restore_dropped()
 	sync_gates()
 	Terrain.setup(maps)
+	PathShape.setup(maps)       # Dec 12, 17:22: dirt paths worn into the grass here and there (once per world)
 	RiverPosts.setup(maps)      # Dec 5: guard posts on the town's riverbanks (needs the terrain)
 	ZooDress.setup(maps)        # Dec 6: Modern Zoo pieces about the world (needs the terrain)
 	Coast.dress_dec12(maps)     # Dec 12: more LimeZu sea rocks, arches, bobbing buoys and dune plants

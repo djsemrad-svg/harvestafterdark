@@ -80,9 +80,12 @@ func in_bounds(x: int, y: int) -> bool:
 func tile_at(x: int, y: int) -> String:
 	return Art.TILE_TYPES[tiles[y * w + x]] if in_bounds(x, y) else "void"
 
+var tile_rev := 0      # Dec 12: bumped on every tile change, so cached edge pictures (dirt, shores) are worked out again
+
 func set_tile(x: int, y: int, t: String) -> void:
 	if in_bounds(x, y):
 		tiles[y * w + x] = Art.TID[t]
+		tile_rev += 1
 
 func fill(x: int, y: int, fw: int, fh: int, t: String) -> void:
 	for j in range(y, y + fh):

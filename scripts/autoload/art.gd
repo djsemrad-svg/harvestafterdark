@@ -266,6 +266,73 @@ func shore_tile(pattern: int, base_type: String, season: String, v: int) -> Imag
 				elif side: out.set_pixel(px, py, Color("369ab0"))
 		return out)
 
+## Dec 12, 17:22 (Daniel: "Why are all the paths and road like this? So straight ... make the dirt more detailed and
+## varied, and the edges more natural and curved"): where dirt (or sand) meets grass, the edge is worked out per pixel
+## like the shoreline: the 3 x 3 tiles round it (pattern: 9 bits, 1 = dirt) are smoothed with a 13 x 13 box so corners
+## round off, then a smooth noise field in world pixels bends the line, so long edges meander instead of running
+## ruler-straight. Along the edge, as in LimeZu's terrains: grass tufts
+## reaching over the dirt, a dark rim, then the dirt. In winter the "grass" is the snowy ground, so the tufts are snow.
+## Opaque: draw it instead of the tile.
+## noise: 22 x 22 values (-1..1) of a smooth noise field in world pixels, for this tile and 3 pixels round it
+## (WorldView._dirt_noise), so the edge bends the same way on both sides of every tile line. Not cached here: each
+## tile's picture is its own (WorldView keeps them per map).
+func dirt_tile(pattern: int, fill: String, base_type: String, season: String, v: int, noise: PackedFloat32Array, wv: int) -> ImageTexture:
+	return (func():
+		var base: Image = get_tile(base_type, season, v % 4, 0).get_image()
+		base.convert(Image.FORMAT_RGBA8)
+		var dirt: Image = get_tile(fill, season, (v + wv) % 5, 0).get_image()
+		dirt.convert(Image.FORMAT_RGBA8)
+		var n := 48
+		var sat := PackedInt32Array()
+		sat.resize((n + 1) * (n + 1))
+		for yy in n:
+			var row := 0
+			for xx in n:
+				row += (pattern >> ((yy / 16) * 3 + (xx / 16))) & 1
+				sat[(yy + 1) * (n + 1) + xx + 1] = sat[yy * (n + 1) + xx + 1] + row
+		var amp := 0.36
+		# the mask with a margin of 3 round the tile (34 x 34, index (py + 3) * 22 + px + 3 for -3..18)
+		var M := PackedByteArray()
+		M.resize(22 * 22)
+		for py in range(-3, 19):
+			for px in range(-3, 19):
+				var cx := px + 16; var cy := py + 16
+				var x0 := clampi(cx - 6, 0, n); var x1 := clampi(cx + 7, 0, n)
+				var y0 := clampi(cy - 6, 0, n); var y1 := clampi(cy + 7, 0, n)
+				var sm := sat[y1 * (n + 1) + x1] - sat[y0 * (n + 1) + x1] - sat[y1 * (n + 1) + x0] + sat[y0 * (n + 1) + x0]
+				var f := float(sm) / float((x1 - x0) * (y1 - y0)) + amp * noise[(py + 3) * 22 + px + 3]
+				M[(py + 3) * 22 + px + 3] = 1 if f > 0.5 else 0
+		var sand := fill == "sand"
+		var out := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+		for py in 16:
+			for px in 16:
+				if M[(py + 3) * 22 + px + 3] == 0:
+					out.set_pixel(px, py, base.get_pixel(px, py))
+					continue
+				# how far this dirt pixel is from the grass (1 = touching, up to 3)
+				var dist := 4
+				for d in range(1, 4):
+					var hit := false
+					for oy in range(-d, d + 1):
+						for ox in range(-d, d + 1):
+							if maxi(absi(ox), absi(oy)) != d: continue
+							if M[(py + oy + 3) * 22 + px + ox + 3] == 0: hit = true
+					if hit: dist = d; break
+				var c := dirt.get_pixel(px, py)
+				var h := hash2(px * 7 + wv * 31, py * 13 + pattern, 41)
+				if dist == 1:
+					if h < 0.5: c = base.get_pixel(px, py).darkened(0.12)      # a tuft reaching over the dirt
+					elif sand: c = Color(c.r * 0.88, c.g * 0.84, c.b * 0.78)
+					else: c = Color(c.r * 0.62, c.g * 0.5, c.b * 0.52)          # LimeZu's dark red-brown rim
+				elif dist == 2:
+					if h < 0.16: c = base.get_pixel(px, py).darkened(0.22)
+					elif sand: c = Color(c.r * 0.94, c.g * 0.92, c.b * 0.88)
+					else: c = Color(c.r * 0.8, c.g * 0.7, c.b * 0.66)
+				elif dist == 3 and not sand:
+					c = Color(c.r * 0.93, c.g * 0.9, c.b * 0.88)
+				out.set_pixel(px, py, c)
+		return ImageTexture.create_from_image(out)).call()
+
 ## Dec 12, 14:21 (Daniel: "the grass looks pretty uniform everywhere. I love the patches of sand/dirt"): soft darker
 ## and lighter patches over the grass and the odd rounded patch of bare ground, laid over one grass tile. shade and
 ## bare are the four corner values (nw, ne, sw, se; 0-9 each) of two slow noise fields (WorldView._grass_detail);
