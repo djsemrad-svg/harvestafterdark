@@ -455,7 +455,8 @@ static func mountain(world_seed: int) -> GameMap:
 	m.add_obj(21, 24, "suitcase"); m.add_obj(24, 18, "suitcase"); m.add_obj(15, 12, "tire_stack")
 	m.add_obj(18, 15, "road_crack"); m.add_obj(20, 20, "road_crack"); m.add_obj(19, 27, "road_crack")
 	m.warps.append({"x": 18, "y": 31, "w": 3, "h": 1, "to": "town", "tx": 28, "ty": 1, "dir": "down"})
-	m.clear.append_array([Rect2i(16, 4, 9, 4), Rect2i(17, 5, 5, 27), Rect2i(0, 8, 16, 16), Rect2i(22, 8, 5, 4), Rect2i(8, 20, 4, 4)])
+	m.clear.append_array([Rect2i(16, 4, 9, 4), Rect2i(17, 5, 5, 27), Rect2i(0, 8, 16, 16), Rect2i(22, 8, 5, 4), Rect2i(8, 20, 4, 4),
+		Rect2i(33, 11, 7, 9), Rect2i(2, 5, 8, 7)])      # Dec 13: no rise over the rockslide sign or the way up to the Highlands gap
 	_border(m, r, [Rect2i(18, 31, 3, 1), Rect2i(39, 12, 1, 7), Rect2i(0, 0, 40, 5)])
 	for y in range(5, m.h - 1):
 		for x in range(1, m.w - 1):

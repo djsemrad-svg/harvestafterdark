@@ -201,7 +201,7 @@ func _cliff(m: GameMap, x: int, y: int, v: int, pos: Vector2, season: String) ->
 	elif open.call(x, y + 3): piece = "s"
 	elif open.call(x, y - 1): piece = "n"
 	var side := "_w" if open.call(x - 1, y) else ("_e" if open.call(x + 1, y) else "")
-	var nm := "terrain/earth_%s%s" % [piece, side]
+	var nm := "terrain/%s_%s%s" % ["stone" if m.id == "highlands" else "earth", piece, side]      # Dec 13: grey rock high up, brown low down
 	if Art.override("terrain/earth_f2.png") == null: return false
 	draw_texture(Art.get_tile("grass", season, v, 0), pos)
 	var tex: Texture2D = Art.override(nm + ("_winter.png" if season == "winter" else ".png"))

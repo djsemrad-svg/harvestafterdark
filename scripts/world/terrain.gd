@@ -51,8 +51,8 @@ static var enabled := true      # the test runner turns terrain off except in th
 ## guard posts (RiverPosts), and Daniel wanted them to look like guard walls.
 const FIXED := {"highlands": [      # Dec 13 (Daniel: "wide, in some cases whole-screen natural platforms that feed into more platforms ... up and up and up"):
 		# [x, y, w, h, style, way, clear, level, steps near column, keep what stands on top]. Tiers climb north; each sits inside the one below.
-		[1, 5, 94, 76, "stone", "", "face", 1, 20, true], [1, 5, 63, 52, "stone", "", "face", 2, 52, true], [1, 5, 49, 30, "stone", "", "face", 3, 14, true],
-		[14, 5, 28, 13, "stone", "", "face", 4, 30, true], [69, 5, 26, 26, "stone", "", "face", 2, 78, true]],
+		[1, 5, 94, 76, "earth", "", "face", 1, 20, true], [1, 5, 63, 52, "earth", "", "face", 2, 52, true], [1, 5, 49, 30, "stone", "", "face", 3, 14, true],
+		[14, 5, 28, 13, "stone", "", "face", 4, 30, true], [69, 5, 26, 26, "earth", "", "face", 2, 78, true]],
 		"town": [[6, 74, 12, 3, "stone", "steps"], [24, 74, 12, 3, "stone", "steps"], [39, 74, 10, 3, "stone", "steps"]],      # east of the bridge is the refugee camp
 	"riverside": [[2, 1, 16, 5, "turf"], [25, 1, 17, 5, "turf"]],      # the Row's garden terraces, either side of the path down
 	"homestead": [[36, 0, 14, 7, "earth", "steps", "face"]]}      # (woods kept on top, only the face and its foot cleared)      # Dec 13: the back of the farm rises to the north-east      # the Row's garden terraces, either side of the path down
@@ -594,6 +594,8 @@ static func plan(m: GameMap, id: String) -> Array:
 			elif p[2]:      # most stand out in the open, where you'll see them, away from the border trees
 				x = r.randi_range(6, maxi(6, m.w - rw - 6))
 				y = r.randi_range(5, maxi(5, m.h - rh - FACE[st] - 7))
+			if id == "mountain" and st in ["earth", "stone"]:      # Dec 13 (Daniel): brown rock low down, grey rock as you climb north
+				st = "earth" if y + rh / 2 >= 17 else "stone"
 			var cand := {"x": x, "y": y, "w": rw, "h": rh, "lvl": 1, "style": st, "stairs": -1}
 			var got := _try(m, cand, r, reach0)
 			if got.is_empty(): continue
