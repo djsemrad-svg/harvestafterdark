@@ -298,6 +298,7 @@ func _draw() -> void:
 		if dtx == null: continue
 		if dd.has("size"): _nine(dtx, Rect2(dd.p, dd.size), 6)      # a rug stretched to fit its group
 		else: draw_texture(dtx, dd.p)
+	if not m.outdoor and not m.mine: _contact_shadows(m)
 	for bs in Bridges.spans(m):      # bridges drawn as one detailed picture over their tiles
 		var bp: Array = Bridges.picture(bs, season)
 		draw_texture(bp[0], bp[1])
@@ -347,7 +348,7 @@ func _draw() -> void:
 			sorted.append([en.pos.y, 4, en])
 		if Townsfolk.map_id == m.id:
 			for f in Townsfolk.folk:
-				if Townsfolk.present(f): sorted.append([f.pos.y, 8, f])
+				if Townsfolk.present(f): sorted.append([float(f.get("sort_y", f.pos.y)), 8, f])
 		for cr in Wildlife.critters:
 			if not Wildlife.is_airborne(cr): sorted.append([cr.pos.y, 9, cr])
 		for a in Game.state.get("animals", []):
@@ -357,6 +358,8 @@ func _draw() -> void:
 		for d in m.drops:
 			sorted.append([d.pos.y, 5, d])
 		sorted.append([(int(Game.player.sit.y) + 1) * 16 + 0.5 if Game.player.has("sit") and Game.player.sit.dir != "up" else Game.player.pos.y, 6, Game.player])
+	for dw in _doorways(m):      # Dec 12, 20:24: LimeZu's animated doors in doorways between rooms
+		if int(dw[1]) >= y0 - 1 and int(dw[1]) <= y1 + 3: sorted.append([(int(dw[1]) + 1) * 16 - 0.25, 11, dw])
 	# ties (things on the same row, like a stand of trees) are broken left to right, so overlapping
 	# neighbours always draw in the same order instead of swapping as the camera moves
 	_t = Prof.add("gather", _t)
@@ -396,6 +399,8 @@ func _draw() -> void:
 				var df: Dictionary = it[2]
 				var ft: Texture2D = Art.override("decor/%s.png" % df.n)
 				if ft != null: draw_texture(ft, Vector2(int(df.x) * 16 + (int(df.get("w", 1)) * 16 - ft.get_width()) / 2, (int(df.y) + 1) * 16 - ft.get_height() - (1 if df.get("solid", false) else 2)))
+			11:
+				_draw_doorway(m, it[2])
 			8:
 				var f: Dictionary = it[2]
 				var fa := Townsfolk.anim(f, anim_t)
@@ -1566,6 +1571,7 @@ func _draw_held_gun(p: Dictionary, hs: Dictionary) -> void:
 
 func _draw_player() -> void:
 	var p: Dictionary = Game.player
+	if p.get("hidden_for_shot", false): return      # screenshots of a whole room
 	if float(p.get("roll_t", 0.0)) > 0.0:
 		_draw_roll(p)
 		return
@@ -2171,6 +2177,72 @@ func _terrain(m: GameMap, x: int, y: int, pos: Vector2, season := "") -> void:
 const EDGE_LIGHT := Color("#e4e0ea")
 const EDGE_MID := Color("#b4b0c0")
 const EDGE_DARK := Color("#3a3646")
+## Dec 13 (Daniel: "more dimension"): furniture indoors sits on the floor with a soft shadow below it and to its
+## right (the light comes from the top left), so it no longer looks painted on.
+const SHADOW_SEATS := ["chair", "chair_l", "chair_u", "bar_stool", "armchair", "piano_bench", "office_chair"]
+func _contact_shadows(m: GameMap) -> void:
+	for kk in m.objects:
+		var o: Dictionary = m.objects[kk]
+		if o.type == "part" or int(o.y) <= 1: continue
+		var d: Dictionary = Data.obj_defs.get(o.type, {})
+		if d.get("floor", false) or o.type in ["window", "rug", "rug_round", "dropped"]: continue
+		if not d.get("solid", true) and not SHADOW_SEATS.has(o.type): continue
+		var w := int(o.get("w", d.get("w", 1))); var h := int(o.get("h", d.get("h", 1)))
+		var bx := int(o.x) * 16; var by := (int(o.y) + h) * 16
+		draw_rect(Rect2(bx + 3, by - 1, w * 16 - 4, 2), Color(0, 0, 0, 0.2))
+		draw_rect(Rect2(bx + 4, by + 1, w * 16 - 6, 1), Color(0, 0, 0, 0.1))
+		draw_rect(Rect2(bx + w * 16 - 1, by - 9, 2, 9), Color(0, 0, 0, 0.12))
+
+## Dec 12, 20:24 (Daniel: "i like the wall division in this image and the animated doors. add this everywhere
+## applicable"): every doorway inside a building (a gap in a wall between two rooms) gets one of LimeZu's animated
+## doors, worked out from the tiles: in a wall running across, a door that opens back into the wall; in a wall
+## running up and down, a door that swings open. They open as anyone comes near and close behind them. Pictures
+## only: a doorway is never blocked.
+var _doors_map: GameMap = null
+var _doors_rev := -1
+var _doors := []
+var _door_open := {}
+func _doorways(m: GameMap) -> Array:
+	if m == null or m.outdoor or m.mine: return []
+	if _doors_map == m and _doors_rev == m.tile_rev: return _doors
+	_doors_map = m; _doors_rev = m.tile_rev; _doors = []
+	var isw := func(x: int, y: int) -> bool:
+		if not m.in_bounds(x, y): return true
+		var t := m.tile_at(x, y)
+		return _is_wall_face(t) or t == "walltop"
+	for y in range(2, m.h - 1):
+		for x in range(1, m.w - 1):
+			if isw.call(x, y) or Art.tile_solid(m.tile_at(x, y)): continue
+			var L: bool = isw.call(x - 1, y); var R: bool = isw.call(x + 1, y)
+			var U: bool = isw.call(x, y - 1); var D: bool = isw.call(x, y + 1)
+			if L and R and not D:
+				if not (isw.call(x - 1, y + 1) and isw.call(x + 1, y + 1)): _doors.append([x, y, "h"])
+			elif U and D and not L and not R:
+				_doors.append([x, y, "v"])
+	return _doors
+
+func _draw_doorway(m: GameMap, dw: Array) -> void:
+	var x: int = dw[0]; var y: int = dw[1]
+	var c := Vector2(x * 16 + 8, y * 16 + 8)
+	var near: bool = Game.player.pos.distance_to(c) < 22.0
+	if not near and Townsfolk.map_id == m.id:
+		for f in Townsfolk.folk:
+			if Townsfolk.present(f) and f.pos.distance_to(c) < 22.0: near = true; break
+	if not near:
+		for id in Game.npcs:
+			var n: Dictionary = Game.npcs[id]
+			if n.map == m.id and n.pos.distance_to(c) < 22.0: near = true; break
+	var key := "%s|%d|%d" % [m.id, x, y]
+	var was: float = float(_door_open.get(key, 0.0))
+	var now := move_toward(was, 1.0 if near else 0.0, get_process_delta_time() * 6.0)
+	if was == 0.0 and now > 0.0 and Game.player.pos.distance_to(c) < 22.0: Sfx.play("door_open")
+	_door_open[key] = now
+	var fr := int(round(now * 4.0))
+	var tex: Texture2D = Art.override("objects/door_%s_f%d.png" % [dw[2], fr])
+	if tex == null: return
+	if dw[2] == "h": draw_texture(tex, Vector2(x * 16, y * 16 + 16 - tex.get_height()))
+	else: draw_texture(tex, Vector2(x * 16 + 8 - 21, y * 16 + 16 - tex.get_height()))
+
 func _is_wall_face(t: String) -> bool:
 	return t.begins_with("wall") and t != "walltop"
 

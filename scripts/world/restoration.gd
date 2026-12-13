@@ -63,6 +63,7 @@ static func register(d) -> void:
 	d.obj_defs["town_ledger"] = {"solid": true, "fixture": true, "unbreakable": true, "district_art": true, "name": "Restoration Ledger"}
 	d.obj_defs["museum_desk"] = {"solid": true, "fixture": true, "unbreakable": true, "district_art": true, "name": "Donation Desk"}
 	Relics.register(d)
+	Tavern.register(d)
 	d.obj_defs["display_case"] = {"solid": true, "fixture": true, "unbreakable": true, "district_art": true, "name": "Display Case"}
 	for r in d.regions:
 		if r.get("maps", []).has("town"):
@@ -70,7 +71,7 @@ static func register(d) -> void:
 				if not r.maps.has(mid): r.maps.append(mid)
 	d.npcs.ruth.dialogue.generic.append("The ledger by the notice board lists what each project still needs. Every crate you bring in, I write down.")
 	# with the tavern open, Ruth tends bar in the evenings
-	d.npcs.ruth.schedules["tavern_open"] = [[360, ""], [480, "town", 23, 10, "down"], [600, "town", 26, 17, "down"], [780, "town", 39, 31, "up"], [1020, "tavern", 3, 2, "down"], [1380, ""]]
+	d.npcs.ruth.schedules["tavern_open"] = [[360, ""], [480, "town", 23, 10, "down"], [600, "town", 26, 17, "down"], [780, "town", 39, 31, "up"], [1020, "tavern", 12, 3, "down"], [1380, ""]]
 
 # ================================================================ state
 static func st() -> Dictionary:
@@ -165,10 +166,10 @@ static func overnight(rep: Dictionary) -> void:
 # ================================================================ the town
 ## Builds the tavern and archive rooms, and opens what's already been restored.
 static func setup(maps: Dictionary) -> void:
-	maps["tavern"] = _room(TAVERN, "tavern", "wall_panel", "floor")
+	maps["tavern"] = Tavern.build()      # Dec 12, 20:07: the big tavern (scripts/world/tavern.gd)
+	for w in maps.tavern.warps:          # out the door lands in front of it, on the design grid like the other rooms
+		w.tx = int(TAVERN.door[0]); w.ty = int(TAVERN.door[1]) + 1
 	maps["archive"] = _room(ARCHIVE, "archive", "wall_paper", "floor_oak")
-	for c in maps.tavern.objects.values():
-		if c.type == "counter": c.shop = "tavern"
 	_curio(maps.archive)
 	for p in PROJECTS:
 		if done(p.id): apply_one(maps, p.id, true)
@@ -217,6 +218,7 @@ static func _open_building(t: GameMap, kind: String, new_kind: String, room: Str
 			s.kind = new_kind
 			s.erase("text")
 			var wp := {"x": s.door_x, "y": s.door_y, "w": 1, "h": 1, "door": true, "to": room, "tx": 6, "ty": 9, "dir": "up"}
+			if room == "tavern": wp.tx = Tavern.ENTRY.x; wp.ty = Tavern.ENTRY.y
 			if shop != "": wp.shop = shop
 			s.warp = wp
 			t.warps.append(wp)

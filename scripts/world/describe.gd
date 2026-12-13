@@ -187,6 +187,10 @@ static func line(o: Dictionary, def: Dictionary) -> String:
 	var dt := str(def.get("text", ""))
 	if dt != "": return dt
 	var ty := str(o.type)
+	if Tavern.LINES.has(ty):      # Dec 12: the tavern's own pieces
+		var tl = Tavern.LINES[ty]
+		if tl is Array: return str(tl[(int(o.get("x", 0)) * 7 + int(o.get("y", 0)) * 3 + int(Game.state.get("time", 0)) / 10) % tl.size()])
+		return str(tl)
 	if LINES.has(ty):
 		var l = LINES[ty]
 		if l is Array: return str(l[(int(o.get("x", 0)) * 7 + int(o.get("y", 0)) * 3) % l.size()])

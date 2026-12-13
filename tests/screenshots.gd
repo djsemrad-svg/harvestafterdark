@@ -1542,10 +1542,25 @@ func _ready() -> void:
 		Game.state.weather = "sun"; Game.state.day = 3
 		Game.state.time = 1110
 		Game.sync_npcs()
-		Game.change_map("tavern", 7, 8, "up", {"silent": true})
+		Game.change_map("tavern", Tavern.ENTRY.x, Tavern.ENTRY.y, "up", {"silent": true})
 		Game.enemies.clear()
 		await frames(30)
 		await shot("tavern_in")
+		# the whole room from four corners (stitched afterwards with the camera positions in tavern_cams.txt)
+		var camf := FileAccess.open("/tmp/tavern_cams.txt", FileAccess.WRITE)
+		Game.player.hidden_for_shot = true
+		for ci in 4:
+			Game.player.pos = Vector2((2 if ci % 2 == 0 else Tavern.W - 2) * 16, (2 if ci < 2 else Tavern.H - 2) * 16)
+			main.world.view.snap_camera()
+			await frames(10)
+			await shot("tavern_c%d" % ci)
+			camf.store_line("%d %f %f" % [ci, main.world.view.cam.position.x, main.world.view.cam.position.y])
+		camf.close()
+		Game.player.erase("hidden_for_shot")
+		for spot in [[8, 9], [12, 6], [22, 11], [4, 5]]:
+			Game.player.pos = Vector2(spot[0] * 16 + 8, spot[1] * 16 + 8)
+			await frames(12)
+			await shot("tavern_%d_%d" % [spot[0], spot[1]])
 		Game.state.time = 1020
 		Game.change_map("town", 20, 31, "up", {"silent": true})
 		await frames(20)

@@ -95,7 +95,8 @@ static func refresh(m: GameMap) -> void:
 		plan = {"curio_keeper": 1, "browse": 1}
 	if m.id.begins_with("thome_"):
 		plan = {"resident": 1}
-	if plan.is_empty() and not camp and not row and not supper:
+	var tav: bool = m.id == "tavern" and Game.state.has("day") and Restoration.done("tavern")      # Dec 12: an evening crowd
+	if plan.is_empty() and not camp and not row and not supper and not tav:
 		return
 	var r := RandomNumberGenerator.new()
 	r.seed = hash("%s|%d|%d" % [m.id, int(Game.state.seed), _day])
@@ -146,6 +147,14 @@ static func refresh(m: GameMap) -> void:
 		_row_folk(m, r, used)
 	if supper:
 		_supper_folk(m, r, used, fest)
+	if tav:
+		folk.append_array(Tavern.patrons(m, r, used))
+		# a server walks the floor between the tables
+		var sv := _make(r, "browse", Vector2i(12, 8), "down")
+		sv.hours = [Tavern.OPEN, Tavern.CLOSE]
+		sv.name = "Della"
+		sv.lines = ["Be with you in a minute, hon.", "Table six wants another round. Table six always wants another round.", "Mind your feet, these trays are heavy."]
+		folk.append(sv)
 	for role in plan:
 		for i in int(plan[role]):
 			match role:
@@ -715,6 +724,7 @@ static func _walk(m: GameMap, f: Dictionary, dt: float) -> void:
 
 ## The animation each person shows now: [anim, frame].
 static func anim(f: Dictionary, t: float) -> Array:
+	if f.role == "patron": return Tavern.anim(f, t)
 	if f.get("moving", false):
 		return ["walk6", int(f.frame)]
 	if f.role == "repair" or f.role == "tend":

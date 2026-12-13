@@ -1205,7 +1205,7 @@ const WRECKS := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 17, 18, 19, 20, 21, 2
 ## Dec 12, 19:03 ("IF LIMEZU HAS IT, USE IT"): LimeZu's trees only now.
 const TREE_KINDS := ["lzoak", "lzoak2", "lzbirch", "lzbirch2", "lzelm", "lzwide"]
 const PINE_KINDS := ["lzpine", "lzpine2", "lzpine3", "lzpine4", "lzpine5"]
-const MANY_LOOKS := {"sea_rock": 10, "dune_grass": 8, "big_sea_rock": 2, "sea_arch": 4, "twig": 12, "dead_tree": 8}
+const MANY_LOOKS := {"sea_rock": 10, "dune_grass": 8, "big_sea_rock": 2, "sea_arch": 4, "twig": 12, "dead_tree": 8, "tavern_bar": 8}
 func obj_override(o: Dictionary, season: String) -> Dictionary:
 	var t: String = o.type
 	var d: Dictionary = Data.obj_defs.get(t, {})

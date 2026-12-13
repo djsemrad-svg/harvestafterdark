@@ -2307,7 +2307,7 @@ func npc_in_front():
 
 ## Dec 2: sitting. Press E at a chair, armchair or sofa and you sit facing the way it faces; any move, tool, E or
 ## hit gets you up again, back where you stood.
-const SEAT_DIR := {"chair": "right", "chair_l": "left", "chair_u": "up", "armchair": "right", "lounge_chair": "down", "wait_chair": "down", "office_sofa": "down"}
+const SEAT_DIR := {"bar_stool": "up", "piano_bench": "up", "chair": "right", "chair_l": "left", "chair_u": "up", "armchair": "right", "lounge_chair": "down", "wait_chair": "down", "office_sofa": "down"}
 func sit_on(o: Dictionary) -> void:
 	var p: Dictionary = Game.player
 	var d: String = SEAT_DIR.get(o.type, "down")
@@ -2418,7 +2418,7 @@ func interact_object(o: Dictionary) -> void:
 				msg = "The water is cold and clean. " + msg
 			Sfx.play("water")
 			Game.toast(msg, "water_bottle")
-		"counter", "hidden_counter":
+		"counter", "hidden_counter", "tavern_bar":
 			if not o.has("shop"):
 				Game.ui.say("", Describe.line(o, def))
 				return

@@ -1348,6 +1348,7 @@ func run_all() -> void:
 	run_dec12b()
 	run_dec12c()
 	run_festgames()
+	run_tavern()
 	run_dumpobjs()
 	run_dec8()
 	await run_tutorial()
@@ -8233,3 +8234,59 @@ func run_radio() -> void:
 	check("Winter can bring a blizzard: out in it you get chilled even at noon, and faster", winter_has and not snow_chill and bliz_chill and drop >= float(Balance.injuries.chill_energy_per_10min) * 1.9 and Data.weather_info.blizzard.waters, "%.1f" % drop)
 	G.conditions().erase("chilled")
 	G.state.weather = "sun"
+
+## Dec 12, 20:07 (Daniel: "i need the bar to be much bigger and WAY more detailed"): the rebuilt Lantern Post.
+func run_tavern() -> void:
+	var G = Game
+	start("adventure", 2)
+	G.state.restore = {"tavern": {"given": [], "done": true, "ready": false}}
+	Restoration.setup(G.maps)
+	var m: GameMap = G.maps.tavern
+	var kinds := {}
+	for kk in m.objects: kinds[str(m.objects[kk].type)] = true
+	var want := ["tavern_bar", "back_bar", "bar_stool", "keg", "keg_stack", "pool_table", "pool_table_blue", "ping_pong", "pinball", "cue_rack",
+		"arcade", "piano", "piano_bench", "guitar_stand", "hearth", "dining_table", "tavern_table", "tab_board", "memorial_board", "stove",
+		"fryer", "fridge", "sink", "drink_fridge"]
+	var missing := want.filter(func(t): return not kinds.has(t))
+	var no_pic := []
+	for kk in m.objects:
+		var o: Dictionary = m.objects[kk]
+		if o.type == "part": continue
+		if Tavern.DEFS.has(str(o.type)) and Art.obj_override(o, "spring").is_empty(): no_pic.append(str(o.type))
+	check("Tavern (Dec 13): a cozy 28 x 18 bar room, kitchen and games room (two pool tables, ping pong, arcades, pinball), every piece with its LimeZu picture",
+		m.w == 28 and m.h == 18 and missing.is_empty() and no_pic.is_empty(), "missing=%s nopic=%s" % [str(missing), str(no_pic)])
+	# everything you'd walk to can be reached from the door
+	var seen := {}
+	var q: Array = []
+	for w in m.warps:
+		q.append(Vector2i(int(w.x), int(w.y))); seen[Vector2i(int(w.x), int(w.y))] = true
+	while not q.is_empty():
+		var c: Vector2i = q.pop_front()
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = c + d
+			if seen.has(n) or not m.in_bounds(n.x, n.y) or m.is_solid(n.x, n.y): continue
+			seen[n] = true
+			q.append(n)
+	var need := [Vector2i(12, 5), Tavern.RUTH, Vector2i(22, 3), Vector2i(19, 10), Vector2i(23, 14), Vector2i(24, 10), Vector2i(24, 14), Vector2i(2, 6)]
+	for kk in m.objects:
+		var o: Dictionary = m.objects[kk]
+		if o.type in ["bar_stool", "chair", "chair_l", "armchair", "piano_bench"]: need.append(Vector2i(int(o.x), int(o.y)))
+	var cut := need.filter(func(t): return not seen.has(t))
+	check("Tavern (Dec 12): the register, behind the bar, the kitchen, the pool table, the piano and every seat can be reached from the door", cut.is_empty(), str(cut))
+	# Ruth's register opens her shop in the evening; patrons fill the room then and are gone by day
+	var reg = m.get_obj(12, 4)
+	G.change_map("tavern", 12, 5, "up", {"silent": true})
+	G.state.time = 1100
+	G.sync_npcs()
+	Townsfolk.map_id = ""
+	Townsfolk.refresh(G.map)
+	var evening: int = Townsfolk.folk.filter(func(f): return Townsfolk.present(f)).size()
+	var sitting: int = Townsfolk.folk.filter(func(f): return Townsfolk.present(f) and str(Townsfolk.anim(f, 1.0)[0]) == "sit").size()
+	W.interact_object(reg)
+	var shop_open: bool = ov() == "shop"
+	close_all()
+	G.state.time = 700
+	var morning: int = Townsfolk.folk.filter(func(f): return Townsfolk.present(f)).size()
+	check("Tavern (Dec 12): the register opens Ruth's shop; in the evening 14 or more people are in (some sitting down), none in the morning",
+		reg != null and str(reg.get("shop", "")) == "tavern" and shop_open and evening >= 14 and sitting >= 2 and morning == 0,
+		"shop=%s evening=%d sitting=%d morning=%d" % [shop_open, evening, sitting, morning])
