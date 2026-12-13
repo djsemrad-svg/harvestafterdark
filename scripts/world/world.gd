@@ -1124,6 +1124,7 @@ func step_surface() -> String:
 func _footstep() -> void:
 	var sf := step_surface()
 	if sf != "": Sfx.step(sf, Game.player.get("sprinting", false))
+	if not Game.player.get("sled", false): Prints.add(Game.player.pos, str(Game.player.get("dir", "down")), sf)      # Dec 13: boot prints
 
 var run_on := false      # Dec 7: running in toggle mode
 ## Tests set these to walk, sprint and crouch without a keyboard.

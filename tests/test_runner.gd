@@ -1353,6 +1353,7 @@ func run_all() -> void:
 	run_regions()
 	run_houserooms()
 	run_winter()
+	run_prints()
 	run_dumpobjs()
 	run_dec8()
 	await run_tutorial()
@@ -8389,6 +8390,39 @@ func run_winter() -> void:
 		turbines >= 2 and poles >= 2 and tpics and not dry.is_empty() and dry.tex != wet.tex and not town_gifts, "turbines=%d poles=%d pics=%s gifts=%s" % [turbines, poles, tpics, town_gifts])
 	check("Winter (Dec 13): a sled pushes off on the snow, glides on, and stops at something solid",
 		started and glided > 40.0 and not G.player.has("sled"), "started=%s glided=%.1f" % [started, glided])
+
+func run_prints() -> void:
+	var G = Game
+	start("adventure", 2)
+	var hm: GameMap = G.maps.homestead
+	G.change_map("homestead", 20, 20, "down", {"silent": true})
+	_open_grass(hm, 20, 20, 3)
+	var W = main.world
+	Prints.clear()
+	G.player.pos = Vector2(20 * 16 + 8, 20 * 16 + 8); G.player.dir = "right"
+	G.state.weather = "sun"; G.state.day = 40
+	W._footstep(); G.player.pos.x += 8; W._footstep()
+	var summer_none: bool = Prints.list.is_empty()
+	G.state.day = 95
+	G.player.pos.x += 8; W._footstep(); G.player.pos.x += 8; W._footstep()
+	var snow_n: int = Prints.list.size()
+	var snow_ok: bool = snow_n >= 2 and Prints.list[0].kind == "snow"
+	G.state.day = 40; Prints.clear()
+	hm.set_tile(20, 20, "sand"); G.player.pos = Vector2(20 * 16 + 8, 20 * 16 + 8)
+	W._footstep()
+	var sand_ok: bool = Prints.list.size() == 1 and Prints.list[0].kind == "sand"
+	hm.set_tile(20, 20, "dirt"); G.state.weather = "rain"; G.player.pos.x += 0.0
+	G.player.pos = Vector2(20 * 16 + 8, 20 * 16 + 10); W._footstep()
+	var mud_ok: bool = Prints.list.back().kind == "mud"
+	for i in 40: Prints.update(2.0)
+	var faded: bool = Prints.list.is_empty()
+	for i in 200: Prints.add(Vector2(i * 8, 40), "down", "snow")
+	var capped: bool = Prints.list.size() <= Prints.CAP
+	var pics: bool = ["snow", "mud", "sand"].all(func(k): return ["up", "down", "left", "right"].all(func(d): return Prints.texture(k, d).get_width() > 0))
+	Prints.clear()
+	check("Footprints (Dec 13): walking leaves prints in snow, mud and sand (none on summer grass), they fade away, are capped, and every picture draws",
+		summer_none and snow_ok and sand_ok and mud_ok and faded and capped and pics,
+		"summer_none=%s snow=%d sand=%s mud=%s faded=%s capped=%s pics=%s" % [summer_none, snow_n, sand_ok, mud_ok, faded, capped, pics])
 
 func _open_grass(m: GameMap, cx: int, cy: int, r: int) -> void:
 	for y in range(cy - 2, cy + 3):

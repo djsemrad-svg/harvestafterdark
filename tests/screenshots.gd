@@ -2868,6 +2868,30 @@ func _ready() -> void:
 		for i in 32:
 			await frames(1)
 			await shot("spin_ridge_%02d" % i)
+	if only == "prints":
+		# Dec 13: footprints: the same spot before and after a walk, in snow, mud and sand
+		main.ui.close_all()
+		main.ui.visible = false
+		Game.state.flags.tut_done = true
+		Game.enemies.clear()
+		var spots := [["snow", "homestead", 95, "sun", Vector2i(30, 25)], ["mud", "homestead", 40, "rain", Vector2i(10, 19)], ["sand", "coast", 40, "sun", Vector2i(30, 38)]]
+		for sp in spots:
+			Game.state.day = sp[2]; Game.state.weather = sp[3]; Game.state.time = 720
+			Climate.freeze(Game.maps); Winter.setup(Game.maps)
+			Game.change_map(sp[1], sp[4].x, sp[4].y, "right", {"silent": true})
+			Prints.clear()
+			Game.player.pos = Vector2(sp[4].x * 16 + 8, sp[4].y * 16 + 8)
+			Game.player.dir = "right"
+			main.world.view.snap_camera()
+			await frames(6)
+			await shot("prints_%s_before" % sp[0])
+			for i in 14:
+				Game.player.pos.x += 10.0
+				main.world._footstep()
+			Game.player.pos.x -= 70.0
+			main.world.view.snap_camera()
+			await frames(6)
+			await shot("prints_%s_after" % sp[0])
 	if only == "winterfx":
 		# Dec 13: winter: the frozen farm pond, icicles and snow caps, the town square's tree and lights, the northern
 		# lights over the ridge, a sled and a snowball

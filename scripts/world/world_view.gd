@@ -324,6 +324,7 @@ func _draw() -> void:
 				continue
 			var low: bool = o.type in ["forage", "weeds", "twig", "dig_spot"]
 			sorted.append([(int(o.y) + int(o.get("h", 1))) * 16 - (6 if low else 0), 0, o])
+	if Game.map == m: Prints.draw(self); Prints.update(_dt)      # Dec 13: footprints, under everyone
 	if Game.map == m: Gore.draw_ground(self, _dt)      # Dec 8: bodies, blood pools and drops, under everyone
 	for df in m.dress_floor:
 		sorted.append([(int(df.y) + 1) * 16 - 1, 10, df])
