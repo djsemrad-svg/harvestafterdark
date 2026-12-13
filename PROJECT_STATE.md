@@ -2013,6 +2013,15 @@ their own at each end.
   the reset: picket yard fences, wheelie bins, flower boxes, toys and washing lines (town `town_v7`), then the dirt
   ridges, sticks, rocks and mushrooms, and drain-pipe outfalls.
 
+### Dec 13 (10:20): winter town fixes, power from the Ridge
+- String lights removed (they read as power lines). Wreaths stay.
+- Presents removed from the town square; one LimeZu present (Christmas sheet) sits under the farmhouse tree.
+- Fountain is drained in winter: `art/objects/fountain_winter.png`, the LimeZu fountain with its water pixels recoloured to basin stone by tools/holiday_art.py.
+- Power: up to 3 LimeZu wind turbines (Wind_Turbine_1, 8 frames, spin with the wind) on the Ridge north of town plus a LimeZu pole line (Electric_Pole_6); `Winter.power`, marker `ridge_power`. The farm wind turbine now uses LimeZu's Post_Apocalyptic wind mill.
+- Code-drawn (no asset in the packs): ice tiles, snowball and sled icons, the sled, the northern lights.
+- Rules: docs/WORKING_RULES.md (Daniel, Dec 13 11:35, plus the non-LimeZu reporting rule at 11:40). Reference docs: docs/architecture.md, docs/file_map.md.
+- Tests: run_winter 8/8; full run 632/633 (only the known Menu lag check).
+
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).
 1. Terrain with height: done Nov 22 (two passes, see above).

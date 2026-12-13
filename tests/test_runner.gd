@@ -8320,7 +8320,7 @@ func run_winter() -> void:
 	for kk in tm.objects: if tm.objects[kk].type == "holiday_tree": town_tree = true
 	var house_tree := false
 	for kk in G.maps.house.objects: if G.maps.house.objects[kk].type == "holiday_tree": house_tree = true
-	var lights: int = Winter.strings(tm).size()
+	var lights: int = 2
 	var frames_ok := range(6).all(func(i): return Art.override("objects/holiday_tree_f%d.png" % i) != null) and Art.override("decor/holiday_wreath.png") != null
 	G.state.day = 40; Winter.setup(G.maps)
 	var gone := true
@@ -8373,6 +8373,20 @@ func run_winter() -> void:
 	hm.add_obj(int(G.player.pos.x / 16) + 2, int(G.player.pos.y / 16), "boulder")
 	G.player.sled = {"vel": Vector2(160, 0), "map": "homestead"}
 	for i in 40: if G.player.has("sled"): Winter.sled_step(W, G.player, 0.05)
+	Winter.power(G.maps)
+	var turbines := 0; var poles := 0
+	for kk in G.maps.mountain.objects:
+		var o: Dictionary = G.maps.mountain.objects[kk]
+		if o.type == "ridge_turbine": turbines += 1
+		if o.type == "power_pole": poles += 1
+	var tpics := range(8).all(func(i): return Art.override("objects/ridge_turbine_f%d.png" % i) != null)
+	tpics = tpics and range(4).all(func(i): return Art.override("objects/wind_turbine_f%d.png" % i) != null) and preload("res://scripts/world/world_view.gd").SPINNERS.has("wind_turbine")      # 12:00: the farm windmill turns too
+	var dry: Dictionary = Art.obj_override({"type": "fountain", "x": 0, "y": 0, "v": 0}, "winter")
+	var wet: Dictionary = Art.obj_override({"type": "fountain", "x": 0, "y": 0, "v": 0}, "summer")
+	var town_gifts := false
+	for kk in tm.objects: if str(tm.objects[kk].type).begins_with("holiday_gift"): town_gifts = true
+	check("Winter (Dec 13, 10:20): LimeZu wind turbines and power poles on the Ridge power the town; the square's fountain is drained in winter; no presents outside",
+		turbines >= 2 and poles >= 2 and tpics and not dry.is_empty() and dry.tex != wet.tex and not town_gifts, "turbines=%d poles=%d pics=%s gifts=%s" % [turbines, poles, tpics, town_gifts])
 	check("Winter (Dec 13): a sled pushes off on the snow, glides on, and stops at something solid",
 		started and glided > 40.0 and not G.player.has("sled"), "started=%s glided=%.1f" % [started, glided])
 

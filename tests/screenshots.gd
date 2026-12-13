@@ -2840,6 +2840,34 @@ func _ready() -> void:
 			await shot("riverpost_%d_%s" % [int(r.x), str(RiverPosts.layout_of(r).kind)])
 		get_tree().quit()
 		return
+	if only == "spinclip":
+		# Dec 13: frames for a clip of the farm windmill and the Ridge turbines turning (stitch with ffmpeg)
+		main.ui.close_all()
+		main.ui.visible = false
+		Game.state.flags.tut_done = true
+		Game.state.weather = "sun"; Game.state.day = 40; Game.state.time = 720
+		Winter.setup(Game.maps)
+		Game.change_map("homestead", 30, 24, "down", {"silent": true})
+		Game.enemies.clear()
+		for y in range(18, 24):
+			for x in range(33, 38): Game.map.remove_obj(x, y)
+		Game.map.add_obj(35, 23, "wind_turbine")
+		Game.player.pos = Vector2(31 * 16 + 8, 22 * 16 + 8)
+		main.world.view.snap_camera()
+		await frames(10)
+		Engine.time_scale = 0.17      # a rendered frame here takes about 0.6 s; this makes each shot about 0.1 s of game time
+		for i in 32:
+			await frames(1)
+			print("SPIN t=%d spin=%.2f" % [Time.get_ticks_msec(), main.world.view._spin])
+			await shot("spin_farm_%02d" % i)
+		Game.change_map("mountain", 10, 22, "down", {"silent": true})
+		Game.enemies.clear()
+		Game.player.pos = Vector2(10 * 16 + 8, 22 * 16 + 8)
+		main.world.view.snap_camera()
+		await frames(10)
+		for i in 32:
+			await frames(1)
+			await shot("spin_ridge_%02d" % i)
 	if only == "winterfx":
 		# Dec 13: winter: the frozen farm pond, icicles and snow caps, the town square's tree and lights, the northern
 		# lights over the ridge, a sled and a snowball
@@ -2884,6 +2912,17 @@ func _ready() -> void:
 		main.world.view.snap_camera()
 		await frames(10)
 		await shot("winter_aurora")
+		Game.state.time = 720
+		Game.player.pos = Vector2(10 * 16 + 8, 22 * 16 + 8)
+		main.world.view.snap_camera()
+		await frames(10)
+		await shot("winter_ridge_turbines")
+		Game.state.day = 40
+		Climate.freeze(Game.maps); Winter.setup(Game.maps)
+		await frames(10)
+		await shot("summer_ridge_turbines")
+		Game.state.day = 95
+		Climate.freeze(Game.maps); Winter.setup(Game.maps)
 		Game.change_map("house", 2, 4, "down", {"silent": true})
 		Game.state.time = 1100
 		await frames(10)

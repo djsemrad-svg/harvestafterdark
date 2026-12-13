@@ -1159,6 +1159,7 @@ func _draw_folk_gun(f: Dictionary) -> void:
 const JOINED_FIXTURES := ["rail_fence", "salvage_wall", "post_fence", "palisade", "yard_fence", "maze_hedge", "chain_fence"]
 
 ## Objects with frames: [frame count, seconds a frame]
+const SPINNERS := {"ridge_turbine": 8, "wind_turbine": 4}      # frames; speed follows the wind (_spin)
 const ANIMATED := {"sea_buoy_0": [8, 0.17], "sea_buoy_1": [8, 0.17], "sea_buoy_2": [8, 0.17], "mine_lamp": [4, 0.22], "camp_bonfire": [6, 0.12], "camp_cookpot": [6, 0.12], "laundry_line": [6, 0.2], "laundry_line_2": [6, 0.2],
 	"watch_fire": [6, 0.12, "camp_bonfire"]}      # a third entry: use another type's frames (Dec 2: the town's watch fires)
 
@@ -1188,6 +1189,12 @@ func _draw_obj(o: Dictionary, m: GameMap, e: Dictionary) -> void:
 			i += 1
 	var fr := (1 if is_night(e) else 0) if o.type == "window" else int(anim_t / 0.15) % 4
 	if o.type == "shipping_box" and _draw_ship_crate(o): return
+	if o.type in SPINNERS:      # Dec 13: the Ridge turbines and the farm windmill turn as hard as the wind blows
+		var nf: int = SPINNERS[o.type]
+		var tt: Texture2D = Art.override("objects/%s_f%d.png" % [o.type, (int(_spin) + int(o.x) * 3) % nf])
+		if tt != null:
+			draw_texture(tt, Vector2(int(o.x) * 16 + int((int(o.get("w", 1)) * 16 - tt.get_width()) / 2), int(o.y) * 16 + 16 - tt.get_height()))
+			return
 	if ANIMATED.has(o.type):
 		# animated pack sprites (the refugee camp's fire, cookpot and washing): objects/<type>_f<n>.png
 		var an: Array = ANIMATED[o.type]
@@ -2024,6 +2031,7 @@ var _fog_tex: ImageTexture = null
 ## how hard it's blowing here and now (Climate.wind: season, how far north, the weather, the gusts). On a clear day
 ## with a real breeze the air carries a few petals, seed fluff, leaves or spindrift; snow falls thicker up north.
 var _wind := 0.0
+var _spin := 0.0      # the Ridge turbines' blades (frames), faster in a stronger wind
 func fx_weather() -> String:
 	var w: String = env().weather
 	var m := current_map()
@@ -2034,6 +2042,7 @@ func fx_weather() -> String:
 func update_weather(dt: float) -> void:
 	var m := current_map()
 	_wind = Climate.wind(m, env().season, str(env().weather)) if Game.screen == "game" else 0.2
+	_spin += dt * (3.0 + _wind * 14.0)
 	var w: String = fx_weather()
 	var breeze: bool = w == "wind" and str(env().weather) != "wind"
 	var want = {"storm": 150, "rain": 105, "snow": int(150 * Climate.snow_mult(m)), "blizzard": 260, "wind": int(14 + _wind * 18)}.get(w, 0)

@@ -981,6 +981,7 @@ func build_persistent_maps() -> void:
 	Yard.setup(maps)            # Dec 13: Jo's work yard, once built (needs the terrain)
 	Climate.freeze(maps)        # Dec 13: frozen ponds in winter
 	Winter.setup(maps)          # Dec 13: holiday trees and wreaths (winter)
+	Winter.power(maps)          # Dec 13: the wind turbines on the Ridge that power the town
 	PathShape.setup(maps)       # Dec 12, 17:22: dirt paths worn into the grass here and there (once per world)
 	RiverPosts.setup(maps)      # Dec 5: guard posts on the town's riverbanks (needs the terrain)
 	ZooDress.setup(maps)        # Dec 6

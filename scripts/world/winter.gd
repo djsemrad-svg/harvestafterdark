@@ -3,10 +3,10 @@ extends RefCounted
 ## Winter (Dec 13, Daniel: "I love winter, from minnesota ... these types of games treat winter as the 'off season'";
 ## he picked all six of my winter ideas). Frozen ponds and the deep-cold infected live in Climate; snow on things and
 ## icicles in Art. Here:
-##   holidays: from the first of winter to the last, LimeZu's Christmas tree with twinkling lights and a pile of
-##     presents on the town square, a tree in the farmhouse, wreaths on every door in town and on the farmhouse, and
-##     strings of coloured bulbs swung between the town's street lamps (and along the work yard's fence). Objects are
-##     marked "holiday" and put up or taken down each load and morning (`setup`).
+##   holidays: from the first of winter to the last, LimeZu's Christmas tree with twinkling lights on the town square,
+##     a tree with a present under it in the farmhouse, wreaths on every door in town and on the farmhouse. Objects
+##     are marked "holiday" and put up or taken down each load and morning (`setup`). (Dec 13, 10:20: the presents
+##     outside and the strings of bulbs between the street lamps came down at Daniel's word.)
 ##   northern lights: on clear winter nights (and the end of autumn), most nights up north, some in the middle of the
 ##     county, rarely by the sea: slow green and violet curtains over the sky (`draw_sky`).
 ##   snowballs: with an empty hand, use on open snow to pack three; throw them where you aim. They splat, make the
@@ -27,9 +27,14 @@ static func register(d) -> void:
 	d.def_item("sled", {"name": "Wooden Sled", "cat": "farm_supply", "price": 350, "stack": 1, "sled": true,
 		"desc": "Hal's own, from when he was a kid. Use it on the snow to push off; steer as you go. Steps and trails down a slope send you flying."})
 	d.shops.general.stock.append({"id": "sled", "price": 350})
-	for id in ["holiday_tree", "holiday_gifts"]:
-		d.obj_defs[id] = {"solid": true, "fixture": true, "unbreakable": true, "light": 46 if id == "holiday_tree" else 0, "name": "Christmas tree" if id == "holiday_tree" else "Presents",
-			"text": "Strung with every bulb the town could find that still lights." if id == "holiday_tree" else "Wrapped in old maps and newspaper. Nobody's allowed to shake them."}
+	d.obj_defs["holiday_tree"] = {"solid": true, "fixture": true, "unbreakable": true, "light": 46, "name": "Christmas tree",
+		"text": "Strung with every bulb the town could find that still lights."}
+	d.obj_defs["ridge_turbine"] = {"solid": true, "fixture": true, "unbreakable": true, "name": "Wind turbine",
+		"text": "One of the Ridge turbines. Jo keeps them turning; their line runs down the path to Brightwater. It's why the town still has lights."}
+	d.obj_defs["power_pole"] = {"solid": true, "fixture": true, "unbreakable": true, "name": "Power pole",
+		"text": "The line from the turbines, strung on poles the town dragged up here from Mill Road."}
+	d.obj_defs["holiday_gift"] = {"solid": true, "fixture": true, "unbreakable": true, "name": "Present",
+		"text": "Wrapped in an old map. Your name's on the tag, in Hal's handwriting."}
 
 # ---------------------------------------------------------------- decorations
 const HOUSE_TREE := [Vector2i(4, 5), Vector2i(9, 6), Vector2i(9, 8), Vector2i(9, 8)]
@@ -41,7 +46,6 @@ static func setup(maps: Dictionary) -> void:
 		for kk in m.objects.keys():
 			var o = m.objects.get(kk)
 			if o != null and o.get("holiday", false): m.remove_obj(int(o.x), int(o.y))
-	_strings = {}
 	if not on(): return
 	var t: GameMap = maps.get("town")
 	if t != null:
@@ -50,14 +54,15 @@ static func setup(maps: Dictionary) -> void:
 			if t.objects[kk].type == "fountain": c = Vector2i(int(t.objects[kk].x) + 1, int(t.objects[kk].y) + 1)
 		for off in [Vector2i(0, -6), Vector2i(-13, -1), Vector2i(12, -1), Vector2i(0, 9), Vector2i(-6, -7), Vector2i(6, -7)]:
 			var at: Vector2i = c + off
-			if _free(t, at.x, at.y, 2) and _free(t, at.x + 2, at.y, 2):
+			if _free(t, at.x, at.y, 2):
 				t.add_obj(at.x, at.y, "holiday_tree", {"w": 2, "holiday": true})
-				t.add_obj(at.x + 2, at.y, "holiday_gifts", {"w": 2, "holiday": true})
 				break
 	var h: GameMap = maps.get("house")
 	if h != null:
 		var spot: Vector2i = HOUSE_TREE[clampi(Game.house_level(), 0, 3)]
-		if _free(h, spot.x, spot.y, 2): h.add_obj(spot.x, spot.y, "holiday_tree", {"w": 2, "holiday": true})
+		if _free(h, spot.x, spot.y, 2):
+			h.add_obj(spot.x, spot.y, "holiday_tree", {"w": 2, "holiday": true})
+			if _free(h, spot.x - 1, spot.y, 1): h.add_obj(spot.x - 1, spot.y, "holiday_gift", {"holiday": true})      # a present under it
 
 static func _free(m: GameMap, x: int, y: int, w: int) -> bool:
 	for dx in w:
@@ -67,54 +72,10 @@ static func _free(m: GameMap, x: int, y: int, w: int) -> bool:
 		if absi(x - int(w2.x)) <= 2 and absi(y - int(w2.y)) <= 2: return false
 	return true
 
-static var _strings := {}
-## Strings of lights: each street lamp joined to its nearest neighbour to the east (2 to 14 tiles off, nearly level),
-## and along the work yard's fence on the farm. Points are where the wire hangs from, in world pixels.
-static func strings(m: GameMap) -> Array:
-	if _strings.has(m.id): return _strings[m.id]
-	var out := []
-	if m.id == "town":
-		var lamps := []
-		for kk in m.objects:
-			var o: Dictionary = m.objects[kk]
-			if o.type == "lamp_post": lamps.append(Vector2(int(o.x) * 16 + 8, int(o.y) * 16 - 22))
-		for a in lamps:
-			var best = null
-			for b in lamps:
-				if b.x <= a.x + 16 or b.x > a.x + 14 * 16 or absf(b.y - a.y) > 40: continue
-				if best == null or b.x < best.x: best = b
-			if best != null: out.append([a, best])
-	elif m.id == "homestead" and Yard.built():
-		var r := Yard.RECT
-		var y0 := r.position.y * 16 + 4; var y1 := (r.end.y - 1) * 16 + 4
-		for x in range(r.position.x, r.end.x - 1, 4):
-			var x2 := mini(x + 4, r.end.x - 1)
-			out.append([Vector2(x * 16 + 8, y0), Vector2(x2 * 16 + 8, y0)])
-			out.append([Vector2(x * 16 + 8, y1), Vector2(x2 * 16 + 8, y1)])
-	_strings[m.id] = out
-	return out
-
-const BULBS := [Color("#ff5a4a"), Color("#ffd24a"), Color("#5ac8ff"), Color("#6aea7a"), Color("#ff8ae0")]
-## Drawn above the night (they glow): the wires, the bulbs twinkling in turn, the wreaths on the doors.
+## Drawn above the night: the wreaths on the doors in town and on the farm. (Dec 13: the strings of bulbs between
+## the street lamps were taken down; Daniel didn't like wires on the lamps.)
 static func draw_over(ci: CanvasItem, m: GameMap, t: float, dark: float) -> void:
 	if not on() or m == null or not m.outdoor: return
-	var glow := clampf(dark * 1.6, 0.25, 1.0)
-	for s in strings(m):
-		var a: Vector2 = s[0]; var b: Vector2 = s[1]
-		var n := int(a.distance_to(b) / 5.0) + 1
-		var sag := minf(14.0, a.distance_to(b) * 0.08)
-		var prev := a
-		for i in range(1, n + 1):
-			var u := float(i) / float(n)
-			var p := a.lerp(b, u) + Vector2(0, sin(u * PI) * sag)
-			ci.draw_line(prev.round(), p.round(), Color(0.12, 0.12, 0.16, 0.8 * (1.0 - dark * 0.5)), 1.0)
-			prev = p
-			if i < n:
-				var col: Color = BULBS[i % BULBS.size()]
-				var on_ := (int(t * 2.0) + i) % 5 != 0
-				var c2 := Color(col, glow if on_ else glow * 0.35)
-				ci.draw_rect(Rect2(p.round() + Vector2(0, 1), Vector2(1, 2)), c2)
-				if on_ and dark > 0.3: ci.draw_rect(Rect2(p.round() + Vector2(-1, 1), Vector2(3, 2)), Color(col, 0.18 * dark))
 	var wr: Texture2D = Art.override("decor/holiday_wreath.png")
 	if wr == null: return
 	for st in m.structures:
@@ -267,3 +228,44 @@ static func sled_texture() -> Texture2D:
 		im.set_pixel(17, 5, Color("#c83a32")); im.set_pixel(17, 4, Color("#c83a32")); im.set_pixel(0, 6, Color("#7a2420"))
 		_sled_tex = ImageTexture.create_from_image(im)
 	return _sled_tex
+
+# ---------------------------------------------------------------- power from the Ridge (Dec 13, 10:20)
+## Daniel: "add some of those wind turbines to explain how the town has power". LimeZu's animated wind turbines stand
+## on the open ground up on the Ridge (windy, north of town), turning as fast as the wind blows (WorldView), with a
+## line of LimeZu power poles carrying the line toward the path down to Brightwater. Put back on every load (objects
+## marked "ridge_power"), only where the ground is open and level.
+const TURBINES := [Vector2i(3, 23), Vector2i(11, 23), Vector2i(27, 12), Vector2i(31, 16), Vector2i(7, 28)]
+const POLES := [Vector2i(1, 25), Vector2i(6, 25), Vector2i(11, 25), Vector2i(16, 25)]
+
+static func power(maps: Dictionary) -> void:
+	var m: GameMap = maps.get("mountain")
+	if m == null: return
+	for kk in m.objects.keys():
+		var o = m.objects.get(kk)
+		if o != null and o.get("ridge_power", false): m.remove_obj(int(o.x), int(o.y))
+	var made := 0
+	for t in TURBINES:
+		if made >= 3: break
+		if not _open_ground(m, t.x - 1, t.y - 1, 4, 3): continue
+		for y in range(t.y - 1, t.y + 3):
+			for x in range(t.x - 2, t.x + 4):
+				var o = m.get_obj(x, y)
+				if o != null and (Terrain.NATURAL.has(str(o.type)) or str(o.type) == "tall_grass"): m.remove_obj(int(o.x), int(o.y))
+		m.add_obj(t.x, t.y, "ridge_turbine", {"w": 2, "ridge_power": true})
+		made += 1
+	for p in POLES:
+		if not _open_ground(m, p.x, p.y, 1, 1): continue
+		var o = m.get_obj(p.x, p.y)
+		if o != null: m.remove_obj(int(o.x), int(o.y))
+		m.add_obj(p.x, p.y, "power_pole", {"ridge_power": true})
+
+static func _open_ground(m: GameMap, x0: int, y0: int, w: int, h: int) -> bool:
+	for y in range(y0, y0 + h):
+		for x in range(x0, x0 + w):
+			if not m.in_bounds(x, y) or str(m.tile_at(x, y)) != "grass" or m.is_ramp(x, y) or m.level(x, y) != 0: return false
+			var o = m.get_obj(x, y)
+			if o != null and not (Terrain.NATURAL.has(str(o.type)) or str(o.type) == "tall_grass"): return false
+			if m.solid_mask[y * m.w + x] == 1: return false
+	for wp in m.warps:
+		if absi(int(wp.x) - x0) <= 3 and absi(int(wp.y) - y0) <= 3: return false
+	return true

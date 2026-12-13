@@ -60,3 +60,48 @@ for x in range(1, 15):
     p2[x, 11] = (200, 58, 50, 255); p2[x, 12] = (122, 36, 32, 255)
 p2[15, 11] = (200, 58, 50, 255); p2[15, 10] = (200, 58, 50, 255); p2[15, 9] = (122, 36, 32, 255)
 sl.save(os.path.join(OUT, "icons", "sled.png"))
+
+# Dec 13 (Daniel: "The fountain in the winter should be empty"): the square's LimeZu fountain with its water let out,
+# the basin floor in the fountain's own stone, a little snow in it
+fo = Image.open(os.path.join(OUT, "objects", "fountain.png")).convert("RGBA")
+fp = fo.load()
+stone = None
+for y in range(fo.height):
+    for x in range(fo.width):
+        c = fp[x, y]
+        if c[3] and not (c[2] > c[0] + 25 and c[2] > 110) and c[0] > 150 and stone is None:
+            stone = c
+dry = fo.copy()
+dp = dry.load()
+for y in range(fo.height):
+    for x in range(fo.width):
+        c = fp[x, y]
+        if c[3] and c[2] > c[0] + 25 and c[2] > 110:      # water: light or dark blue-teal
+            lum = (c[0] + c[1] + c[2]) / 3
+            k = 0.55 if lum < 150 else 0.72
+            base = stone or (168, 150, 124, 255)
+            dp[x, y] = (int(base[0] * k), int(base[1] * k), int(base[2] * k), 255)
+            if (x * 7 + y * 13) % 11 == 0:
+                dp[x, y] = (236, 242, 250, 255)
+dry.save(os.path.join(OUT, "objects", "fountain_winter.png"))
+
+# one small present for under the farmhouse tree (LimeZu Christmas sheet)
+blob("X", 9, 53).save(os.path.join(OUT, "objects", "holiday_gift.png"))
+
+# Dec 13 (Daniel: "add some of those wind turbines to explain how the town has power"): LimeZu's animated wind turbine
+# (8 frames, 112 x 160) for the turbines on the Ridge, its still picture, and the wooden power pole with its wires
+# (80 wide, so poles five tiles apart join up)
+ANIM = os.path.join(PACKS, "modernexteriors-win", "Modern_Exteriors_16x16", "Animated_16x16", "Animated_sheets_16x16")
+tb = Image.open(os.path.join(ANIM, "Wind_Turbine_1_16x16.png")).convert("RGBA")
+for f in range(8):
+    tb.crop((f * 112, 0, f * 112 + 112, 160)).save(os.path.join(OUT, "objects", "ridge_turbine_f%d.png" % f))
+tb.crop((0, 0, 112, 160)).save(os.path.join(OUT, "objects", "ridge_turbine.png"))
+SG = os.path.join(PACKS, "modernexteriors-win", "Modern_Exteriors_16x16", "Modern_Exteriors_Complete_Singles_16x16")
+Image.open(os.path.join(SG, "ME_Singles_City_Props_16x16_Electric_Pole_6.png")).convert("RGBA").save(os.path.join(OUT, "objects", "power_pole.png"))
+# the farm's placeable wind turbine: LimeZu's post-apocalyptic windmill (it was a Selected Assets picture)
+Image.open(os.path.join(SG, "24_Additional_Houses_Post_Apocalyptic_House_Wind_Mill_16x16.png")).convert("RGBA").save(os.path.join(OUT, "objects", "wind_turbine.png"))
+# ...and its 4 turning frames (LimeZu's animated windmill sheet, 64 x 128 each)
+wm = Image.open(os.path.join(ANIM, "Additional_Houses_Wind_Mill_16x16.png")).convert("RGBA")
+for f in range(4):
+    wm.crop((f * 64, 0, f * 64 + 64, 128)).save(os.path.join(OUT, "objects", "wind_turbine_f%d.png" % f))
+print("turbine and pole pictures: 15")
