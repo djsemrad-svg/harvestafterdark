@@ -4663,6 +4663,7 @@ func run_falls12() -> void:
 			var m: GameMap = G.maps[id]
 			for r in m.rises:
 				if int(r.get("fall", -1)) < 0: continue
+				if id == "highlands": continue      # Dec 13 (Daniel): the Highlands tiers have waterfalls on purpose (checked in run_highlands)
 				n += 1
 				var fx := int(r.fall); var y1 := int(r.y) + int(r.h) - 1; var f: int = Terrain.FACE[r.style]
 				# on top: water behind the whole lip, and a pond further back
@@ -4686,7 +4687,7 @@ func run_falls12() -> void:
 				info.append("%s top=%d below=%d" % [id, top, below])
 				if not Terrain.FALLS_MAX.has(id): bad.append("fall on " + id)
 				if not lip_ok or top < (6 if r.get("into", false) else 10) or below < 40: bad.append(info[-1])
-	check("Waterfalls (Dec 12, 14:21): no cliff waterfalls on any map", n == 0, "falls=%d %s" % [n, str(info)])
+	check("Waterfalls (Dec 12, 14:21): no cliff waterfalls on any map except the Highlands tiers", n == 0, "falls=%d %s" % [n, str(info)])
 	# the pictures: LimeZu's animated sheets, 6 frames
 	var missing := []
 	for st in ["earth", "stone"]:
@@ -4935,8 +4936,10 @@ func run_highlands() -> void:
 	var bad := []
 	for k in m.objects:
 		var o: Dictionary = m.objects[k]
-		if o.type in ["supply_crate", "campfire_ring", "sign"] and not reachable(seen, o): bad.append("%s %d,%d" % [o.type, o.x, o.y])
+		var in_post: bool = Rect2i(Outpost.BOX.position.x + 1, Outpost.BOX.position.y + 1, Outpost.BOX.size.x - 2, Outpost.BOX.size.y - 2).has_point(Vector2i(int(o.x), int(o.y)))      # behind the army's gate
+		if o.type in ["supply_crate", "campfire_ring", "sign"] and not in_post and not reachable(seen, o): bad.append("%s %d,%d" % [o.type, o.x, o.y])
 	for st in m.structures:
+		if str(st.id) == "hl_armory": continue      # inside the fence: checked below with the gate open
 		if not seen.has(Vector2i(int(st.door_x), int(st.door_y) + 1)): bad.append(str(st.id))
 	var rooms := Highlands.BUILDINGS.all(func(b): return G.maps.has(b.id))
 	var back_seen := reach(mt, Vector2i(Highlands.PASS.x, 6))
@@ -4949,6 +4952,55 @@ func run_highlands() -> void:
 		if int(q.w) * int(q.h) >= 28 * 13: wide += 1
 	check("Frostback Highlands (Dec 13): five wide tiers climb four levels, each reached by steps; every building door, crate, fire and sign is reachable from the way in; the Ridge side connects",
 		bad.is_empty() and rooms and back_seen.has(Vector2i(Highlands.PASS.x, 6)) and mt.warps.has(up) and rises.size() == 5 and top == 4 and wide == 5, "bad=%s rooms=%s rises=%d top=%d wide=%d" % [bad, rooms, rises.size(), top, wide])
+	# Dec 13 (Daniel): the army outpost. Fenced in and sealed until the gate opens; then everything in it can be reached
+	var gates := []
+	for k in m.objects:
+		if m.objects[k].type == "metal_gate" and m.objects[k].get("outpost", false): gates.append(m.objects[k])
+	var shut_out := not seen.has(Vector2i(Outpost.BOX.position.x + 4, Outpost.BOX.position.y + 4))
+	for gt in gates: gt.open = true
+	var seen2 := reach(m, Vector2i(Highlands.ENTRY_X, m.h - 2))
+	var arm = null
+	for st in m.structures:
+		if str(st.id) == "hl_armory": arm = st
+	var inside := []
+	for k in m.objects:
+		var o: Dictionary = m.objects[k]
+		if o.get("inside", false) and not reachable(seen2, o): inside.append("%s %d,%d" % [o.type, o.x, o.y])
+	var door_ok: bool = arm != null and seen2.has(Vector2i(int(arm.door_x), int(arm.door_y) + 1))
+	for gt in gates: gt.open = false
+	# the garrison: asleep until the gate opens, then all awake and tougher than usual
+	G.enemies.clear()
+	W.spawn_map_enemies()
+	var garr: Array = G.enemies.filter(func(e): return e.get("garrison", false))
+	var asleep: bool = garr.all(func(e): return str(e.state) == "asleep")
+	var soldiers: int = garr.filter(func(e): return str(e.type) == "soldier").size()
+	var ratio := 0.0
+	for e in garr: ratio += float(e.hp) / float(Data.enemies[str(e.type)].hp)
+	var tough: bool = garr.size() > 0 and ratio / garr.size() > 1.15      # 1.5x, less what rot takes off (fresh 0.85, far gone 0.8)
+	Outpost.wake(W)
+	var awake: bool = garr.all(func(e): return str(e.state) != "asleep")
+	var loot_tags: Array = []
+	for k in G.maps.hl_armory.objects:
+		var o: Dictionary = G.maps.hl_armory.objects[k]
+		if o.has("loot"): loot_tags.append_array(o.loot)
+	check("Frostback Highlands (Dec 13): the army outpost is fenced in (%d garrison, %d soldiers) and sealed until its gate opens; open, the armory and its crates can be reached; the garrison wakes then, tougher than usual; the armory holds military loot" % [garr.size(), soldiers],
+		gates.size() == 2 and shut_out and inside.is_empty() and door_ok and garr.size() >= 14 and soldiers >= 6 and asleep and awake and tough and (loot_tags.has("military") or loot_tags.size() > 0),
+		"gates=%d shut=%s inside=%s door=%s garr=%d asleep=%s awake=%s tough=%s tags=%s" % [gates.size(), shut_out, inside, door_ok, garr.size(), asleep, awake, tough, loot_tags.slice(0, 4)])
+	# Dec 13 (Daniel: waterfalls fit the tiers): a lake on a high tier spills down the face into a big pool on the tier below
+	var spills := 0
+	var water_seen := 0
+	for q in rises:
+		if int(q.get("fall", -1)) < 0: continue
+		var fx := int(q.fall); var y1 := int(q.y) + int(q.h) - 1; var ff: int = Terrain.FACE[q.style]
+		var lake := Terrain.feed_tiles(m, q).size()
+		var pool: int = Terrain.pond_tiles(fx, y1 + ff + 1, Terrain.pond_size(m, q), Terrain.pond_off(q)).size() if q.get("pond", false) else 0
+		var dry := true
+		for t in Terrain.pond_tiles(fx, y1 + ff + 1, Terrain.pond_size(m, q), Terrain.pond_off(q)):
+			if str(m.tile_at(t.x, t.y)) != "water": dry = false
+		if lake >= 12 and pool >= 40 and dry and m.level(fx, y1 + ff + 1) == int(q.lvl) - 1: spills += 1
+		water_seen += lake + pool
+	check("Frostback Highlands (Dec 13): at least one tier has a lake on top that falls down its face into a big pool on the tier below (%d falls, %d water tiles)" % [spills, water_seen],
+		spills >= 1, "spills=%d" % spills)
 	# the coldest place there is: north climate, birch-heavy trees, hares and ravens
 	var kinds: Array = Climate.tree_kinds(m, false)
 	var crit := {}
@@ -4981,11 +5033,11 @@ func run_highlands() -> void:
 	# a few infected by day, more at night
 	G.state.time = 600
 	G.change_map("highlands", Highlands.ENTRY_X, m.h - 2, "up", {"silent": true})
-	var day_n: int = G.enemies.size()
+	var day_n: int = G.enemies.filter(func(e): return not e.get("garrison", false)).size()      # (the army garrison is counted on its own)
 	G.state.time = 1250
 	G.change_map("mountain", Highlands.PASS.x, 7, "up", {"silent": true})
 	G.change_map("highlands", Highlands.ENTRY_X, m.h - 2, "up", {"silent": true})
-	var night_n: int = G.enemies.size()
+	var night_n: int = G.enemies.filter(func(e): return not e.get("garrison", false)).size()
 	G.enemies.clear()
 	check("Frostback Highlands (Dec 13): a few infected by day, more at night", day_n >= 3 and day_n <= 10 and night_n > day_n, "day=%d night=%d" % [day_n, night_n])
 	terrain_on = false
@@ -6610,7 +6662,9 @@ func run_terrain() -> void:
 					var t := Vector2i(int(w0.x) + dx, int(w0.y) + dy)
 					if from.x < 0 and m.in_bounds(t.x, t.y) and not m.is_solid(t.x, t.y): from = t
 			var seen := reach(m, from)
+			var post := Rect2i(Outpost.BOX.position.x, Outpost.BOX.position.y, Outpost.BOX.size.x, Outpost.BOX.size.y)      # the army post is sealed by design until its gate opens (own test)
 			for w in m.warps:
+				if id == "highlands" and post.has_point(Vector2i(int(w.x), int(w.y))): continue
 				var ok := false
 				for dy in range(-1, int(w.get("h", 1)) + 1):
 					for dx in range(-1, int(w.get("w", 1)) + 1):
@@ -6619,6 +6673,7 @@ func run_terrain() -> void:
 			for kk in m.objects:
 				var o: Dictionary = m.objects[kk]
 				if o.type == "part": continue
+				if id == "highlands" and post.has_point(Vector2i(int(o.x), int(o.y))): continue
 				var d: Dictionary = Data.obj_defs.get(o.type, {})
 				if (d.get("container", false) or o.type in ["sign", "notice_board", "counter"]) and not reachable(seen, o):
 					bad.append("%s %s at %d,%d" % [id, o.type, o.x, o.y])

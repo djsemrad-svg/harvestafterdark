@@ -35,6 +35,7 @@ const BUILDINGS := [
 	{"id": "hl_hunt1", "kind": "hc_aframe", "door_x": 22, "y1": 50, "room": "cabin", "name": "Hunters' Cabin 1", "tags": ["home", "wilderness", "gun_store"], "q": 0.4, "foes": [["shambler", 1], ["crawler", 1]]},
 	{"id": "hl_hunt2", "kind": "hc_aframe", "door_x": 38, "y1": 48, "room": "cabin", "name": "Hunters' Cabin 2", "tags": ["home", "wilderness"], "q": 0.35, "foes": [["lurcher", 1]]},
 	{"id": "hl_weather", "kind": "hl_weather", "door_x": 40, "y1": 29, "room": "cabin", "name": "Weather Station", "tags": ["hardware", "wilderness", "home"], "q": 0.5, "foes": [["stalker", 1], ["shambler", 1]]},
+	{"id": "hl_armory", "kind": "hl_armory", "door_x": 82, "y1": 13, "room": "police", "name": "Post 12 Armory", "tags": ["military", "gun_store", "police"], "q": 0.9, "foes": [["soldier", 2], ["riot", 2]]},
 	{"id": "hl_relay", "kind": "hl_relay", "door_x": 22, "y1": 12, "room": "cabin", "name": "Relay Station 7 and Bunker", "tags": ["military", "hardware"], "q": 0.6, "foes": [["stalker", 2], ["screamer", 1]]},
 ]
 
@@ -61,7 +62,7 @@ static func register(d) -> void:
 	for f in d.forage:      # the common wild forage of the ridge grows here too
 		var maps: Array = d.forage[f].maps
 		if maps.has("mountain") and not maps.has(OUT.id): maps.append(OUT.id)
-	for k in [["hl_ranger", "RANGER STATION"], ["hl_weather", "WEATHER STATION"], ["hl_relay", "RELAY 7"]]:      # the Camp Office picture with its own name boards (tools/highlands_art.py)
+	for k in [["hl_ranger", "RANGER STATION"], ["hl_weather", "WEATHER STATION"], ["hl_relay", "RELAY 7"], ["hl_armory", "ARMORY"]]:      # the Camp Office picture with its own name boards (tools/highlands_art.py)
 		d.buildings[k[0]] = d.buildings.get("hc_office", d.buildings.get("d_ranger", {})).duplicate(true)
 		d.buildings[k[0]].sign = k[1]
 	d.location_names[OUT.id] = OUT.name
@@ -169,6 +170,7 @@ static func outdoor(world_seed: int) -> GameMap:
 	for x in [5, 6, 16, 17]: m.add_obj(x, 100, "jersey_barrier")
 	m.add_obj(18, 98, "car_wreck", {"w": 4, "h": 2}); m.add_obj(4, 103, "tire_stack"); m.add_obj(20, 103, "suitcase")
 	m.add_obj(14, 102, "sign", {"text": "CHECKPOINT. HIGH GROUND. Turn back or be searched. Someone has crossed out SEARCHED."})
+	m.clear.append(Rect2i(int(TARN.x) + 8, int(TARN.y) - 2, 7, 6))      # nothing grows round the tarn sign, so it can always be reached
 	m.add_obj(int(TARN.x) + 11, int(TARN.y) + 1, "sign", {"text": "FROSTBACK TARN. No swimming. The fishing is good through the ice, they say."})
 	m.add_obj(24, 94, "toppled_sign")
 	# ---- shelf A: the survivor outpost by the second steps, a road bend with wrecks, camp gear
@@ -184,24 +186,24 @@ static func outdoor(world_seed: int) -> GameMap:
 	m.clear.append(Rect2i(70, 60, 24, 18))
 	for x in [74, 75, 76, 85, 86, 87]: m.add_obj(x, 74, "chain_fence")
 	m.add_obj(90, 68, "log_pile"); m.add_obj(89, 71, "supply_crate", {"loot": ["wilderness", "home", "hardware"], "quality": 0.5})
-	m.add_obj(72, 66, "car_wreck", {"w": 4, "h": 2}); m.add_obj(90, 60, "toppled_sign"); m.add_obj(68, 52, "tire_stack")
+	m.add_obj(72, 66, "van_wreck", {"w": 5, "h": 1}); m.add_obj(90, 60, "toppled_sign"); m.add_obj(68, 52, "tire_stack")
 	m.add_obj(78, 75, "sign", {"text": "FROSTBACK RANGER STATION. Fire danger today: [scratched out]. Check in before you go up."})
 	# ---- plateau E: the lodge (two wings, a fire pit, picnic tables)
 	m.add_obj(80, 22, "campfire_ring"); m.add_obj(77, 21, "camp_log_bench", {"w": 2}); m.add_obj(79, 24, "camp_log_bench", {"w": 2})
-	m.add_obj(70, 14, "camp_picnic", {"v": 1, "w": 2}); m.add_obj(88, 19, "camp_picnic", {"v": 2, "w": 2}); m.add_obj(80, 15, "camp_bbq")
-	m.add_obj(80, 12, "sign", {"text": "FROSTBACK LODGE. Closed for the season. Skis rented at the Lounge. Under it, in grease pencil: \"the season ended\"."})
-	m.add_obj(72, 12, "supply_crate", {"loot": ["home", "kitchen", "sports"], "quality": 0.4}); m.add_obj(89, 12, "tire_stack")
-	m.add_obj(78, 17, "mine_lamp"); m.add_obj(84, 17, "mine_lamp")
+	m.add_obj(70, 26, "camp_picnic", {"v": 1, "w": 2}); m.add_obj(90, 26, "camp_picnic", {"v": 2, "w": 2}); m.add_obj(91, 22, "camp_bbq")
+	m.add_obj(75, 19, "sign", {"text": "FROSTBACK LODGE. Closed for the season. Skis rented at the Lounge. Under it, in grease pencil: \"the season ended\"."})
+	m.add_obj(71, 20, "supply_crate", {"loot": ["home", "kitchen", "sports"], "quality": 0.4}); m.add_obj(91, 20, "tire_stack")
+	Outpost.build(m)      # the army's Forward Observation Post 12 fills the north half of the plateau
 	m.lights.append({"x": 80, "y": 22, "r": 64, "fire": true})
 	# ---- hillside B: the hunters' cabins, an old road, a stash
 	m.add_obj(30, 44, "campfire_ring"); m.add_obj(28, 43, "camp_log_bench", {"w": 2}); m.add_obj(10, 44, "log_pile"); m.add_obj(44, 45, "log_pile")
-	m.add_obj(12, 52, "camp_tarp", {"v": 2, "w": 3, "h": 2}); m.add_obj(14, 49, "supply_crate", {"loot": ["wilderness", "gun_store"], "quality": 0.5})
-	m.add_obj(32, 51, "car_wreck", {"w": 4, "h": 2}); m.add_obj(54, 50, "suitcase"); m.add_obj(58, 44, "toppled_sign"); m.add_obj(56, 12, "tire_stack")
+	m.add_obj(8, 45, "camp_tarp", {"v": 2, "w": 3, "h": 2}); m.add_obj(14, 49, "supply_crate", {"loot": ["wilderness", "gun_store"], "quality": 0.5})
+	m.add_obj(46, 40, "camp_tarp", {"v": 1, "w": 3, "h": 2}); m.add_obj(54, 50, "suitcase"); m.add_obj(58, 44, "toppled_sign"); m.add_obj(56, 12, "tire_stack")
 	m.add_obj(33, 41, "sign", {"text": "HUNTERS' HILL. Hunting by permit. Permits issued at the ranger station, which is closed."})
 	m.lights.append({"x": 30, "y": 44, "r": 60, "fire": true})
 	# ---- terrace C: the weather station and its mast of poles
-	for c in [[18, 31], [24, 31], [30, 31]]: m.add_obj(c[0], c[1], "power_pole")
-	m.add_obj(47, 30, "supply_crate", {"loot": ["hardware", "wilderness"], "quality": 0.5}); m.add_obj(12, 28, "car_wreck", {"w": 4, "h": 2}); m.add_obj(46, 20, "tire_stack")
+	for c in [[18, 25], [24, 25], [30, 25]]: m.add_obj(c[0], c[1], "power_pole")      # (above the tier's lake, which fills the rows along its edge)
+	m.add_obj(47, 30, "supply_crate", {"loot": ["hardware", "wilderness"], "quality": 0.5}); m.add_obj(10, 20, "van_wreck", {"w": 5, "h": 1}); m.add_obj(46, 20, "tire_stack")
 	m.add_obj(36, 31, "sign", {"text": "WEATHER STATION. Readings every six hours. The last one is dated the day the radio went quiet."})
 	# ---- the summit D: the lookout cairn, the relay's turbines and poles, the bunker's door
 	m.add_obj(LOOKOUT.x, LOOKOUT.y + 1, "campfire_ring"); m.lights.append({"x": LOOKOUT.x, "y": LOOKOUT.y + 1, "r": 60, "fire": true})

@@ -2897,7 +2897,14 @@ func _ready() -> void:
 		main.ui.close_all()
 		main.ui.visible = false
 		Game.state.flags.tut_done = true
-		var spots := [["entry", 11, 106], ["shelfA", 40, 70], ["ranger", 80, 74], ["hillside", 30, 47], ["lodge", 80, 20], ["summit", 30, 11]]
+		var spots := [["entry", 11, 106], ["shelfA", 40, 70], ["ranger", 80, 74], ["hillside", 30, 47], ["lodge", 80, 24], ["summit", 30, 11], ["outpost_gate", 81, 20], ["outpost_in", 81, 12]]
+		var fi := 0
+		for q in Game.state.terrain.get("highlands", []):      # Dec 13: each waterfall seen from the pool and from the lip
+			if int(q.get("fall", -1)) < 0: continue
+			fi += 1
+			var fy1 := int(q.y) + int(q.h) - 1
+			spots.append(["fall%d_pool" % fi, int(q.fall) + 1, fy1 + 12])
+			spots.append(["fall%d_lip" % fi, int(q.fall) + 1, fy1 - 4])
 		for sd in [["summer", 40], ["winter", 100]]:
 			Game.state.day = sd[1]; Game.state.weather = "sun"; Game.state.time = 720
 			Climate.freeze(Game.maps); Winter.setup(Game.maps)

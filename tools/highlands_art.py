@@ -9,7 +9,7 @@ src = os.path.join(OUT, "buildings", "hc_office.png")
 p = os.path.join(OUT, "buildings", "index.json")
 idx = json.load(open(p))
 n = 0
-for k in ["hl_ranger", "hl_weather", "hl_relay"]:
+for k in ["hl_ranger", "hl_weather", "hl_relay", "hl_armory"]:
     shutil.copyfile(src, os.path.join(OUT, "buildings", k + ".png"))
     idx[k] = dict(idx["hc_office"])
     n += 1

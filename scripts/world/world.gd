@@ -1551,6 +1551,7 @@ func spawn_district_foes(m: GameMap) -> void:
 			var t := free_tile_near(m, int(f.x), int(f.y))
 			if t.x >= 0 and Vector2(t - player_tile()).length() >= 13.0:
 				spawn_enemy(f.type, t.x, t.y, {"asleep": Game.rng.randf() < 0.3})
+	Outpost.spawn(self, m)      # Dec 13: the army outpost's garrison, asleep behind its gate
 	if int(Game.state.time) >= 1200:
 		spawn_night_infected()
 
@@ -2005,6 +2006,7 @@ func interact_barrier(o: Dictionary) -> void:
 			return
 		o.open = not o.get("open", false)
 		Sfx.play("door")
+		if o.get("outpost", false) and o.open: Outpost.wake(self)      # Dec 13: the garrison inside
 		return
 	Game.toast("%s: %d/%d. Press E on damaged sections to repair them." % [d.name, int(o.hp), int(d.max_hp)], o.type)
 

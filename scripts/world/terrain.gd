@@ -51,7 +51,7 @@ static var enabled := true      # the test runner turns terrain off except in th
 ## guard posts (RiverPosts), and Daniel wanted them to look like guard walls.
 const FIXED := {"highlands": [      # Dec 13 (Daniel: "wide, in some cases whole-screen natural platforms that feed into more platforms ... up and up and up"):
 		# [x, y, w, h, style, way, clear, level, steps near column, keep what stands on top]. Tiers climb north; each sits inside the one below.
-		[1, 5, 94, 76, "earth", "", "face", 1, 20, true], [1, 5, 63, 52, "earth", "", "face", 2, 52, true], [1, 5, 49, 30, "stone", "", "face", 3, 14, true],
+		[1, 5, 94, 76, "earth", "", "face", 1, 20, true], [1, 5, 63, 52, "earth", "", "face", 2, 52, true, true], [1, 5, 49, 30, "stone", "", "face", 3, 14, true, true],
 		[14, 5, 28, 13, "stone", "", "face", 4, 30, true], [69, 5, 26, 26, "earth", "", "face", 2, 78, true]],
 		"town": [[6, 74, 12, 3, "stone", "steps"], [24, 74, 12, 3, "stone", "steps"], [39, 74, 10, 3, "stone", "steps"]],      # east of the bridge is the refugee camp
 	"riverside": [[2, 1, 16, 5, "turf"], [25, 1, 17, 5, "turf"]],      # the Row's garden terraces, either side of the path down
@@ -322,7 +322,7 @@ static func pond_fits(m: GameMap, r: Dictionary, fx: int, y: int, size: Array, o
 	var inside := {}
 	for t in pts: inside[t] = true
 	for t in pts:
-		if not _wettable(m, t) or m.level(t.x, t.y) != 0: return false
+		if not _wettable(m, t) or m.level(t.x, t.y) != int(r.get("lvl", 1)) - 1: return false
 		if absi(t.x - sx) <= 1 or absi(t.x - sx - 1) <= 1: return false      # not across the foot of the steps
 	for t in pts:
 		for dy in range(-1, 2):
@@ -330,7 +330,7 @@ static func pond_fits(m: GameMap, r: Dictionary, fx: int, y: int, size: Array, o
 				var q := Vector2i(t.x + dx, t.y + dy)
 				if inside.has(q): continue
 				if q.y < y and q.x >= x0 and q.x <= x1: continue      # the cliff face above
-				if not m.in_bounds(q.x, q.y) or m.level(q.x, q.y) != 0 or m.is_ramp(q.x, q.y): return false
+				if not m.in_bounds(q.x, q.y) or m.level(q.x, q.y) != int(r.get("lvl", 1)) - 1 or m.is_ramp(q.x, q.y): return false
 				if not (str(m.tile_at(q.x, q.y)) in GROUND + ["road", "pave", "water"]): return false
 				if m.structure_at(q.x, q.y) != null: return false
 				var o = m.get_obj(q.x, q.y)
@@ -421,6 +421,7 @@ static func plan(m: GameMap, id: String) -> Array:
 		if fz.size() > 7: fc.lvl = int(fz[7])      # Dec 13: a hand-placed rise can sit on another (the Highlands' tiers)
 		if fz.size() > 8: fc.at = int(fz[8])      # ... with its steps as near this column as they fit
 		if fz.size() > 9: fc.keep = fz[9]      # ... and keeping what was built on top of it (buildings, camps)
+		if fz.size() > 10: fc.tier_fall = fz[10]      # ... and a lake on top that spills down its face into a pool on the tier below (Dec 13)
 		var got0 := _try(m, fc, r, reach0)
 		if not got0.is_empty():
 			kept.append(got0)
@@ -709,8 +710,9 @@ static func _try2(m: GameMap, c: Dictionary, r: RandomNumberGenerator, reach0: D
 		c2["into"] = true
 	elif WATER_FALLS.has(m.id):
 		pass      # these maps only have waterfalls that drop into their river or lake
-	elif FALLS_MAX.has(m.id) and c.style in ["earth", "stone"] and lv == 1 and int(c.w) >= int(FALL_MIN[0]) and int(c.h) >= int(FALL_MIN[1]) \
-			and (c.get("force_fall", false) or r.randf() < FALL_CHANCE) and n_falls < int(FALLS_MAX.get(m.id, 1)):
+	elif (c.get("tier_fall", false) and c.style in ["earth", "stone"]) or (FALLS_MAX.has(m.id) and c.style in ["earth", "stone"] and lv == 1 \
+			and int(c.w) >= int(FALL_MIN[0]) and int(c.h) >= int(FALL_MIN[1]) \
+			and (c.get("force_fall", false) or r.randf() < FALL_CHANCE) and n_falls < int(FALLS_MAX.get(m.id, 1))):
 		var falls := []
 		for size in POND_SIZES:      # the biggest pond that fits anywhere along the face
 			for fx in range(x0 + 1, x1 - 2):

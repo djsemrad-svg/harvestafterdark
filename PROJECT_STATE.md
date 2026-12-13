@@ -2022,12 +2022,23 @@ their own at each end.
 - Rules: docs/WORKING_RULES.md (Daniel, Dec 13 11:35, plus the non-LimeZu reporting rule at 11:40). Reference docs: docs/architecture.md, docs/file_map.md.
 - Tests: run_winter 8/8; full run 632/633 (only the known Menu lag check).
 
-### Roadmap, Dec 13 evening (Daniel: "waterfalls fit the tiered landscape perfectly"; no cars high up)
-Looked into, not built yet. Order is for Daniel to confirm.
-1. Highlands waterfalls (about 2 to 3 hours). The cliff waterfall code is kept but switched off (`Terrain.FALLS_MAX`, `WATER_FALLS` empty, since Dec 12 14:21 Daniel removed falls that had no natural source). Highlands fits his own rule: an elevated lake on a high tier (the summit or lodge plateau) with a stream over a cliff edge into a big pool on the tier below. Plan: hand-place it in `Highlands.outdoor` (a lake behind one tier's edge, the LimeZu fall down that tier's 2-tile face, a 13 x 6 or bigger pool at the foot, lilies and reeds, frozen in winter by `Climate.freeze`), keep the Terrain steps reachable, mine-style pool code and `Terrain.pond_fits` / `feed_tiles` can be reused. Needs a test that the pool and fall never cut the tier off.
-2. Fewer cars with height (about 30 minutes). Highlands car wrecks (foot, shelf A, two on B/C) stay low; higher tiers get the odd camper (`van_wreck`), jeep (`jeep_wreck`), tents, cabins and gear instead.
-3. Army outpost on the high ground (about 4 to 6 hours, new place). Fenced compound on a high tier behind a locked gate (sandbags, jersey barriers, razor and barbed fence, army tents, a jeep, a radio mast, floodlights; LimeZu pieces first, tents and fences already in the game). Opening the gate wakes a heavy garrison: soldiers (armour 0.35), riot and brute infected, a boss at the back, high difficulty and a night wave. Cache in the command tent and a locked armoury: military-tag loot (`Arsenal` "military" table, plus a better quality), military body armour (Military Helmet, Plate Carrier, Leg Guards already exist), legendary-chance weapons. Key or power-switch to open it so it is a choice.
-4. Still waiting on Daniel: spotlight placement pick, winter story (Frostlight radio, siege, last dose, Long Night Supper), sounds that need files from him, the optional wild goat.
+### Dec 13 (17:30): mountain pass fix, Highlands waterfalls, army outpost, fewer cars up high
+- Mountain pass: random rises can no longer land over the rockslide sign (37,14) or the approach to the Highlands gap (two `m.clear` rects in map_builder.gd). Rock colour follows height: brown earth rock in the south (low), grey stone further north (`terrain.gd` plan loop, `y + h/2 >= 17`). Highlands tiers A, B, E are earth (brown), C, D stone. `world_view._cliff` top band is grey on Highlands, brown on the mountain.
+- Highlands waterfalls: FIXED tiers B and C carry an 11th field `tier_fall = true`. `_try2` builds a lake on top, the 2 tile face cascade and a big pool (about 270 water tiles) on the tier below; `pond_fits` now uses the tier's base level instead of 0. The global `FALLS_MAX` / `WATER_FALLS` stay empty (no random cliff falls elsewhere). Power poles and the camper on tier C were moved off the lake and pool.
+- Fewer cars up high: car wrecks on the upper tiers became campers (`van_wreck`) and tarps (`camp_tarp`). Foot and shelf A wrecks stay.
+- Army outpost, "Forward Observation Post 12" (`scripts/world/outpost.gd`, box 71,6 to 92,16 on the lodge plateau): chain fence, two `metal_gate` pieces at x 80-81 (`outpost: true`), sandbags, jersey barriers, tents, floodlights, 2 loot vaults, 5 military supply crates and the armory building `hl_armory` (military / gun_store / police loot, quality 0.9). Garrison of 16 sleeps inside (8 soldiers, 3 riot, 2 brutes, 1 spitter brute, 2 stalkers) at 1.5x HP. Opening a gate calls `Outpost.wake`: all of them chase you and an alert goes out. Lodge props moved out of the compound.
+- Art: the armory name board is a copy of the LimeZu ranger station board (tools/highlands_art.py). Garrison are existing infected. Fence, gates, tents and barriers are existing game objects.
+- Tests: highlands 8/8 (new waterfall and outpost checks), terrain 7/7 (the post is skipped there, it is sealed on purpose).
+
+### Roadmap, Dec 13 evening
+Done today: Highlands rebuild, waterfalls, fewer cars, army outpost (above).
+Still to do, in the order agreed with Daniel on Dec 12:
+1. Town and interior detail.
+2. North, south and west wilderness.
+3. Southeast ocean road.
+4. The sewer (Dec 12 list, item 8). Not started.
+5. The Year 2 island.
+Still waiting on Daniel: spotlight placement pick, the winter story (Frostlight radio, siege, last dose, Long Night Supper), sounds that need files from him, the optional wild goat, the remaining LimeZu sweep and the metal detector.
 
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).
