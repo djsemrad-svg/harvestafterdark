@@ -242,7 +242,7 @@ func run_all() -> void:
 	var houses := {}
 	for se in Balance.calendar.seasons:
 		grass[sig.call(Art.get_tile("grass", se, 1, 0).get_image())] = true
-		trees[sig.call(Art.get_obj({"type": "tree", "v": 1, "tk": 1, "x": 0, "y": 0}, se, 0, 0).tex.get_image())] = true
+		trees[sig.call(Art.get_obj({"type": "tree", "v": 1, "tk": 4, "x": 0, "y": 0}, se, 0, 0).tex.get_image())] = true
 		houses[sig.call(Art.get_building({"kind": "house_a", "x": 3, "y": 24, "w": 6, "h": 5, "door_x": 6, "door_y": 28}, se, false).get_image())] = true
 	check("Seasonal art: grass, trees and buildings differ per season", grass.size() == 4 and trees.size() == 4 and houses.size() >= 2, "grass=%d trees=%d buildings=%d" % [grass.size(), trees.size(), houses.size()])
 
@@ -3675,13 +3675,13 @@ func run_packart() -> void:
 	var tw: int = tree.tex.get_width()
 	var car0: Dictionary = Art.get_obj({"type": "car_wreck", "v": 0, "w": 2, "x": 0, "y": 0}, "spring", 0)
 	var car1: Dictionary = Art.get_obj({"type": "car_wreck", "v": 1, "w": 2, "x": 1, "y": 0}, "spring", 0)
-	check("Trees, wrecks and other things use the post-apocalypse pack's art, with a different car for each variant", Art.has_override("trees/tree_spring.png") and tw == Art.override("trees/tree_spring.png").get_width() and car0.tex != car1.tex, "tree w=%d" % tw)
+	check("Trees, wrecks and other things use the post-apocalypse pack's art, with a different car for each variant", Art.has_override("trees/lzoak_spring.png") and tw == Art.override("trees/lzoak_spring.png").get_width() and car0.tex != car1.tex, "tree w=%d" % tw)
 	var g_spring: Image = Art.get_tile("grass", "spring", 0).get_image()
 	var g_autumn: Image = Art.get_tile("grass", "autumn", 0).get_image()
 	var own: Image = Art.override("tiles/grass_spring_0.png").get_image()
 	check("Grass, road and dirt tiles come from the pack and change with the season", g_spring.get_pixel(5, 5) == own.get_pixel(5, 5) and g_spring.get_pixel(5, 5) != g_autumn.get_pixel(5, 5), "")
 	var winter_tree: Dictionary = Art.get_obj({"type": "tree", "v": 0, "tk": 0, "x": 0, "y": 0}, "winter", 0)
-	check("Winter trees are snowy versions of the pack's trees", winter_tree.tex.get_width() == Art.override("trees/tree_winter.png").get_width(), "")
+	check("Winter trees are snowy versions of the pack's trees", winter_tree.tex.get_width() == Art.override("trees/lzoak_winter.png").get_width() and winter_tree.tex != tree.tex, "")
 	# a searched container shows its opened picture, or a dimmed copy when it has none
 	var dump := {"type": "dumpster", "v": 0, "w": 2, "x": 3, "y": 3}
 	var closed: Dictionary = Art.get_obj(dump, "spring", 0)
@@ -3897,7 +3897,7 @@ func run_weather_fx() -> void:
 		if not V.splash_fx.is_empty(): splashed = true
 	G.state.weather = "storm"
 	var flashed := false
-	for i in 60 * 40:
+	for i in 60 * 120:      # a bolt every 11 s on average: two minutes makes a miss next to impossible
 		V.update_weather(1.0 / 60.0)
 		if V.flash > 0: flashed = true
 		if flashed: break
@@ -4417,8 +4417,10 @@ func run_dec12c() -> void:
 	for i in 300:
 		var o := {"type": "tree" if i % 2 == 0 else "pine", "x": i * 5, "y": i * 3}
 		kinds[Art.obj_override(o, "summer").get("tex")] = true
-	check("Trees (Dec 12): LimeZu oaks, birches, elms and pines in every season, mixed in with the old ones",
-		miss.is_empty() and kinds.size() >= 15, "missing=%s kinds=%d" % [str(miss), kinds.size()])
+	# Dec 12, 19:03 ("IF LIMEZU HAS IT, USE IT"): LimeZu's trees only
+	var old_ones := (Art.TREE_KINDS + Art.PINE_KINDS).filter(func(k): return not str(k).begins_with("lz"))
+	check("Trees (Dec 12): LimeZu oaks, birches, elms and pines in every season, and only LimeZu's",
+		miss.is_empty() and old_ones.is_empty() and kinds.size() == 11, "missing=%s kinds=%d" % [str(miss), kinds.size()])
 	# watchtower: gone from the game; an older save gets its materials back
 	var w0: int = G.count_item("wood"); var h0: int = G.count_item("hardwood"); var r0: int = G.count_item("rope")
 	var free := -1

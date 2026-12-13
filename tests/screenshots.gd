@@ -1508,6 +1508,42 @@ func _ready() -> void:
 					await shot("sw_%s_%s_%d" % [tool, dir, int(pr * 100)])
 		get_tree().quit()
 		return
+	if only == "sweep":         # Dec 12, 19:03: the LimeZu sweep, every swapped piece in a row, summer then winter
+		main.ui.close_all()
+		main.ui.visible = false
+		Game.state.time = 720; Game.state.weather = "sun"
+		Game.change_map("hollow", 23, 53, "down", {"silent": true})
+		Game.enemies.clear()
+		var hm: GameMap = Game.map
+		var px: int = int(Game.player.pos.x / 16.0); var py: int = int(Game.player.pos.y / 16.0)
+		for yy in range(py - 9, py + 7):
+			for xx in range(px - 18, px + 19):
+				if hm.in_bounds(xx, yy):
+					hm.objects.erase(GameMap.k(xx, yy))
+					if str(hm.tile_at(xx, yy)) != "grass": hm.set_tile(xx, yy, "grass")
+		var rows := [
+			[["tree", {"tk": 0}], ["tree", {"tk": 2}], ["tree", {"tk": 4}], ["pine", {"tk": 1}], ["pine", {"tk": 3}], ["dead_tree", {"wv": 0}], ["dead_tree", {"wv": 5}]],
+			[["bush", {"v": 0}], ["bush", {"v": 1}], ["bush", {"v": 2}], ["bush", {"v": 3}], ["rock", {}], ["rock", {}], ["stump", {}], ["twig", {"wv": 0}], ["twig", {"wv": 4}], ["twig", {"wv": 9}]],
+			[["barrel", {"v": 0}], ["barrel", {"v": 1}], ["barrel", {"v": 2}], ["traffic_cone", {"v": 0}], ["traffic_cone", {"v": 2}], ["tire_stack", {"v": 0}], ["tire_stack", {"v": 2}], ["trash_bags", {"v": 2}], ["suitcase", {}], ["chain_fence", {}], ["chain_fence", {}], ["chain_fence", {}]],
+			[["loot_vault", {}], ["map_table", {}], ["armor_stand", {}], ["scarecrow_old", {}], ["well", {}], ["toppled_sign", {}], ["fest_target", {}]],
+		]
+		var ys := [py - 4, py - 1, py + 2, py + 5]
+		for r in rows.size():
+			var gap := 3 if r == 0 else 2
+			var x0: int = px - int(rows[r].size() * gap / 2.0)
+			for i in rows[r].size():
+				var e: Array = rows[r][i]
+				var ex: Dictionary = (e[1] as Dictionary).duplicate()
+				var xx: int = x0 + i * gap
+				if e[0] == "chain_fence": xx = x0 + (i - 9) + 9 * gap
+				hm.add_obj(xx, ys[r], e[0], ex)
+		Game.player.pos = Vector2(px * 16 + 8, (py + 1) * 16 + 8)
+		for d in [31, 91]:
+			Game.state.day = d
+			await frames(30)
+			await shot("sweep_%d" % d)
+		get_tree().quit()
+		return
 	if only == "snowfall":         # Dec 12: the whimsical snow, three moments a little apart
 		main.ui.close_all()
 		Game.state.time = 1020

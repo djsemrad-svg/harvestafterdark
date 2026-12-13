@@ -1201,9 +1201,10 @@ func joined_override(o: Dictionary, nb: int) -> Dictionary:
 const WRECKS := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 17, 18, 19, 20, 21, 22]
 ## Dec 12: the trees a "tree" or "pine" can be, picked by where it stands (Pixel Crawler first, then LimeZu's
 ## Modern Farm and Modern Exteriors trees from tools/limezu_trees.py). A kind with no picture falls back to tree / pine.
-const TREE_KINDS := ["tree", "tree2", "tree3", "tree4", "lzoak", "lzoak2", "lzbirch", "lzbirch2", "lzelm", "lzwide"]
-const PINE_KINDS := ["pine", "pine2", "pine3", "lzpine", "lzpine2", "lzpine3", "lzpine4", "lzpine5"]
-const MANY_LOOKS := {"sea_rock": 10, "dune_grass": 8, "big_sea_rock": 2, "sea_arch": 4}
+## Dec 12, 19:03 ("IF LIMEZU HAS IT, USE IT"): LimeZu's trees only now.
+const TREE_KINDS := ["lzoak", "lzoak2", "lzbirch", "lzbirch2", "lzelm", "lzwide"]
+const PINE_KINDS := ["lzpine", "lzpine2", "lzpine3", "lzpine4", "lzpine5"]
+const MANY_LOOKS := {"sea_rock": 10, "dune_grass": 8, "big_sea_rock": 2, "sea_arch": 4, "twig": 12, "dead_tree": 8}
 func obj_override(o: Dictionary, season: String) -> Dictionary:
 	var t: String = o.type
 	var d: Dictionary = Data.obj_defs.get(t, {})
@@ -1214,7 +1215,9 @@ func obj_override(o: Dictionary, season: String) -> Dictionary:
 		v = int(o.wv) if o.has("wv") else WRECKS[int(hash2(int(o.x), int(o.y), 91) * WRECKS.size()) % WRECKS.size()]
 	elif t == "tree" or t == "pine":   # Dec 12: LimeZu trees mixed in (Daniel: "even more diversity")
 		var kinds: Array = TREE_KINDS if t == "tree" else PINE_KINDS
-		v = int(o.tk) if o.has("tk") else int(hash2(int(o.x), int(o.y), 93) * kinds.size()) % kinds.size()      # "tk": a kind on purpose
+		v = (int(o.tk) if o.has("tk") else int(hash2(int(o.x), int(o.y), 93) * kinds.size())) % kinds.size()      # "tk": a kind on purpose
+	elif t == "rock" and str(o.get("palette", "field")) == "field":      # nine LimeZu rocks
+		v = int(hash2(int(o.x), int(o.y), 94) * 9.0) % 9
 	elif MANY_LOOKS.has(t):
 		v = int(o.wv) if o.has("wv") else int(hash2(int(o.x), int(o.y), 92) * int(MANY_LOOKS[t])) % int(MANY_LOOKS[t])
 	var searched: bool = (d.get("container", false) or t in ["supply_crate", "car_wreck"]) and DistrictArt.searched(o)
@@ -1243,7 +1246,7 @@ func obj_override(o: Dictionary, season: String) -> Dictionary:
 		"rock":
 			var pal_name: String = str(o.get("palette", "field"))
 			if pal_name != "field": names = ["objects/rock_%s_%d.png" % [pal_name, v % 6], "objects/rock_%s_%d.png" % [pal_name, v % 2], "objects/rock_upper_%d.png" % (v % 2)]
-			else: names = ["objects/rock.png" if v % 2 == 0 else "objects/rock2.png", "objects/rock.png"]
+			else: names = ["objects/rock_field_%d.png" % v, "objects/rock.png"]      # LimeZu's camping rocks
 		"ore_rock": names = ["objects/ore_rock_%s.png" % str(o.get("ore", "")), "objects/ore_rock.png"]
 		"geode_rock": names = ["objects/geode_rock.png"]
 		"display_case": names = ["objects/display_case_%d.png" % (int(o.get("v", 0)) % 4 + 1)] if state == "true" else ["objects/display_case.png"]

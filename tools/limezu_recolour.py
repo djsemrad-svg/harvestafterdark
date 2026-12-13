@@ -69,6 +69,8 @@ def targets(source_of):
     # Dec 12: pictures tools/limezu_swap.py put in are LimeZu's own: never recoloured
     sw = os.path.join(os.path.dirname(os.path.abspath(__file__)), "limezu_swap.json")
     skip = set(json.load(open(sw)).get("written", [])) if os.path.exists(sw) else set()
+    sw2 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "limezu_sweep.json")      # and tools/limezu_sweep.py's
+    if os.path.exists(sw2): skip |= set(json.load(open(sw2)).get("written", []))
     def add(d, prefixes, kind="sprite"):
         # a known non-LimeZu kind, and (sprites) not slate-outlined, since some kinds mix LimeZu and other variants
         for f in sorted(glob.glob(os.path.join(ART, d, "*.png"))):
