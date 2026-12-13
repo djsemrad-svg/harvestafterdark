@@ -1894,6 +1894,22 @@ pictures are coming.
   Sealed Locker (hangar locker), map table, ruined sign, armour stand (tailor's mannequin), the old scarecrow, the well,
   chain fences (iron railing, joined), and Ada's range targets (paper silhouettes are the infected, wooden dummies the
   townsfolk). The hay silo stays drawn (LimeZu's silo is 7 tiles wide). Screenshot mode `sweep`.
+- DONE Streets with depth (Daniel, 19:45: "the cobble stone is so sharp and straight ... where is the indication of
+  dimension?"), `scripts/world/street_look.gd` (StreetLook, drawn over the ground in `WorldView._draw`): curbs with a
+  lit top, a face where they drop to the road and a gutter; edging stones where sidewalks meet grass, sand or dirt
+  (grass over them in spring and summer, leaves in autumn, snow banked against them in winter); roads with slow
+  patches, grit, polished wheel paths, oil down each lane and a faded, broken centre line (lanes are 32 px counted
+  from the south or east curb, so they run on straight where a road narrows); the curb's shadow on the road. Winter:
+  packed snow, slushy wheel ruts that wander, a ploughed bank on each curb, ruts smeared at junctions, snow in the
+  cobble joints (thicker at the edges, the middle shovelled), a shovelled bank on the grass beside sidewalks, patchy
+  snow on sand. LimeZu manholes (steaming in winter), storm drains and cracks (`tools/street_art.py`, `art/street/`).
+  Winter looks for planters, flower beds and patches, garden beds, shrubs and hedges (`tools/winter_plants.py`).
+  Fixes: pale squares in riverbank sand (the edge asked for a fifth sand tile); sidewalks now carry on in front of
+  buildings sitting on the road and under the bare edges of their pictures (`TownDress._fronts`, `town_v7`).
+  Screenshot modes `tiledump` (DUMP_MAP, writes /tmp/dump_<map>.json) and `tavern`.
+- Seen, to do next: the tavern is a plain room (counter, round tables, two lamps, metal drums for kegs), not built
+  from Daniel's references; rebuild it from refs 02 (restaurant) and 12 (basement bar). Footprints in snow, mud and
+  sand have no pack art: to be drawn in LimeZu's colours.
 - Still to sweep: specimen tanks, stall rails, lookouts, furnace, the overpass flare, dig spots; placeables (traps,
   brick path, cold frame, concrete wall, decoy radio, fire trench, gnome, sapling, string lights, torch post,
   trellis, tripwire, power cable, spiked barricade); and from other packs: salvage walls, police tape, flower patches,
