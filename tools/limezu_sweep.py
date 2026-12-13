@@ -202,6 +202,24 @@ def build(packs, art):
         snow(dull(autumn(summer, 3), 0.55, 0.8), 3).save(os.path.join(out, "bush_winter_%d.png" % v))      # bare brown twigs under snow
         n += 4
     summer.save(os.path.join(out, "bush.png"))
+    # Dec 13: town yard pieces (reference picture 22). Two wheelie bins side by side (green and dark), flower boxes
+    # (the Terraced House shrub boxes, one tile cut from each end so two shrubs fit two tiles), a picnic table, a hoop.
+    CP2 = "ME_Singles_City_Props_16x16_"
+    pairs = [(11, 13), (13, 11), (5, 11), (11, 7)]
+    for v, (a, b) in enumerate(pairs):
+        A = trimmed(load(CP2 + "Trashbin_%d" % a)); B = trimmed(load(CP2 + "Trashbin_%d" % b))
+        im = Image.new("RGBA", (32, max(A.height, B.height)), (0, 0, 0, 0))
+        im.alpha_composite(A, (8 - A.width // 2, im.height - A.height)); im.alpha_composite(B, (24 - B.width // 2, im.height - B.height))
+        im.save(os.path.join(out, "street_bin_%d.png" % v)); n += 1
+    for v, nm in enumerate(["24_Additional_Houses_Terraced_House_Potted_Plant_16x16", "24_Additional_Houses_Terraced_House_Potted_Plant_1_16x16",
+                            "24_Additional_Houses_Terraced_House_Potted_Plant_2_16x16", "24_Additional_Houses_Terraced_House_Potted_Plant_16x16"]):
+        bx = load(nm); bx = bx.crop(bx.getbbox())
+        im = Image.new("RGBA", (32, bx.height), (0, 0, 0, 0))
+        im.alpha_composite(bx.crop((0, 0, 16, bx.height)), (0, 0)); im.alpha_composite(bx.crop((bx.width - 16, 0, bx.width, bx.height)), (16, 0))
+        im.save(os.path.join(out, "flower_box_%d.png" % v)); n += 1
+    for v, k in enumerate([1, 2, 1, 2]):
+        trimmed(load("ME_Singles_Camping_16x16_Benched_Table_%d" % k)).save(os.path.join(out, "picnic_table_%d.png" % v)); n += 1
+    trimmed(load("ME_Singles_School_16x16_Basketball_Net_1")).save(os.path.join(out, "basketball_net.png")); n += 1
     # LimeZu's own now: tell the recolour tool to leave them be, and take them off its list of converted pictures
     written = sorted("objects/" + f for f in os.listdir(out) if f.endswith(".png") and os.path.getmtime(os.path.join(out, f)) >= START - 1)
     import json

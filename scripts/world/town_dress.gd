@@ -54,7 +54,7 @@ static func dress(m: GameMap) -> void:
 	if m.id != "town":
 		return
 	_npc_spots()
-	m.layout = "town_v7"      # v7 sidewalks carry on past buildings that front the road (Dec 12, 19:45); v2 front walks and thinner planting (Nov 21); v3 flower boxes on the square (Nov 22); v4 woodpiles by the watch fires (Dec 2); v5 lawns on the square (Dec 7); v6 a planned town: sidewalks, street trees and lamps, fenced yards, greens (Dec 12)
+	m.layout = "town_v8"      # v8 wheelie bins, flower boxes, picnic tables and hoops added (Dec 13); v7 sidewalks carry on past buildings that front the road (Dec 12, 19:45); v2 front walks and thinner planting (Nov 21); v3 flower boxes on the square (Nov 22); v4 woodpiles by the watch fires (Dec 2); v5 lawns on the square (Dec 7); v6 a planned town: sidewalks, street trees and lamps, fenced yards, greens (Dec 12)
 	var r := RandomNumberGenerator.new()
 	r.seed = 0x7a11d5
 	_walls(m)

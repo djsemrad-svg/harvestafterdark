@@ -6767,7 +6767,7 @@ func run_limezu() -> void:
 	check("An office desk is 2 tiles wide and searchable, with the building's loot", not desk.is_empty() and int(desk.get("w", 1)) == 2 and Data.obj_defs.office_desk.container and (desk.loot as Array).has("scrapyard"))
 	var planters := 0
 	for kk in G.maps.town.objects:
-		if G.maps.town.objects[kk].type == "planter": planters += 1
+		if G.maps.town.objects[kk].type in ["planter", "flower_box"]: planters += 1
 	check("Brightwater's square has Serene Village flower boxes", planters >= 3, "planters=%d" % planters)
 	# saves made before Nov 22 get the new rooms: an older layout name means a fresh room
 	check("Changed rooms carry a new layout version so older saves rebuild them", G.maps.mh_police.layout == "police_v2" and G.maps.mh_house1.layout.ends_with("_v3") and G.maps.ind_scrap.layout == "office")
