@@ -2036,7 +2036,7 @@ Still to do, in the order agreed with Daniel on Dec 12:
 1. Town and interior detail.
 2. North, south and west wilderness.
 3. Southeast ocean road.
-4. The sewer (Dec 12 list, item 8). Not started.
+4. The sewer (Dec 12 list, item 8). Not started. Daniel's wording, Dec 13 18:24: "an overrun sewer system under the town. Maybe it's not accessible right away, is tied to a mission at some point, has a high-level of difficulty (lots of infected) and is a sensible but difficult maze with a premium reward. Make it super sludgy and nasty with drip noises, green flowing sludge, nasty looking mushrooms, rusty gates, maybe a zombie type that is specific to the sewer, opportunities for the player to get poisoned, skeletons, bats, some signs of a horrific attempt at survival from some unfortunate humans, trash, etc." (Needs a height idea, per the standing rule.)
 5. The Year 2 island.
 Still waiting on Daniel: spotlight placement pick, the winter story (Frostlight radio, siege, last dose, Long Night Supper), sounds that need files from him, the optional wild goat, the remaining LimeZu sweep and the metal detector.
 
