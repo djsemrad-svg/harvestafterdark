@@ -366,6 +366,20 @@ var obj_defs := {
 	"stone_path": {"solid": false, "floor": true, "hp": 1, "tool": "pickaxe", "returns": "stone_path"},
 	"shipping_box": {"solid": true, "fixture": true},
 	"bed": {"solid": true, "fixture": true},
+	# Dec 13: the farmhouse's LimeZu fit-out (tools/house_art.py)
+	"hs_sofa_grey": {"solid": true, "fixture": true, "name": "Sofa"}, "hs_sofa_brown": {"solid": true, "fixture": true, "name": "Sofa", "text": "Sagging in the middle, exactly where you sit."},
+	"hs_bookshelf": {"solid": true, "fixture": true, "name": "Bookshelf", "text": "Seed catalogues, a field guide to mushrooms, three thrillers with the last pages missing."},
+	"hs_bookshelf_b": {"solid": true, "fixture": true, "name": "Bookshelf", "text": "Jars, tins and a shelf of old almanacs. Someone underlined every frost date."},
+	"hs_plant_tall": {"solid": true, "fixture": true, "name": "Fig tree"}, "hs_plant_small": {"solid": true, "fixture": true, "name": "Potted plant"},
+	"hs_globe": {"solid": true, "fixture": true, "name": "Globe", "text": "Most of the countries on it probably don't answer the radio any more."},
+	"hs_floor_lamp": {"solid": true, "fixture": true, "name": "Floor lamp", "light": 60}, "hs_nightlamp": {"solid": true, "fixture": true, "name": "Night stand", "light": 40},
+	"hs_cabinet": {"solid": true, "fixture": true, "name": "Cabinet"}, "hs_tv": {"solid": true, "fixture": true, "name": "Television", "text": "Dead for years. You keep it for the shape of it."},
+	"hs_dresser": {"solid": true, "fixture": true, "name": "Dresser"}, "hs_wardrobe": {"solid": true, "fixture": true, "name": "Wardrobe"},
+	"hs_bunk": {"solid": true, "fixture": true, "name": "Bunk bed"}, "hs_bed_green": {"solid": true, "fixture": true, "name": "Bed"}, "hs_bed_blue": {"solid": true, "fixture": true, "name": "Spare bed", "text": "Made up with clean sheets, in case someone needs it."},
+	"hs_toilet": {"solid": true, "fixture": true, "name": "Toilet", "text": "Hal rigged it to the rain barrel. It flushes. Mostly."},
+	"hs_tub": {"solid": true, "fixture": true, "name": "Clawfoot tub", "text": "Heat water on the stove, a bucket at a time. Worth it."},
+	"hs_vanity": {"solid": true, "fixture": true, "name": "Washstand"}, "hs_washer": {"solid": true, "fixture": true, "name": "Washing machine", "text": "No power, so it's a cupboard now."},
+	"hs_towels": {"solid": true, "fixture": true, "name": "Towel basket"},
 	"fridge": {"solid": true, "fixture": true, "storage": "fridge"},
 	"stove": {"solid": true, "fixture": true, "light": 18},
 	"sink": {"solid": true, "fixture": true},
@@ -1108,6 +1122,8 @@ func _init() -> void:
 	Woodland.register(self)
 	DeepMine.register(self)
 	Restoration.register(self)
+	Yard.register(self)
+	Climate.register(self)   # Dec 13: north and south      # Dec 13: Jo's work yard beside the farmhouse
 	Festivals.register(self)
 	Refugees.register(self)
 	Coast.register(self)

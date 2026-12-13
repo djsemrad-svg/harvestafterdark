@@ -104,12 +104,17 @@ static func house(level := 0) -> GameMap:
 	var door: int = HOUSE_DOOR[level]
 	var m := GameMap.new("house", sz.x, sz.y, ["floor", "floor_oak", "floor_oak", "floor_oak"][level])
 	m.indoor = true
-	m.layout = "house%d_v5" % level      # v5 (Dec 2): fireplace against a full wall, no loose rugs (v4 the ham radio, v3 the fireplace)
+	# v6 (Dec 13, Daniel: give the house upgrades "the same treatment you've given other interiors using limezu
+	# assets"): real rooms with LimeZu wall divisions and animated doors (WorldView finds the one-tile doorways),
+	# a fuller LimeZu fit-out for each level, rugs and pictures placed by hand. You still wake at (2, 4), the built-in
+	# chest, fridge, wardrobe and ham radio are still there, and what you placed comes along (Game._fit_house).
+	m.layout = "house%d_v6" % level
 	var wall: String = ["wall", "wall_panel", "wall_paper", "wall_paper"][level]
 	m.fill(0, 0, sz.x, 1, "walltop"); m.fill(0, 1, sz.x, 1, wall)
 	m.fill(0, 0, 1, sz.y, "walltop"); m.fill(sz.x - 1, 0, 1, sz.y, "walltop"); m.fill(0, sz.y - 1, sz.x, 1, "walltop")
 	m.set_tile(door, sz.y - 1, m.tile_at(door, sz.y - 2))
 	m.placeable = true
+	m.dressed = true
 	m.warps.append({"x": door, "y": sz.y - 1, "w": 1, "h": 1, "to": "homestead", "tx": 11, "ty": 9, "dir": "down", "door": true})
 	var run := func(x0: int, pieces: Array) -> void:
 		# a kitchen counter run against the back wall: "c0".."c3" counter pieces, "s" the two sink halves, "stove", "fridge"
@@ -122,71 +127,92 @@ static func house(level := 0) -> GameMap:
 				"fridge": m.add_obj(x, 2, "fridge", {"items": []})
 				_: m.add_obj(x, 2, "kitchen_counter", {"v": int(str(p).substr(1))})
 			x += 1
-	m.add_obj(1, 2, "bed" if level < 2 else "big_bed", {"h": 2} if level < 2 else {"w": 2, "h": 2})
+	var vwall := func(x: int, y0: int, y1: int, gaps: Array) -> void:
+		for y in range(y0, y1 + 1):
+			if not gaps.has(y): m.set_tile(x, y, wall)
+	var hwall := func(x0: int, x1: int, y: int) -> void:      # two rows tall like the back wall: its face shows below
+		for x in range(x0, x1 + 1):
+			m.set_tile(x, y, wall); m.set_tile(x, y + 1, wall)
+	var A := func(x: int, y: int, t: String, extra := {}) -> void:
+		m.add_obj(x, y, t, extra)
+	var px := func(x: float, y: float) -> Vector2:
+		return Vector2(x * 16, y * 16)
 	match level:
 		0:
-			m.add_obj(2, 2, "lamp")
-			m.add_obj(3, 1, "mirror")
-			m.add_obj(4, 2, "chest", {"items": [], "fixture": true})
-			m.add_obj(6, 1, "window"); m.add_obj(9, 1, "window")
+			# the run-down cabin: one room, the bed in a nook behind a stub of wall, a cold corner kitchen
+			vwall.call(4, 2, 4, [])
+			A.call(1, 2, "bed", {"h": 2}); A.call(2, 2, "hs_nightlamp"); A.call(3, 2, "chest", {"items": [], "fixture": true})
+			A.call(3, 1, "mirror")
+			A.call(6, 1, "window"); A.call(9, 1, "window")
 			run.call(6, ["c0", "s", "stove", "fridge"])
-			m.add_obj(6, 5, "table"); m.add_obj(5, 5, "chair")
-			m.add_obj(10, 7, "crate"); m.add_obj(1, 7, "barrel")
-			m.add_obj(10, 4, "ham_radio", {"fixture": true})
+			A.call(7, 5, "table"); A.call(6, 5, "chair")
+			A.call(10, 4, "ham_radio", {"fixture": true})
+			A.call(1, 7, "barrel"); A.call(1, 8, "barrel"); A.call(10, 7, "crate"); A.call(10, 8, "crate"); A.call(9, 8, "crate")
+			A.call(3, 7, "armchair"); A.call(10, 6, "hs_plant_small")
+			m.dress_flat = [{"n": "hs_rug_dots", "p": px.call(1.0, 4.6), "rug": true}, {"n": "hs_rug_check", "p": px.call(5.6, 4.6), "rug": true},
+				{"n": "hs_pic_c", "p": px.call(1.6, 1.1)}]
+			m.lights = [{"x": 2, "y": 3, "r": 60}, {"x": 7, "y": 5, "r": 60}]
 		1:
-			m.add_obj(2, 2, "nightstand")
-			m.add_obj(3, 1, "mirror")
-			m.add_obj(4, 2, "chest", {"items": [], "fixture": true})
-			m.add_obj(5, 1, "wall_art", {"v": 0})
-			m.add_obj(6, 1, "window"); m.add_obj(9, 1, "window")
+			# cleaned up: a little bedroom with a door, and a kitchen, dining and sitting room
+			vwall.call(4, 2, 7, [4]); hwall.call(1, 3, 6)
+			A.call(1, 2, "bed", {"h": 2}); A.call(2, 2, "hs_nightlamp"); A.call(3, 2, "chest", {"items": [], "fixture": true})
+			A.call(3, 1, "mirror")
+			A.call(6, 1, "window"); A.call(9, 1, "window"); A.call(5, 1, "wall_art", {"v": 0})
 			run.call(6, ["c0", "s", "stove", "fridge"])
-			# a proper dining table under a red check cloth, two chairs each side (Dec 2)
-			m.add_obj(6, 5, "dining_table", {"w": 2, "h": 2})
-			m.add_obj(5, 5, "chair"); m.add_obj(5, 6, "chair"); m.add_obj(8, 5, "chair_l"); m.add_obj(8, 6, "chair_l")
-			m.add_obj(1, 5, "lamp"); m.add_obj(2, 6, "armchair")
-			m.add_obj(9, 8, "bookcase", {"w": 2})
-			m.add_obj(10, 6, "house_plant", {"v": 1})
-			m.add_obj(10, 4, "ham_radio", {"fixture": true})
+			A.call(6, 5, "dining_table", {"w": 2, "h": 2})
+			A.call(5, 5, "chair"); A.call(5, 6, "chair"); A.call(8, 5, "chair_l"); A.call(8, 6, "chair_l")
+			A.call(10, 4, "ham_radio", {"fixture": true}); A.call(10, 5, "hs_plant_tall")
+			A.call(9, 8, "hs_bookshelf", {"w": 2})
+			A.call(1, 8, "armchair"); A.call(2, 8, "hs_floor_lamp"); A.call(3, 8, "hs_plant_small")
+			A.call(5, 8, "hs_globe")
+			m.dress_flat = [{"n": "hs_rug_pink", "p": px.call(0.9, 3.9), "rug": true}, {"n": "hs_rug_green", "p": px.call(6.05, 7.2), "rug": true},
+				{"n": "hs_pic_a", "p": px.call(1.6, 6.15)}, {"n": "hs_pic_b", "p": px.call(2.7, 6.15)}]
+			m.lights = [{"x": 2, "y": 3, "r": 60}, {"x": 7, "y": 5, "r": 80}, {"x": 2, "y": 8, "r": 60}]
 		2, 3:
-			# bedroom nook top left behind a short wall
-			m.fill(7, 0, 1, 5, "walltop")
-			m.add_obj(3, 2, "nightstand")
-			m.add_obj(4, 2, "chest", {"items": [], "fixture": true})
-			m.add_obj(5, 2, "wardrobe", {"w": 2, "items": []})
-			m.add_obj(3, 1, "wall_art", {"v": 1})
-			m.add_obj(6, 4, "mirror")
-			# kitchen and dining on tiles
-			m.fill(8, 2, sz.x - 9 if level == 2 else 9, 5, "floor_tile")
+			# a bedroom behind a door (top left), the long kitchen on tiles (top right), the sitting room by the hearth
+			# along the bottom, and a bathroom (bottom right). Level 3 adds the spare room on the east with the cellar
+			var kx1 := 16
+			vwall.call(7, 2, 7, [4]); hwall.call(1, 6, 6)
+			m.fill(1, 2, 6, 4, "floor_carpet")
+			m.fill(8, 2, kx1 - 7, 4, "floor_tile")
+			# the bathroom: walls round x 13..16, y 8..10, a door on its west side
+			hwall.call(13, kx1, 6)
+			vwall.call(12, 6, 10, [9])
+			m.fill(13, 8, 4, 3, "floor_tile")
+			A.call(1, 2, "big_bed", {"w": 2, "h": 2}); A.call(3, 2, "hs_nightlamp"); A.call(4, 2, "chest", {"items": [], "fixture": true})
+			A.call(5, 2, "wardrobe", {"w": 2, "items": []})
+			A.call(1, 5, "hs_plant_small"); A.call(3, 1, "wall_art", {"v": 1})
 			run.call(8, ["c0", "c1", "s", "c2", "stove", "c3", "fridge"])
-			m.add_obj(10, 1, "window"); m.add_obj(14, 1, "window")
-			m.add_obj(16, 2, "house_plant", {"v": 0})
-			m.add_obj(11, 4, "dining_table_white", {"w": 2, "h": 2})
-			m.add_obj(10, 4, "chair"); m.add_obj(10, 5, "chair"); m.add_obj(13, 4, "chair_l"); m.add_obj(13, 5, "chair_l")
-			m.add_obj(8, 1, "wall_map", {"w": 2})
-			# sitting room by the fireplace: a short wall closes off the bedroom nook (a way through at 5-6), and the
-			# fireplace is built into it (Dec 2)
-			# (two tiles tall like the back wall: its upper half in row 5), and the fireplace stands against it
-			m.fill(1, 5, 4, 1, "walltop")
-			m.fill(1, 6, 4, 1, wall)
-			m.add_obj(1, 7, "hearth", {"w": 2, "h": 1})
-			m.add_obj(4, 9, "armchair"); m.add_obj(5, 8, "lamp")
-			m.add_obj(6, 9, "ham_radio", {"fixture": true})
-			m.add_obj(14, 9, "bookcase", {"w": 2})
-			m.add_obj(16, 10, "house_plant", {"v": 1})
-			m.lights = [{"x": 12, "y": 4, "r": 80}]
+			A.call(10, 1, "window"); A.call(14, 1, "window")
+			A.call(16, 2, "hs_plant_tall")
+			A.call(11, 4, "dining_table_white", {"w": 2, "h": 2})
+			A.call(10, 4, "chair"); A.call(10, 5, "chair"); A.call(13, 4, "chair_l"); A.call(13, 5, "chair_l")
+			A.call(8, 1, "wall_map", {"w": 2})
+			# sitting room: the hearth against the bedroom wall, armchairs and a sofa round a rug, books and the radio
+			A.call(2, 8, "hearth", {"w": 2, "h": 1}); A.call(1, 8, "hs_floor_lamp")
+			A.call(4, 8, "hs_bookshelf", {"w": 2}); A.call(6, 8, "hs_bookshelf_b", {"w": 2})
+			A.call(1, 10, "armchair"); A.call(4, 10, "hs_sofa_brown", {"w": 2})
+			A.call(11, 10, "ham_radio", {"fixture": true}); A.call(11, 8, "hs_plant_tall")
+			A.call(7, 10, "hs_globe")
+			# the bathroom
+			A.call(13, 8, "hs_toilet"); A.call(14, 8, "hs_vanity", {"w": 2}); A.call(16, 8, "hs_tub", {"h": 2})
+			A.call(13, 10, "hs_towels"); A.call(16, 10, "hs_washer")
+			m.dress_flat = [{"n": "hs_rug_orange", "p": px.call(1.6, 3.8), "rug": true}, {"n": "hs_rug_round", "p": px.call(2.0, 8.95), "rug": true},
+				{"n": "hs_rug_green", "p": px.call(10.6, 3.6), "rug": true},
+				{"n": "hs_pic_a", "p": px.call(1.4, 6.15)}, {"n": "hs_pic_d", "p": px.call(5.3, 6.15)}, {"n": "hs_mirror", "p": px.call(14.5, 6.05)}]
+			m.lights = [{"x": 12, "y": 4, "r": 90}, {"x": 3, "y": 3, "r": 70}, {"x": 4, "y": 9, "r": 80}, {"x": 14, "y": 9, "r": 50}]
 			if level == 3:
-				# the spare room on the right, through an opening at the bottom, with the way down to the cellar
-				m.fill(17, 0, 1, 8, "walltop")
-				m.fill(18, 1, 5, 1, wall)
+				# the spare room on the east, through a door off the kitchen, with the way down to the cellar
+				vwall.call(17, 2, 10, [4])
 				m.fill(18, 2, 5, 9, "floor_carpet")
-				m.add_obj(18, 2, "old_bed", {"h": 2})
-				m.add_obj(19, 2, "nightstand")
-				m.add_obj(20, 1, "window")
-				m.add_obj(22, 2, "bookcase", {"w": 1})
-				m.add_obj(21, 6, "cellar_ladder")
+				A.call(18, 2, "hs_bed_blue", {"w": 2, "h": 2}); A.call(20, 2, "hs_nightlamp"); A.call(20, 1, "window")
+				A.call(21, 2, "hs_cabinet", {"w": 2})
+				A.call(21, 6, "cellar_ladder")
 				m.warps.append({"x": 21, "y": 6, "w": 1, "h": 1, "to": "cellar", "tx": 6, "ty": 3, "dir": "down"})
-				m.add_obj(22, 9, "house_plant", {"v": 0})
-				m.add_obj(18, 9, "armchair")
+				A.call(22, 10, "hs_plant_tall"); A.call(18, 10, "armchair"); A.call(19, 10, "hs_floor_lamp")
+				m.dress_flat.append({"n": "hs_rug_check", "p": px.call(18.4, 4.6), "rug": true})
+				m.dress_flat.append({"n": "hs_pic_c", "p": px.call(19.0, 1.1)})
+				m.lights.append({"x": 20, "y": 5, "r": 70})
 	orient_chairs(m)
 	return m
 

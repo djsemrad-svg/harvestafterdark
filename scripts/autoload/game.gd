@@ -978,9 +978,11 @@ func build_persistent_maps() -> void:
 	_restore_dropped()
 	sync_gates()
 	Terrain.setup(maps)
+	Yard.setup(maps)            # Dec 13: Jo's work yard, once built (needs the terrain)
 	PathShape.setup(maps)       # Dec 12, 17:22: dirt paths worn into the grass here and there (once per world)
 	RiverPosts.setup(maps)      # Dec 5: guard posts on the town's riverbanks (needs the terrain)
-	ZooDress.setup(maps)        # Dec 6: Modern Zoo pieces about the world (needs the terrain)
+	ZooDress.setup(maps)        # Dec 6
+	Climate.dress(maps)         # Dec 13: what grows only at the north or south end (once per world): Modern Zoo pieces about the world (needs the terrain)
 	Coast.dress_dec12(maps)     # Dec 12: more LimeZu sea rocks, arches, bobbing buoys and dune plants
 	TallGrass.setup(maps)       # Dec 7: tall grass in the wild places
 	Festivals.setup(maps)
@@ -3454,6 +3456,8 @@ func shop_stock(shop_id: String) -> Array:
 			continue
 		if e.get("service", "") == "greenhouse" and (state.flags.get("greenhouse", false) or state.flags.get("greenhouse_pending", false)):
 			continue
+		if e.get("service", "") == "yard" and (Yard.built() or state.flags.get("yard_pending", false) or not state.flags.get("yard_offer", false)):
+			continue
 		if e.get("service", "") == "unlock" and (state.unlocked.get(e.region, false) or state.flags.get("pending_unlocks", []).has(e.region)):
 			continue
 		if e.get("service", "") == "unlock" and e.has("needs_region") and not state.unlocked.get(e.needs_region, false):
@@ -3581,6 +3585,17 @@ func shop_buy(shop_id: String, e: Dictionary, qty: int) -> String:
 		state.energy = maxf(float(state.energy), max_energy() * 0.5)
 		Sfx.play("eat")
 		toast("Elias patches you up%s. Good as new." % (" and treats your " + ", ".join(had.map(func(k): return Injuries.NAMES[k].to_lower())) if not had.is_empty() else ""))
+		return ""
+	if e.get("service", "") == "yard":
+		for m in e.mats:
+			if count_item(m[0]) < m[1]:
+				Sfx.play("error")
+				return "Jo needs %d %s for the yard (you have %d)." % [m[1], Data.items[m[0]].name, count_item(m[0])]
+		for m in e.mats:
+			remove_item(m[0], m[1])
+		state.flags.yard_pending = true
+		Sfx.play("coin")
+		toast("Jo will lay out your work yard tonight, east of the path by your front door.")
 		return ""
 	if e.get("service", "") == "greenhouse":
 		for m in e.mats:
@@ -3770,6 +3785,7 @@ func rebuild_house() -> void:
 func set_house_level(lv: int) -> void:
 	state.house_level = clampi(lv, 0, 3)
 	rebuild_house()
+	if Yard.built() and maps.has("homestead"): Yard.apply(maps.homestead)
 
 func _fit_house(nm: GameMap) -> void:
 	var dyn = state.maps_dyn.get("house")
@@ -4189,6 +4205,8 @@ func end_day(reason: String) -> void:
 				state.can_water = can_capacity()
 			rep.lines.append("Ines finished your %s %s. It is back in your pack." % [Data.tool_tiers[int(u.tier)].name, Data.tool_defs[t].name])
 			quest_event("upgrade", {"n": 1})
+	if state.flags.get("yard_pending", false):
+		Yard.build(rep)
 	if state.flags.get("greenhouse_pending", false):
 		state.flags.erase("greenhouse_pending")
 		state.flags.greenhouse = true
@@ -4202,6 +4220,9 @@ func end_day(reason: String) -> void:
 		state.house_level = int(state.flags.house_upgrade_to)
 		state.flags.erase("house_upgrade_to")
 		rebuild_house()
+		if Yard.built():
+			Yard.apply(maps.homestead)
+			if house_level() >= 2: rep.lines.append("Hal had wood and pavers to spare: your work yard got new paving, a white fence and %s." % ("a lamp post" if house_level() == 2 else "a bigger shed"))
 		rep.lines.append(["", "Hal cleaned up the farmhouse overnight. It finally feels like a home.", "Hal opened up the farmhouse overnight: a long kitchen, a bedroom nook and a hearth.", "Hal finished the spare room and the cellar overnight. The ladder is in the spare room."][house_level()])
 	if state.flags.has("house_repair_to"):
 		state.flags.house_condition = int(state.flags.house_repair_to)
@@ -4238,6 +4259,7 @@ func end_day(reason: String) -> void:
 	Relics.daily()
 	TallGrass.daily(maps)
 	# 8. relationships and events
+	Yard.morning(rep)      # Dec 13: Jo's offer of a work yard (spring 8)
 	if shipped:
 		quest_event("ship", {"n": shipped})
 	check_quest_unlocks()

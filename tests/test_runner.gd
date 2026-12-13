@@ -1349,6 +1349,9 @@ func run_all() -> void:
 	run_dec12c()
 	run_festgames()
 	run_tavern()
+	run_yard()
+	run_regions()
+	run_houserooms()
 	run_dumpobjs()
 	run_dec8()
 	await run_tutorial()
@@ -5681,7 +5684,7 @@ func run_farmhouse() -> void:
 		if o.type == "fridge" and o.items.any(func(st): return st != null and st.id == "radish"): fridge_ok = true
 		if o.type == "chest" and o.items.any(func(st): return st != null and st.id == "copper_ore"): chest_ok = true
 	check("Farmhouse: Hal cleans it up overnight (wood and cloth); placed things and what's stored stay",
-		no_mats != "" and err == "" and G.house_level() == 1 and h.layout == "house1_v5" and crate_ok and fridge_ok and chest_ok and h.get_obj(2, 4) == null,
+		no_mats != "" and err == "" and G.house_level() == 1 and h.layout == "house1_v6" and crate_ok and fridge_ok and chest_ok and h.get_obj(2, 4) == null,
 		"no_mats=%s err=%s level=%d crate=%s fridge=%s chest=%s" % [no_mats, err, G.house_level(), crate_ok, fridge_ok, chest_ok])
 	# the next one waits for the outside repairs
 	G.add_item("hardwood", 60, {"silent": true}); G.add_item("glass", 10, {"silent": true}); G.add_item("iron_bar", 5, {"silent": true})
@@ -7998,8 +8001,8 @@ func run_interiors() -> void:
 			if lt != null and lt.type == "table" and (rt == null or rt.type != "table") and o.type != "chair_l": wrong.append("%s %d,%d" % [m.id, int(o.x), int(o.y)])
 	check("Chairs face the table beside them", wrong.is_empty(), str(wrong.slice(0, 6)))
 	var h2: GameMap = MapBuilder.house(2)
-	var hearth = h2.get_obj(1, 7)
-	check("The bigger farmhouse has a built-in fireplace against a short wall", hearth != null and hearth.type == "hearth" and h2.tile_at(1, 6).begins_with("wall") and h2.tile_at(5, 6) != "wall_paper" and MapBuilder.find_path(h2, 2, 4, 9, 10) != null)
+	var hearth = h2.get_obj(2, 8)
+	check("The bigger farmhouse has a built-in fireplace against the bedroom wall (Dec 13: rooms with doors)", hearth != null and hearth.type == "hearth" and h2.tile_at(2, 7).begins_with("wall") and h2.tile_at(7, 4) != "wall_paper" and MapBuilder.find_path(h2, 2, 4, 9, 10) != null)
 	check("Every room prop has its picture, and walls have their upper halves", tex_ok and Dresser.lib().size() >= 90 and Art.override("tiles/wall_top.png") != null)
 
 
@@ -8125,7 +8128,7 @@ func run_radio() -> void:
 		var ro = null
 		for kk in hm.objects:
 			if hm.objects[kk].type == "ham_radio": ro = hm.objects[kk]
-		if ro == null or not hm.layout.ends_with("_v5"):
+		if ro == null or not hm.layout.ends_with("_v6"):
 			levels_ok = false
 			continue
 		var reach := false
@@ -8236,6 +8239,106 @@ func run_radio() -> void:
 	G.state.weather = "sun"
 
 ## Dec 12, 20:07 (Daniel: "i need the bar to be much bigger and WAY more detailed"): the rebuilt Lantern Post.
+## Dec 13: Jo's work yard: offered on spring 8, paid for at the workshop, built overnight (crops in the way give their
+## seeds back), benches fit its bays, and it grows with the house upgrades with the shed keeping what's in it
+func run_yard() -> void:
+	var G = Game
+	start("adventure", 2)
+	var m: GameMap = G.maps.homestead
+	var offered_early: bool = G.shop_stock("workshop").any(func(e): return e.get("service", "") == "yard")
+	G.state.day = 7
+	G.end_day("sleep")
+	var task: bool = G.state.quests.active.has("q_yard")
+	var listed: bool = G.shop_stock("workshop").any(func(e): return e.get("service", "") == "yard")
+	check("Yard (Dec 13): Jo's offer comes on spring 8 (a task and a line in Mercer Workshop), not before",
+		not offered_early and task and listed and int(G.state.day) == 8, "early=%s task=%s listed=%s day=%d" % [offered_early, task, listed, int(G.state.day)])
+	# a radish growing where the yard goes
+	m.soil[GameMap.k(16, 15)] = {"w": 1, "crop": {"id": "radish", "g": 1}}
+	var entry: Dictionary = {}
+	for e in G.shop_stock("workshop"):
+		if e.get("service", "") == "yard": entry = e
+	var short: String = G.shop_buy("workshop", entry, 1)
+	for mt in Yard.MATS: G.add_item(mt[0], mt[1], {"silent": true})
+	var seeds0: int = G.count_item("radish_seed")
+	var paid: String = G.shop_buy("workshop", entry, 1)
+	G.end_day("sleep")
+	var shed = m.get_obj(Yard.SHED.x, Yard.SHED.y)
+	check("Yard (Dec 13): pay Jo 60 wood, 40 stone and 15 fiber and the yard is there in the morning: floor, fence, dividers, a 48-slot shed; the radish's seed comes back",
+		short != "" and paid == "" and Yard.tier() == 1 and str(m.tile_at(16, 10)) == "yard1" and str(m.tile_at(16, 12)) == "ypath1" and shed != null and str(shed.type) == "yd_shed"
+		and int(shed.get("slots", 0)) == 48 and m.get_obj(Yard.RECT.position.x, Yard.RECT.position.y) != null and str(m.get_obj(19, 10).type) == "yd_wall_top"
+		and not m.soil.has(GameMap.k(16, 15)) and G.count_item("radish_seed") == seeds0 + 1 and G.state.quests.done.has("q_yard"),
+		"short=%s paid=%s tier=%d tile=%s shed=%s seeds=%d->%d" % [short, paid, Yard.tier(), m.tile_at(16, 10), str(shed), seeds0, G.count_item("radish_seed")])
+	# the bays take the benches: the 4 x 2 Workbench in the wide one, a 3 x 2 in each narrow one, the way in stays open
+	var fits := []
+	for b in [[Rect2i(15, 10, 4, 2)], [Rect2i(20, 10, 3, 2)], [Rect2i(15, 14, 4, 2)], [Rect2i(20, 14, 3, 2)], [Rect2i(24, 14, 3, 2)]]:
+		fits.append(G.place_fits(m, b[0], Vector2i(-5, -5)))
+	var open_way := not m.is_solid(14, 12) and m.get_obj(14, 12) == null and m.get_obj(14, 13) == null and m.get_obj(20, 12) == null
+	check("Yard (Dec 13): a Workbench fits the wide bays and a 3 x 2 bench every narrow one; the gate and walkway are open",
+		not fits.has(false) and open_way, "fits=%s open=%s" % [str(fits), open_way])
+	# Hal's upgrades: tier 2 then 3, a bench you placed stays and the shed keeps its things
+	m.add_obj(15, 10, "workbench", {"w": 4, "h": 2})
+	shed.items.append({"id": "wood", "qty": 7})
+	G.set_house_level(2)
+	var t2: bool = Yard.tier() == 2 and str(m.tile_at(16, 10)) == "yard2" and str(m.get_obj(14, 9).type) == "yd_fence_tl" and int(m.get_obj(14, 9).v) == 1
+	G.set_house_level(3)
+	var sh3 = m.get_obj(Yard.SHED.x, Yard.SHED.y)
+	check("Yard (Dec 13): it grows with the house (pavers, white fence, lamp post, then the 96-slot painted shed); your bench and the shed's things stay",
+		t2 and Yard.tier() == 3 and str(m.get_obj(15, 10).type) == "workbench" and int(sh3.get("slots", 0)) == 96 and int(sh3.v) == 1
+		and sh3.items.any(func(s): return s != null and s.id == "wood" and int(s.qty) == 7) and str(m.get_obj(26, 12).type) == "yd_lamp",
+		"t2=%s tier=%d bench=%s shed=%s" % [t2, Yard.tier(), str(m.get_obj(15, 10)), str(sh3)])
+
+## Dec 13: north and south: windier and snowier up on the ridge, calmer down by the sea; birch and pine up north,
+## oak and elm down south; white hares and ravens up north, frogs and gulls down south; mushrooms and frost-split
+## stones on the ridge, sunflowers in the south
+func run_houserooms() -> void:
+	start("adventure", 2)
+	var cut := []
+	for lv in 4:
+		var hm: GameMap = MapBuilder.house(lv)
+		var spots := [Vector2i(MapBuilder.HOUSE_DOOR[lv], MapBuilder.HOUSE_SIZE[lv].y - 2)]
+		if lv >= 2: spots.append(Vector2i(14, 9))
+		if lv == 3: spots.append(Vector2i(21, 7))
+		for sp in spots:
+			var path = MapBuilder.find_path(hm, 2, 4, sp.x, sp.y)
+			if path == null: cut.append("%d:%s" % [lv, str(sp)])
+	check("Farmhouse (Dec 13): from the bed you can walk to the front door, the bathroom and the spare room's ladder at every level",
+		cut.is_empty(), str(cut))
+
+func run_regions() -> void:
+	var G = Game
+	start("adventure", 2)
+	var mt: GameMap = G.maps.mountain; var co: GameMap = G.maps.coast; var hs: GameMap = G.maps.homestead
+	var calm := 1.0; var gale := 0.0; var lo := 1.0; var hi := 0.0
+	for i in 60:
+		var tt := i * 1.7
+		calm = minf(calm, Climate.wind(co, "summer", "sun", tt)); gale = maxf(gale, Climate.wind(mt, "winter", "sun", tt))
+		var hw := Climate.wind(hs, "winter", "sun", tt)
+		lo = minf(lo, hw); hi = maxf(hi, hw)
+	check("Regions (Dec 13): the ridge in winter blows hardest and the coast in summer is calm; gusts come and go; snow falls thicker up north",
+		gale > 0.6 and calm < 0.15 and hi - lo > 0.15 and Climate.snow_mult(mt) > Climate.snow_mult(co), "gale=%.2f calm=%.2f gusts=%.2f..%.2f" % [gale, calm, lo, hi])
+	var nk: Array = Climate.tree_kinds(mt, false); var sk: Array = Climate.tree_kinds(co, false)
+	G.state.day = 95
+	var tn := {}; Climate.critters(mt, "winter", false, tn)
+	var ts := {}; Climate.critters(co, "summer", false, ts)
+	var pics := ["gull_0", "gull_3", "frog_0", "frog_1", "hare_0", "hare_1"].all(func(k): return Art.override("critters/%s.png" % k) != null)
+	check("Regions (Dec 13): birch up north and oak down south; snowshoe hares and ravens on the ridge in winter, gulls on the coast; every new animal has its picture",
+		nk.has("lzbirch") and not sk.has("lzbirch") and sk.has("lzoak") and tn.has("hare") and int(tn.get("crow", 0)) >= 2 and ts.has("gull") and pics,
+		"north=%s south=%s n=%s s=%s pics=%s" % [str(nk), str(sk), str(tn), str(ts), pics])
+	var counts := {}
+	for mid in ["mountain", "coast", "riverlands"]:
+		for kk in G.maps[mid].objects:
+			var o: Dictionary = G.maps[mid].objects[kk]
+			if str(o.type) in ["rg_mush", "rg_pebbles", "rg_sunflower"]:
+				counts[mid + ":" + str(o.type)] = int(counts.get(mid + ":" + str(o.type), 0)) + 1
+	var bad := []
+	for mid in ["mountain", "coast"]:
+		for kk in G.maps[mid].objects:
+			var o: Dictionary = G.maps[mid].objects[kk]
+			if str(o.type).begins_with("rg_") and (str(G.maps[mid].tile_at(int(o.x), int(o.y))) != "grass" or Art.obj_override(o, "winter").is_empty()): bad.append(mid + str(o))
+	check("Regions (Dec 13): mushrooms and stones on the ridge, sunflowers in the south, only on open grass and with a picture for every season",
+		int(counts.get("mountain:rg_pebbles", 0)) > 0 and int(counts.get("coast:rg_sunflower", 0)) + int(counts.get("riverlands:rg_sunflower", 0)) > 0
+		and not counts.has("coast:rg_mush") and bad.is_empty(), "counts=%s bad=%s" % [str(counts), str(bad.slice(0, 3))])
+
 func run_tavern() -> void:
 	var G = Game
 	start("adventure", 2)

@@ -18,7 +18,8 @@ var PINE := ["#163f2a", "#1f5a36", "#2e7a46", "#46985a"]
 const TILE_TYPES := ["grass", "dirt", "road", "pave", "sand", "water", "floor", "wall", "walltop", "mfloor", "mwall", "cliff", "bridge", "void", "mfloor2", "mwall2",
 	"floor_oak", "floor_tile", "floor_carpet", "floor_concrete", "floor_lab",
 	"wall_paper", "wall_rose", "wall_panel", "wall_brick", "wall_concrete", "wall_lab",
-	"mfloor3", "mwall3", "mfloor4", "mwall4", "mfloor5", "mwall5", "mfloor6", "mwall6"]      # mine depth bands 21-100
+	"mfloor3", "mwall3", "mfloor4", "mwall4", "mfloor5", "mwall5", "mfloor6", "mwall6",      # mine depth bands 21-100
+	"yard1", "yard2", "yard3", "ypath1", "ypath2", "ypath3"]      # Dec 13: the work yard
 ## Floor and wall styles for rooms (Districts.STYLES picks them per building).
 const FLOOR_STYLES := ["floor", "floor_oak", "floor_tile", "floor_carpet", "floor_concrete", "floor_lab"]
 const WALL_STYLES := ["wall", "wall_paper", "wall_rose", "wall_panel", "wall_brick", "wall_concrete", "wall_lab"]
@@ -32,6 +33,7 @@ var TILE_PROPS := {
 	"floor_oak": {}, "floor_tile": {}, "floor_carpet": {}, "floor_concrete": {}, "floor_lab": {},
 	"wall_paper": {"solid": true}, "wall_rose": {"solid": true}, "wall_panel": {"solid": true}, "wall_brick": {"solid": true},
 	"wall_concrete": {"solid": true}, "wall_lab": {"solid": true},
+	"yard1": {}, "yard2": {}, "yard3": {}, "ypath1": {}, "ypath2": {}, "ypath3": {},      # Dec 13: the work yard (Yard)
 }
 
 const FONT := {
@@ -1205,7 +1207,7 @@ const WRECKS := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 17, 18, 19, 20, 21, 2
 ## Dec 12, 19:03 ("IF LIMEZU HAS IT, USE IT"): LimeZu's trees only now.
 const TREE_KINDS := ["lzoak", "lzoak2", "lzbirch", "lzbirch2", "lzelm", "lzwide"]
 const PINE_KINDS := ["lzpine", "lzpine2", "lzpine3", "lzpine4", "lzpine5"]
-const MANY_LOOKS := {"sea_rock": 10, "dune_grass": 8, "big_sea_rock": 2, "sea_arch": 4, "twig": 12, "dead_tree": 8, "tavern_bar": 8}
+const MANY_LOOKS := {"sea_rock": 10, "dune_grass": 8, "big_sea_rock": 2, "sea_arch": 4, "twig": 12, "dead_tree": 8, "tavern_bar": 8, "rg_mush": 6}
 func obj_override(o: Dictionary, season: String) -> Dictionary:
 	var t: String = o.type
 	var d: Dictionary = Data.obj_defs.get(t, {})
@@ -1215,8 +1217,14 @@ func obj_override(o: Dictionary, season: String) -> Dictionary:
 	if t == "car_wreck":      # Dec 12: many more kinds of wreck (a map can ask for one with "wv", e.g. stacked ones)
 		v = int(o.wv) if o.has("wv") else WRECKS[int(hash2(int(o.x), int(o.y), 91) * WRECKS.size()) % WRECKS.size()]
 	elif t == "tree" or t == "pine":   # Dec 12: LimeZu trees mixed in (Daniel: "even more diversity")
+		# Dec 13: down by the warm southern sea most of the conifers give way to broad oaks and elms
+		if t == "pine" and not o.has("tk") and Game.screen == "game" and Climate.lat(Game.map) > 0.8 and hash2(int(o.x), int(o.y), 97) < 0.6: t = "tree"
 		var kinds: Array = TREE_KINDS if t == "tree" else PINE_KINDS
-		v = (int(o.tk) if o.has("tk") else int(hash2(int(o.x), int(o.y), 93) * kinds.size())) % kinds.size()      # "tk": a kind on purpose
+		if not o.has("tk") and t == "tree" and Game.screen == "game":      # Dec 13: birch up north, oak and elm down south
+			var rk: Array = Climate.tree_kinds(Game.map, false)
+			v = TREE_KINDS.find(rk[int(hash2(int(o.x), int(o.y), 93) * rk.size()) % rk.size()])
+		else:
+			v = (int(o.tk) if o.has("tk") else int(hash2(int(o.x), int(o.y), 93) * kinds.size())) % kinds.size()      # "tk": a kind on purpose
 	elif t == "rock" and str(o.get("palette", "field")) == "field":      # nine LimeZu rocks
 		v = int(hash2(int(o.x), int(o.y), 94) * 9.0) % 9
 	elif MANY_LOOKS.has(t):

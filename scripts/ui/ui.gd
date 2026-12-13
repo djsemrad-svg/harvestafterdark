@@ -2155,7 +2155,7 @@ func _ov_chest() -> Control:
 	var o: Dictionary = overlay.obj
 	if not (o.get("items") is Array): o.items = []
 	var def: Dictionary = Data.obj_defs.get(o.type, {})
-	var size: int = int(def.storage) if typeof(def.get("storage")) == TYPE_INT else (Balance.inventory.fridge_slots if o.type == "fridge" else Balance.inventory.chest_slots)
+	var size: int = int(o.get("slots", def.storage)) if typeof(def.get("storage")) == TYPE_INT else (Balance.inventory.fridge_slots if o.type == "fridge" else Balance.inventory.chest_slots)
 	while o.items.size() < size: o.items.append(null)
 	var pw := _window(overlay.title, 420)
 	var v: VBoxContainer = pw[1]

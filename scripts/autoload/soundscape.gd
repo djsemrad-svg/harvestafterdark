@@ -367,9 +367,19 @@ func ambience_targets() -> Dictionary:
 		out["wind_forest"] = 0.95; out["wind_calm"] = 0.7
 	elif season == "winter" or w == "wind":
 		out["wind_calm"] = 0.6 if season == "winter" else 0.5
+	# Dec 13: the wind rises and falls with the gusts you see (Climate.wind): hardest up north and in winter, a breath
+	# in a southern summer; past a point it roars in the trees
+	var wv := Climate.wind(m, season, w)
+	if not rain and wv > 0.22:
+		out["wind_calm"] = maxf(float(out.get("wind_calm", 0.0)), clampf((wv - 0.2) * 1.1, 0.0, 0.85))
+	if not rain and wv > 0.5 and (Climate.north(m) or season == "winter"):
+		out["wind_forest"] = maxf(float(out.get("wind_forest", 0.0)), clampf((wv - 0.45) * 1.4, 0.0, 0.9))
 	if not rain:
 		if night:
-			if season != "winter": out["night"] = 0.7
+			# crickets and night insects: loudest on summer nights, softer in spring and autumn, warmer in the south
+			if season != "winter":
+				var nv: float = {"summer": 0.85, "spring": 0.5, "autumn": 0.4}.get(season, 0.6)
+				out["night"] = clampf(nv + (0.1 if Climate.south(m) else (-0.15 if Climate.north(m) else 0.0)), 0.0, 1.0)
 		else:
 			if season != "winter" and t < 19 * 60:
 				# Dec 7: open fields hum with birds and insects; the woods keep the forest birds

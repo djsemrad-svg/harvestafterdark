@@ -254,9 +254,10 @@ func _draw() -> void:
 			elif t == "sand" and season == "winter":
 				var ss: Texture2D = StreetLook.sand_snow(m, x, y)
 				if ss != null: draw_texture(ss, pos)
-			if t == "grass" and m.outdoor and _dirt_case(m, x, y, t).is_empty():
-				var gd: Array = _grass_detail(m, x, y)
-				if not gd.is_empty(): draw_texture(Art.grass_detail(int(gd[0]), int(gd[1]), season, str(gd[2])), pos)
+			if t == "grass" and m.outdoor:
+				var gdc: Array = _dirt_case(m, x, y, t)
+				var gdt: Texture2D = _grass_detail_tex(m, x, y, season) if gdc.is_empty() else _grass_detail_tex(m, x, y, season, _dirt_pic(m, x, y, gdc, season, v % 4), Art.get_tile("grass", season, v % 4, 0))
+				if gdt != null: draw_texture(gdt, pos)
 			if m.mine and t.begins_with("mfloor") and m.tile_at(x, y - 1).begins_with("mwall"):
 				for i in 4: draw_rect(Rect2(pos + Vector2(0, i), Vector2(16, 1)), Color(0, 0, 0, 0.34 - i * 0.08))
 			if t == "road" or t == "dirt" or t == "sand":
@@ -610,6 +611,8 @@ func _shore_case(m: GameMap, x: int, y: int, t: String) -> Array:
 ## dirt, or sand on the coast). No bare ground in town (it's kept), on tilled soil, round doors and warps, or under
 ## steps and cliff pieces. Worked out once per tile and kept.
 var _gdet := {}
+var _gdet_ok := {}
+var _gdet_season := ""
 var _gdet_map: GameMap = null
 func _gn(x: float, y: float, salt: int) -> float:
 	var ix := int(floor(x)); var iy := int(floor(y))
@@ -618,35 +621,109 @@ func _gn(x: float, y: float, salt: int) -> float:
 	var a := Art.hash2(ix, iy, salt); var b := Art.hash2(ix + 1, iy, salt)
 	var c := Art.hash2(ix, iy + 1, salt); var d := Art.hash2(ix + 1, iy + 1, salt)
 	return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
-func _grass_detail(m: GameMap, x: int, y: int) -> Array:
-	if _gdet_map != m:
+## Dec 13 (Daniel: patches that "look a bit glitchy"): the soft darker and lighter patches over the grass and the odd
+## bare patch, now worked out per pixel from two slow noise fields sampled every 4 pixels (no more corner values
+## blended across a tile, which made straight diagonal edges and hard squares). Bare ground fades out near tilled
+## soil, terrain, doors and in town, so patches never stop at a tile line. Edges: a dark LimeZu rim with grass
+## tufts reaching over it, no checkerboard. One picture per tile, kept per map and season (null = plain grass).
+## On a tile where a path's edge is drawn (edge_pic), only the shading, and only over its grass pixels (those that
+## match the plain grass tile), so the patches run on up to the path.
+func _grass_detail_tex(m: GameMap, x: int, y: int, season: String, edge_pic: Texture2D = null, grass_pic: Texture2D = null) -> Texture2D:
+	if _gdet_map != m or _gdet_season != season:
 		_gdet_map = m
+		_gdet_season = season
 		_gdet = {}
+		_gdet_ok = {}
 	var kk := y * m.w + x
 	if _gdet.has(kk): return _gdet[kk]
 	var salt := (hash(m.id) & 0xffff)
-	var sh := 0; var bs := 0
-	var bare_ok := m.id != "town" and not m.soil.has(GameMap.k(x, y)) and not m.tov.has(GameMap.k(x, y))
-	for wp in m.warps:
-		if absi(x - int(wp.x)) <= 2 and absi(y - int(wp.y)) <= 2: bare_ok = false
-	for c in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
-		var cx := float(x + c.x); var cy := float(y + c.y)
-		var sv := 0.65 * _gn(cx / 5.0, cy / 5.0, salt + 11) + 0.35 * _gn(cx / 2.3, cy / 2.3, salt + 12)
-		var bv := 0.7 * _gn(cx / 4.0, cy / 4.0, salt + 21) + 0.3 * _gn(cx / 1.7, cy / 1.7, salt + 22)
-		sh = sh * 10 + clampi(int(sv * 10.0), 0, 9)
-		bs = bs * 10 + (clampi(int((bv - 0.22) * 14.0), 0, 9) if bare_ok else 0)
-	var res := []
-	var any_shade := false
-	for i in 4:
-		var d := sh / int(pow(10, 3 - i)) % 10
-		if d >= 6 or d <= 2: any_shade = true
-	var any_bare := false
-	for i in 4:
-		if bs / int(pow(10, 3 - i)) % 10 >= 7: any_bare = true
-	if any_shade or any_bare:
-		res = [sh, bs if any_bare else 0, "sand" if m.id == Coast.OUT.id else "dirt"]
-	_gdet[kk] = res
-	return res
+	var sf := PackedFloat32Array(); var bf := PackedFloat32Array()
+	sf.resize(25); bf.resize(25)
+	var any_s := false; var any_b := false
+	for j in 5:
+		for i in 5:
+			var cx := float(x) + i * 0.25; var cy := float(y) + j * 0.25
+			var sv := 0.65 * _gn(cx / 5.0, cy / 5.0, salt + 11) + 0.35 * _gn(cx / 2.3, cy / 2.3, salt + 12)
+			var bv := 0.7 * _gn(cx / 4.0, cy / 4.0, salt + 21) + 0.3 * _gn(cx / 1.7, cy / 1.7, salt + 22)
+			bv -= _bare_penalty(m, cx, cy)
+			sf[j * 5 + i] = sv; bf[j * 5 + i] = bv
+			if sv > 0.58 or sv < 0.3: any_s = true
+			if bv > 0.72: any_b = true
+	if season == "winter" or edge_pic != null: any_b = false
+	if not any_s and not any_b:
+		_gdet[kk] = null
+		return null
+	var dirt: Image = Art.get_tile("sand" if m.id == Coast.OUT.id else "dirt", season, int(Art.hash2(x, y, 6) * 997.0) % 4, 0).get_image()
+	dirt.convert(Image.FORMAT_RGBA8)
+	var snow := season == "winter"
+	var out := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	var B := PackedFloat32Array(); B.resize(18 * 18)       # the bare field with a 1-pixel margin, for the rim
+	for py in range(-1, 17):
+		for px in range(-1, 17):
+			B[(py + 1) * 18 + px + 1] = _bilin(bf, clampf(px + 0.5, 0.0, 16.0), clampf(py + 0.5, 0.0, 16.0)) + (Art.hash2(x * 16 + px, y * 16 + py, 77) - 0.5) * 0.03
+	for py in 16:
+		for px in 16:
+			var b := B[(py + 1) * 18 + px + 1]
+			if any_b and b > 0.75:
+				var edge := false
+				for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					if B[(py + 1 + o.y) * 18 + px + 1 + o.x] <= 0.75: edge = true
+				var dc := dirt.get_pixel(px, py)
+				var h := Art.hash2(x * 16 + px, y * 16 + py, 91)
+				if edge and h < 0.35: continue      # a grass tuft over the edge (plain grass shows through)
+				if edge: dc = Color(dc.r * 0.62, dc.g * 0.5, dc.b * 0.52)
+				elif b < 0.79: dc = Color(dc.r * 0.82, dc.g * 0.74, dc.b * 0.7)
+				out.set_pixel(px, py, Color(dc, 1.0))
+				continue
+			if not any_s: continue
+			var sv := _bilin(sf, px + 0.5, py + 0.5) + (Art.hash2(x * 16 + px, y * 16 + py, 78) - 0.5) * 0.025
+			if sv > 0.62: out.set_pixel(px, py, Color(0.08, 0.19, 0.11, 0.24) if not snow else Color(0.5, 0.6, 0.75, 0.14))
+			elif sv > 0.585: out.set_pixel(px, py, Color(0.08, 0.19, 0.11, 0.12) if not snow else Color(0.5, 0.6, 0.75, 0.07))
+			elif sv < 0.26: out.set_pixel(px, py, Color(0.9, 1.0, 0.55, 0.11) if not snow else Color(1, 1, 1, 0.12))
+			elif sv < 0.29: out.set_pixel(px, py, Color(0.9, 1.0, 0.55, 0.055) if not snow else Color(1, 1, 1, 0.06))
+	if edge_pic != null:
+		var ei: Image = edge_pic.get_image(); var gi: Image = grass_pic.get_image()
+		ei.convert(Image.FORMAT_RGBA8); gi.convert(Image.FORMAT_RGBA8)
+		for py in 16:
+			for px in 16:
+				if not ei.get_pixel(px, py).is_equal_approx(gi.get_pixel(px, py)): out.set_pixel(px, py, Color(0, 0, 0, 0))
+	var tex := ImageTexture.create_from_image(out)
+	_gdet[kk] = tex
+	return tex
+
+## One of the 5 x 5 samples (every 4 pixels) at a pixel position (0..16) inside the tile
+func _bilin(f: PackedFloat32Array, px: float, py: float) -> float:
+	var gx := clampf(px / 4.0, 0.0, 3.999); var gy := clampf(py / 4.0, 0.0, 3.999)
+	var ix := int(gx); var iy := int(gy)
+	var fx := gx - ix; var fy := gy - iy
+	var a := f[iy * 5 + ix]; var b := f[iy * 5 + ix + 1]; var c := f[(iy + 1) * 5 + ix]; var d := f[(iy + 1) * 5 + ix + 1]
+	return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
+
+## How much less likely bare ground is at a point (in tiles): none in town, fading out over 2 tiles round tilled soil,
+## raised ground, doors and anything built.
+func _bare_penalty(m: GameMap, cx: float, cy: float) -> float:
+	if m.id == "town": return 1.0
+	var best := 9.0
+	for ty in range(int(floor(cy)) - 2, int(floor(cy)) + 3):
+		for tx in range(int(floor(cx)) - 2, int(floor(cx)) + 3):
+			if _bare_ok(m, tx, ty): continue
+			var dx := maxf(0.0, maxf(tx - cx, cx - (tx + 1))); var dy := maxf(0.0, maxf(ty - cy, cy - (ty + 1)))
+			best = minf(best, sqrt(dx * dx + dy * dy))
+	return 0.0 if best >= 2.0 else 0.3 * (1.0 - best / 2.0)
+
+func _bare_ok(m: GameMap, tx: int, ty: int) -> bool:
+	var kk := ty * 10000 + tx
+	if _gdet_ok.has(kk): return _gdet_ok[kk]
+	var ok := m.in_bounds(tx, ty) and m.tile_at(tx, ty) == "grass" and not m.soil.has(GameMap.k(tx, ty)) and not m.tov.has(GameMap.k(tx, ty))
+	if ok and not m.height.is_empty() and int(m.height[ty * m.w + tx]) != int(m.height[clampi(ty + 1, 0, m.h - 1) * m.w + tx]): ok = false
+	if ok:
+		for wp in m.warps:
+			if absi(tx - int(wp.x)) <= 2 and absi(ty - int(wp.y)) <= 2: ok = false
+	if ok:
+		var o = m.get_obj(tx, ty)
+		if o != null and not Terrain.NATURAL.has(str(o.type)) and str(o.type) != "part": ok = false
+	_gdet_ok[kk] = ok
+	return ok
 
 ## A tile with a cliff face, steps, a trail or a waterfall on it (lips round a rise's top and a fall's foam are fine).
 func _tov_solid(m: GameMap, x: int, y: int) -> bool:
@@ -1208,7 +1285,7 @@ func _draw_critter(c: Dictionary, air: bool) -> void:
 	elif c.kind != "butterfly": _shadow(c.pos, tex.get_width() * 0.7)
 	var w := float(tex.get_width()); var h := float(tex.get_height())
 	# rabbits, rats and squirrels are drawn facing right; pigeons and crows facing left; flyers either way
-	var flip: bool = (int(c.face) < 0) if c.kind in ["rabbit", "rat", "squirrel"] + Wildlife.AMBLE else (int(c.face) > 0 and c.kind in ["pigeon", "crow"] and c.state != "fly")
+	var flip: bool = (int(c.face) < 0) if c.kind in ["rabbit", "rat", "squirrel", "hare"] + Wildlife.AMBLE else (int(c.face) > 0 and c.kind in ["pigeon", "crow", "gull"] and c.state != "fly")
 	var tl: Vector2 = (c.pos - Vector2(w / 2, h + alt)).round()
 	var tint: Color = c.get("tint", Color.WHITE)
 	# Dec 6: flipped with a transform (a rect with a negative width was drawn a whole picture-width to the right,
@@ -1850,7 +1927,7 @@ func update_lighting(m: GameMap) -> void:
 				if od.has("power") and not o.get("powered", false):
 					r = 0
 				if r > 0:
-					var oy := -12 if o.type == "lamp_post" else (-4 if o.type == "lamp" else 4)
+					var oy := -12 if o.type in ["lamp_post", "yd_lamp"] else (-4 if o.type == "lamp" else 4)
 					srcs.append([Vector2(x * 16 + 8, y * 16 + oy), r, true, od.get("shape", "") == "fire" or o.type in ["campfire", "campfire_ring", "hearth", "watch_fire", "furnace", "brick_furnace"]])
 		for st in m.structures:
 			var B: Dictionary = Data.buildings[st.kind]
@@ -1918,12 +1995,24 @@ var _cam_last := Vector2.INF
 var _gust := 0.0
 var _fog_tex: ImageTexture = null
 
-func update_weather(dt: float) -> void:
+## Dec 13 (Daniel: "slightly more windy and cold ... increased snowfall and wind gusts in the winter, slight breeze"):
+## how hard it's blowing here and now (Climate.wind: season, how far north, the weather, the gusts). On a clear day
+## with a real breeze the air carries a few petals, seed fluff, leaves or spindrift; snow falls thicker up north.
+var _wind := 0.0
+func fx_weather() -> String:
 	var w: String = env().weather
 	var m := current_map()
-	if not m.outdoor:
-		w = "sun"
-	var want = {"storm": 150, "rain": 105, "snow": 150, "blizzard": 260, "wind": 22}.get(w, 0)
+	if not m.outdoor: return "sun"
+	if w in ["sun", "cloudy", "clear"] and _wind > 0.3 and Game.screen == "game": return "wind"
+	return w
+
+func update_weather(dt: float) -> void:
+	var m := current_map()
+	_wind = Climate.wind(m, env().season, str(env().weather)) if Game.screen == "game" else 0.2
+	var w: String = fx_weather()
+	var breeze: bool = w == "wind" and str(env().weather) != "wind"
+	var want = {"storm": 150, "rain": 105, "snow": int(150 * Climate.snow_mult(m)), "blizzard": 260, "wind": int(14 + _wind * 18)}.get(w, 0)
+	if breeze: want = int(clampf((_wind - 0.3) / 0.5, 0.0, 1.0) * 22.0) + 3
 	var vs := view_size()
 	var cd := Vector2.ZERO if _cam_last == Vector2.INF else cam.position - _cam_last
 	if cd.length() > 64.0: cd = Vector2.ZERO          # a map change, not a walk
@@ -1945,7 +2034,7 @@ func update_weather(dt: float) -> void:
 				var loop: float = sin(anim_t * 0.35 + float(d.ph) * 3.0)
 				var fall: float = 8.0 + 16.0 * depth
 				if int(d.kind) >= 2 and loop > 0.92: fall *= -0.4      # caught by an updraft for a moment
-				d.p += Vector2(sway + _gust * 12.0 * depth, fall) * dt
+				d.p += Vector2(sway + _gust * 12.0 * depth + (_wind - 0.3) * 55.0 * depth, fall) * dt
 				if int(d.kind) >= 2 and d.p.y >= float(d.land) and randf() < 0.5:
 					snow_spark.append({"p": d.p.round(), "t": 0.0})
 					var nd2 := _new_drop(vs, false)
@@ -1954,7 +2043,7 @@ func update_weather(dt: float) -> void:
 			"blizzard":
 				d.p += Vector2((120.0 + _gust * 70.0) * depth, 30.0 + 35.0 * depth + sin(anim_t * 3.0 + depth * 11.0) * 10.0) * dt
 			"wind":
-				d.p += Vector2((70.0 + _gust * 40.0) * depth, sin(anim_t * 2.6 + depth * 23.0) * 22.0 + 6.0) * dt
+				d.p += Vector2((35.0 + _wind * 120.0) * depth, sin(anim_t * 2.6 + depth * 23.0) * 22.0 + 6.0) * dt
 				d.spin = float(d.get("spin", 0.0)) + dt * (4.0 + depth * 4.0)
 			"storm":
 				d.p += Vector2(-95.0, 300.0) * depth * dt
@@ -2068,7 +2157,7 @@ func _new_drop(vs: Vector2, anywhere: bool) -> Dictionary:
 	return {"p": p, "s": depth, "land": p.y + randf_range(40, vs.y + 20), "spin": randf() * 6.0}
 
 func draw_weather(ci: CanvasItem) -> void:
-	var w: String = env().weather
+	var w: String = fx_weather()
 	if not current_map().outdoor:
 		return
 	var vs := view_size()

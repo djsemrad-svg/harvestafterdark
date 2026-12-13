@@ -50,6 +50,7 @@ static func table(m: GameMap) -> Dictionary:
 	elif m.mood != "cold": t.fox = 1      # by day a fox is asleep somewhere sheltered
 	if m.id in ["riverlands", "mountain", "homestead", "hollow"] and season != "winter": t.badger = 1
 	if _has_water(m) and season != "winter": t.beaver = 2; t.otter = 2
+	Climate.critters(m, season, night, t)      # Dec 13: hares and ravens up north, frogs and gulls down south
 	if rain:
 		t.erase("flyer")
 	return t
@@ -133,7 +134,7 @@ static func _spawn(m: GameMap, pp: Vector2) -> void:
 			var tree := _tree_near(m, pp)
 			if tree == Vector2.ZERO: return
 			c.pos = tree + Vector2(randf_range(-6, 6), 4); c.tree = tree
-		"beaver", "otter":
+		"beaver", "otter", "frog":
 			var sh := _shore_spot(m, pp)
 			if sh == Vector2.ZERO: return
 			c.pos = sh
@@ -249,7 +250,7 @@ static func _move(m: GameMap, c: Dictionary, pp: Vector2, dt: float) -> void:
 		"flyer":
 			c.pos += c.vel * dt
 			c.frame = int(c.t / 0.14) % 2
-		"pigeon", "crow":
+		"pigeon", "crow", "gull":
 			if c.state == "idle":
 				c.frame = [0, 1, 0, 2, 0, 3][int(c.t / 0.3) % 6]      # standing, pecking
 				if near:      # takes off, away from you
@@ -262,11 +263,11 @@ static func _move(m: GameMap, c: Dictionary, pp: Vector2, dt: float) -> void:
 				c.pos += c.vel * dt
 				c.alt = minf(60.0, float(c.alt) + 50.0 * dt)
 				c.frame = int(c.t / 0.12) % 2
-		"rabbit", "rat":
+		"rabbit", "rat", "hare", "frog":
 			if near and c.state == "idle":
 				c.state = "run"
 				var away2: Vector2 = (c.pos - pp).normalized()
-				c.vel = away2 * (110.0 if c.kind == "rabbit" else 80.0)
+				c.vel = away2 * {"rabbit": 110.0, "hare": 130.0, "frog": 60.0}.get(String(c.kind), 80.0)
 			elif c.state == "idle" and int(c.t * 10) % 25 == 0 and randf() < 0.3:
 				c.vel = Vector2(randf_range(-1, 1), randf_range(-0.5, 0.5)).normalized() * 30.0
 				c.state = "hop"; c.hop_t = 0.3
@@ -361,10 +362,12 @@ static func _amble(m: GameMap, c: Dictionary, pp: Vector2, near: bool, dt: float
 
 ## Ground animals are drawn in among everything else; anything in the air on top, with a shadow below.
 static func is_airborne(c: Dictionary) -> bool:
-	return c.kind in ["flyer", "butterfly", "firefly"] or (c.kind in ["pigeon", "crow"] and c.state == "fly")
+	return c.kind in ["flyer", "butterfly", "firefly"] or (c.kind in ["pigeon", "crow", "gull"] and c.state == "fly")
 
 static func texture(c: Dictionary) -> Texture2D:
 	var k: String = c.kind
-	if k in ["pigeon", "crow"] and c.state == "fly": k = "flyer"
+	if k in ["pigeon", "crow", "gull"] and c.state == "fly": k = "flyer"
+	if k == "gull": return Art.override("critters/gull_%d.png" % (int(c.frame) % 4))
+	if k in ["frog", "hare"]: return Art.override("critters/%s_%d.png" % [k, int(c.frame) % 2])
 	if k == "fox" and c.state == "sleep": return Art.override("critters/fox_s%d.png" % int(c.frame))
 	return Art.override("critters/%s_%d.png" % [k, int(c.frame)])

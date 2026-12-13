@@ -18,22 +18,26 @@ extends RefCounted
 
 const VERSION := 2      # 2: trails, waterfalls, town banks (older plans are made again)
 ## Maps that try for one big hill with a second level first: [style, tries].
-const HILL := {"homestead": ["earth", 40], "riverlands": ["earth", 40]}
+const HILL := {"riverlands": ["earth", 40]}
 const FACE := {"earth": 2, "stone": 2, "turf": 1, "boulder": 1}
-const NATURAL := ["tree", "pine", "bush", "weeds", "rock", "twig", "stump", "forage", "wild_bush", "flower", "grass_tuft", "fern"]
+const NATURAL := ["tree", "pine", "bush", "weeds", "rock", "twig", "stump", "forage", "wild_bush", "flower", "grass_tuft", "fern", "rg_mush", "rg_pebbles", "rg_sunflower"]
 const GROUND := ["grass", "dirt", "sand"]
 
 ## What each outdoor map gets: [style, how many tries, near an edge?]
 const PLANS := {
-	"homestead": [["earth", 30, true], ["turf", 30, false], ["boulder", 12, false]],
+	# Dec 13 (Daniel: "a random platform in the middle of the property that just makes zero sense"): no random rises
+	# on the farm; the land rises at the back instead, toward the mountains in the north (FIXED)
+	"homestead": [],
 	"town": [["turf", 70, false]],
 	"residential": [["stone", 110, true], ["turf", 60, false]],
 	"industrial": [["stone", 90, true]],
 	"riverlands": [["earth", 50, true], ["boulder", 30, false], ["turf", 20, false]],
-	"mountain": [["stone", 45, true], ["boulder", 30, false], ["earth", 20, false]],
+	# Dec 13 (Daniel: "mountainous as the player goes north ... naturally slopes down to the southern ocean"): the ridge
+	# in the far north gets more and rockier rises; the coast in the far south only low boulder banks and grass
+	"mountain": [["stone", 70, true], ["boulder", 45, false], ["stone", 45, false], ["earth", 25, false]],
 	"dry_creek": [["stone", 45, true]],
 	"halvorsen": [["stone", 30, true], ["turf", 25, false]],
-	"coast": [["stone", 40, true], ["boulder", 25, false]],
+	"coast": [["boulder", 25, false], ["turf", 20, false]],
 	"hollow": [["earth", 45, true], ["boulder", 25, false], ["turf", 15, false]],      # Dec 7: Cedar Hollow
 	"riverside": [],
 }
@@ -45,7 +49,8 @@ static var enabled := true      # the test runner turns terrain off except in th
 ## Dec 5: the town's riverbank ones are grey stone with stone steps (a sixth field fixes the way up): they're the
 ## guard posts (RiverPosts), and Daniel wanted them to look like guard walls.
 const FIXED := {"town": [[6, 74, 12, 3, "stone", "steps"], [24, 74, 12, 3, "stone", "steps"], [39, 74, 10, 3, "stone", "steps"]],      # east of the bridge is the refugee camp
-	"riverside": [[2, 1, 16, 5, "turf"], [25, 1, 17, 5, "turf"]]}      # the Row's garden terraces, either side of the path down
+	"riverside": [[2, 1, 16, 5, "turf"], [25, 1, 17, 5, "turf"]],      # the Row's garden terraces, either side of the path down
+	"homestead": [[36, 0, 14, 7, "earth", "steps", "face"]]}      # (woods kept on top, only the face and its foot cleared)      # Dec 13: the back of the farm rises to the north-east      # the Row's garden terraces, either side of the path down
 ## How often the way up is a steep trail instead of steps, and how often a cliff gets a waterfall (one per map)
 const TRAIL := {"earth": 0.5, "turf": 0.5, "stone": 0.2, "boulder": 0.0}
 const FALL_CHANCE := 0.9      # Dec 7: was 0.65 (Daniel wants waterfalls); new maps only, old worlds keep their land
@@ -77,7 +82,7 @@ const FEED := [13, 6]
 ## A cliff picked by hand where a map's river bends (x, y, w, h, the fall's left column), tried before the search:
 ## in Cedar Hollow, east of the bend below the camp, falling into the river where it turns south.
 const WATER_FALL_SPOT := {"hollow": [63, 33, 11, 4, 64]}      # (the camp above leaves no room for a taller cliff here)      # the plunge pond: tiles wide (the fall's 3 in the middle) and deep
-const MAX_RISES := {"riverside": 2, "coast": 3, "homestead": 3, "town": 4, "residential": 4, "industrial": 3, "riverlands": 5, "mountain": 5, "dry_creek": 3, "halvorsen": 3, "hollow": 4}
+const MAX_RISES := {"riverside": 2, "coast": 3, "homestead": 3, "town": 4, "residential": 4, "industrial": 3, "riverlands": 5, "mountain": 8, "dry_creek": 3, "halvorsen": 3, "hollow": 4}
 
 # ================================================================ applying
 ## Make the planned rises for every outdoor map (planning them the first time), after saved objects are back.
@@ -89,6 +94,12 @@ static func setup(maps: Dictionary) -> void:
 	if not Game.state.terrain.get("_boulder", false):     # boulder rises came later: wild maps get them once (not your farm)
 		Game.state.terrain.erase("riverlands"); Game.state.terrain.erase("mountain")
 		Game.state.terrain["_boulder"] = true
+	if not Game.state.terrain.get("_north3", false):      # Dec 13: the ridge rockier, the coast flatter (planned again once)
+		Game.state.terrain.erase("mountain"); Game.state.terrain.erase("coast")
+		Game.state.terrain["_north3"] = true
+	if not Game.state.terrain.get("_home3", false):      # Dec 13: the farm's random rises go; the back rises instead
+		Game.state.terrain.erase("homestead")
+		Game.state.terrain["_home3"] = true
 	if not Game.state.terrain.get("_falls5", false):      # Dec 12, 14:21: no surface waterfalls
 		for id in Game.state.terrain.keys():
 			if not (Game.state.terrain[id] is Array): continue
@@ -153,7 +164,11 @@ static func apply(m: GameMap, r: Dictionary) -> void:
 	var f: int = FACE[st]
 	var sx := int(r.stairs)
 	m.rises.append(r)
-	if r.get("clear", false):      # hand-placed: clear the brush on and round the rise
+	if str(r.get("clear", "")) == "face":      # hand-placed in the woods: only the face, its foot and the row above
+		for y in range(y1 - 1, y1 + f + 5):
+			for x in range(x0 - 1, x1 + 2):
+				_clear_natural(m, x, y)
+	elif r.get("clear", false):      # hand-placed: clear the brush on and round the rise
 		for y in range(y0, y1 + f + 3):
 			for x in range(x0 - 1, x1 + 2):
 				_clear_natural(m, x, y)
@@ -394,6 +409,7 @@ static func plan(m: GameMap, id: String) -> Array:
 		if kept.size() >= int(MAX_RISES.get(id, 3)): break
 		var fc := {"x": fz[0], "y": fz[1], "w": fz[2], "h": fz[3], "lvl": 1, "style": fz[4], "stairs": -1, "clear": true}
 		if fz.size() > 5: fc.way = fz[5]
+		if fz.size() > 6: fc.clear = fz[6]
 		var got0 := _try(m, fc, r, reach0)
 		if not got0.is_empty():
 			kept.append(got0)
@@ -638,7 +654,7 @@ static func _try2(m: GameMap, c: Dictionary, r: RandomNumberGenerator, reach0: D
 		var front := Rect2i(int(stc.door_x) - 1, int(stc.y) + int(stc.h), 3, 3)
 		if front.intersects(Rect2i(x0 - 1, y0 - 1, int(c.w) + 2, int(c.h) + f + 2)): return _no("door front")
 	if c.get("clear", false):
-		for y in range(y0, y1 + f + 3):
+		for y in range(y1 - 1 if str(c.clear) == "face" else y0, y1 + f + (5 if str(c.clear) == "face" else 3)):
 			for x in range(x0 - 1, x1 + 2):
 				if m.in_bounds(x, y): _clear_natural(m, x, y)
 	for w in m.warps:

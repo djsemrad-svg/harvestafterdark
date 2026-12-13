@@ -1527,7 +1527,7 @@ func _ready() -> void:
 		var sts := []
 		for b in mm.structures: sts.append({"kind": b.kind, "x": b.x, "y": b.y, "w": b.w, "h": b.h})
 		var f := FileAccess.open("/tmp/dump_%s.json" % dm, FileAccess.WRITE)
-		f.store_string(JSON.stringify({"w": mm.w, "h": mm.h, "tiles": rows, "height": hts, "objects": objs, "structures": sts}))
+		f.store_string(JSON.stringify({"w": mm.w, "h": mm.h, "tiles": rows, "height": hts, "objects": objs, "structures": sts, "rises": Game.state.get("terrain", {}).get(dm, [])}))
 		f.close()
 		print("DUMPED ", dm)
 		get_tree().quit()
@@ -2838,6 +2838,78 @@ func _ready() -> void:
 			Game.enemies.clear()
 			await frames(30)
 			await shot("riverpost_%d_%s" % [int(r.x), str(RiverPosts.layout_of(r).kind)])
+		get_tree().quit()
+		return
+	if only == "yard":
+		# Dec 13: Jo's work yard at each tier (benches set in the bays for the third), then in winter and at night
+		main.ui.close_all()
+		main.ui.visible = false
+		Game.state.flags.tut_done = true
+		Game.state.time = 720; Game.state.weather = "sun"; Game.state.day = 12
+		Game.state.flags.yard = true
+		var hm: GameMap = Game.maps.homestead
+		Game.change_map("homestead", 20, 12, "down", {"silent": true})
+		for lv in [0, 2, 3]:
+			Game.set_house_level(lv)
+			if lv == 3:
+				for b in [[15, 10, "workbench"], [20, 10, "armory_bench"], [15, 14, "ammo_bench"], [20, 14, "sewing_table"], [24, 14, "brick_furnace"]]:
+					var fp: Array = Catalog.FOOTPRINT.get(b[2], [1, 1])
+					hm.add_obj(b[0], b[1], b[2], {"w": fp[0], "h": fp[1]})
+			Game.enemies.clear()
+			Game.player.pos = Vector2(20 * 16 + 8, 13 * 16 + 8)
+			main.world.view.snap_camera()
+			await frames(10)
+			await shot("yard_tier%d" % Yard.tier())
+		Game.state.day = 95
+		await frames(10)
+		await shot("yard_winter")
+		Game.state.day = 40; Game.state.time = 1290
+		await frames(10)
+		await shot("yard_night")
+		get_tree().quit()
+		return
+	if only == "wholemap":
+		# Dec 13: the whole of one map (env TOUR_MAP, TOUR_DAY, TOUR_TIME, TOUR_HOUSE house level), player hidden;
+		# camera positions go to /tmp/wholemap_cams.txt for stitching with tools/stitch.py
+		main.ui.close_all()
+		main.ui.visible = false
+		Game.state.flags.tut_done = true
+		Game.state.time = int(OS.get_environment("TOUR_TIME")) if OS.get_environment("TOUR_TIME") != "" else 720
+		Game.state.weather = OS.get_environment("TOUR_WEATHER") if OS.get_environment("TOUR_WEATHER") != "" else "sun"
+		if OS.get_environment("TOUR_DAY") != "": Game.state.day = int(OS.get_environment("TOUR_DAY"))
+		if OS.get_environment("TOUR_HOUSE") != "":
+			Game.set_house_level(int(OS.get_environment("TOUR_HOUSE")))
+		if OS.get_environment("TOUR_FLAGS") != "":
+			for f in OS.get_environment("TOUR_FLAGS").split(","): Game.state.flags[f] = true
+		var mid := OS.get_environment("TOUR_MAP") if OS.get_environment("TOUR_MAP") != "" else "homestead"
+		if mid in ["residential", "industrial", "riverlands", "coast"]: Game.unlock_region(mid, true)
+		Game.change_map(mid, 5, 5, "down", {"silent": true})
+		var mm: GameMap = Game.map
+		var vs: Vector2 = main.world.view.view_size()
+		var camf := FileAccess.open("/tmp/wholemap_cams.txt", FileAccess.WRITE)
+		camf.store_line("%d %d %d %d" % [mm.w, mm.h, int(vs.x), int(vs.y)])
+		Game.player.hidden_for_shot = true
+		var n := 0
+		var yy := 0.0
+		while true:
+			var xx := 0.0
+			while true:
+				Game.enemies.clear()
+				Game.player.pos = Vector2(xx + vs.x / 2.0, yy + vs.y / 2.0 + 16)
+				main.world.view.snap_camera()
+				await frames(6)
+				if Game.map.id != mid:
+					Game.change_map(mid, 5, 5, "down", {"silent": true})
+					Game.player.hidden_for_shot = true
+					continue
+				await shot("wm_%03d" % n)
+				camf.store_line("%d %f %f" % [n, main.world.view.cam.position.x, main.world.view.cam.position.y])
+				n += 1
+				if xx + vs.x >= mm.w * 16: break
+				xx += vs.x - 8
+			if yy + vs.y >= mm.h * 16: break
+			yy += vs.y - 8
+		camf.close()
 		get_tree().quit()
 		return
 	if only == "tour":
