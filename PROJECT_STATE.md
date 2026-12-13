@@ -2085,6 +2085,7 @@ Order of 3 to 5 against 1 and 2 still to be confirmed with Daniel.
 ### Dec 13 (13:50): animated farm windmill, footprints
 - Farm windmill now spins (LimeZu Wind Mill sheet, 4 frames, SPINNERS in world_view.gd, speed follows wind).
 - Footprints in snow, mud and sand: scripts/world/prints.gd, hooked into World._footstep and the world_view ground pass. Cap 90, fade by kind (snow 110s, mud 70s, sand 45s, snow fades faster while snowing), not drawn on sled. Code-drawn (LimeZu has no footprint art), in LimeZu slate and ground colours. Test: --only=prints.
+- Mud and sand prints are tinted from the tile under them (Prints.ground_tint), mud softer.
 - Full suite 633/634, only the known menu-lag check fails.
 
 ## LimeZu recolour (Dec 8 2026; merged into godot-phase1 Dec 9 with Daniel's approval)
