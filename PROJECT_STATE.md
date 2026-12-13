@@ -1929,8 +1929,49 @@ pictures are coming.
   doorway is never blocked. The farmhouse's rooms open into each other without one-tile doorways, so it has none yet.
 - DONE Contact shadows indoors (`WorldView._contact_shadows`): solid furniture and seats get a soft shadow below and
   to the right, so they sit on the floor.
-- To do next: footprints in snow, mud and sand (no pack art; draw them in LimeZu's colours); doors for the farmhouse's
-  bedroom and spare room if Daniel wants them.
+- To do next: footprints in snow, mud and sand (no pack art; draw them in LimeZu's colours).
+
+### Dec 13 (07:55): the work yard, the farmhouse rooms, the farm's glitches, north and south
+Daniel: some homestead spots "look a bit glitchy", "a random platform in the middle of the property"; a fenced
+ground-level patio for crafting stations and storage, as a build or an early mission for the builder NPC (my choice,
+and the day), upgrading with the house; the house upgrades given the LimeZu interior treatment; another art run for
+dimension: hillier, rockier, windier and colder to the north, warmer and calmer down to the southern sea, with
+seasonal sound (gusts and heavier snow in winter, a breeze, crickets on summer nights) and plants and animals of
+their own at each end.
+- DONE Grass patches (`WorldView._grass_detail_tex`): worked out per pixel from noise sampled every 4 pixels (they
+  were corner values blended across each tile: straight diagonal edges, hard squares, checkerboard rims). Bare
+  patches fade out near soil, terrain, doors and buildings, get LimeZu's dark rim with grass tufts; the shading runs
+  up to path edges (masked to the edge tile's grass pixels). Cached per map and season.
+- DONE The farm's random rises are gone (`Terrain.PLANS.homestead` empty, `_home3` replans old worlds). Instead the
+  land rises at the back, north-east (`FIXED.homestead`: earth cliff x 36-49, y 0-6 with steps; clear "face" keeps
+  the woods on top and clears only the face and its foot).
+- DONE Jo's work yard (`scripts/world/yard.gd`, art `tools/yard_art.py`, all LimeZu). I chose the mission: on spring
+  8 Jo's note (morning report) opens the task "A Place to Work" and a line in Mercer Workshop: 60 wood, 40 stone, 15
+  fiber, built overnight (the first week has the Workbench on day 2, the chest on day 7 and copper for the big
+  benches, so week two is when benches pile up). Fixed spot east of the front path, x 14-27, y 9-16: picket fence, a
+  gate on the west side off the path, a walkway across the middle, two rows of bays split by knee-high stone walls
+  (one 4 wide for the Workbench, the rest 3 wide for the 3 x 2 benches), the shed (storage) in the top-right bay.
+  Tiers follow `Game.house_level`: 1 gravel, cobbles, brown fence, brown shed 48 slots, lantern; 2 (level 2)
+  herringbone pavers, white fence, lamp post lighting the yard, shed 72; 3 (level 3) herringbone walkway, the blue
+  and white shed 96. Crops in the way give their seeds back; your things in the yard stay; the shed keeps its items
+  (`o.slots` sets a storage object's size). Tile types yard1-3, ypath1-3. Test `run_yard` (4), screenshot mode `yard`.
+- DONE Farmhouse rooms (`MapBuilder.house`, layout `house<N>_v6`, art `tools/house_art.py`: LimeZu pieces found by
+  what touches a seed pixel, since the theme sheets don't keep to the grid). Level 0 a bed nook behind a stub of
+  wall; 1 a bedroom with a door; 2 bedroom with a door, long kitchen, sitting room by the hearth, a bathroom with a
+  door (toilet, washstand, clawfoot tub, washer, towels); 3 adds the spare room off the kitchen with the cellar
+  ladder. Rugs and pictures by hand (`m.dressed`). Wake spot (2, 4), the built-in chest, fridge, wardrobe and radio
+  kept; `_fit_house` carries your things over. Test `run_houserooms`.
+- DONE North and south (`scripts/world/climate.gd`, art `tools/region_art.py`): every outdoor map has a latitude
+  (`Climate.LAT`, 0 the ridge, 1 the sea). `wind()` = season + latitude + weather + gusts (shared clock); WorldView
+  drifts snow on it, falls thicker up north (`snow_mult`), and on clear breezy days carries petals, fluff, leaves or
+  spindrift (`fx_weather`). Soundscape swells `wind_calm` with the gusts, `wind_forest` in northern or winter gales;
+  night insects loudest on summer nights and in the south. Trees: birch-heavy up north, oak/elm/wide down south,
+  pines mostly broadleaf by the sea. Critters: ravens and (winter) white snowshoe hares up north; frogs on southern
+  banks, gulls on the coast (LimeZu seagull and frog). Once per world (`_regions1`): mushrooms under northern trees,
+  frost-split stones, extra boulders on the ridge; sunflowers and wildflowers in the south. Terrain: the ridge gets
+  more and rockier rises, the coast only low banks (`_north3` replans both once). Test `run_regions` (3).
+- Sounds we don't have yet (would help): crickets on their own, frogs or spring peepers, loons, gulls, owls, a wind
+  gust one-shot, ice creaking.
 - Still to sweep: specimen tanks, stall rails, lookouts, furnace, the overpass flare, dig spots; placeables (traps,
   brick path, cold frame, concrete wall, decoy radio, fire trench, gnome, sapling, string lights, torch post,
   trellis, tripwire, power cable, spiked barricade); and from other packs: salvage walls, police tape, flower patches,
