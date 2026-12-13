@@ -1840,7 +1840,7 @@ pictures are coming.
   Modern Farm oaks (medium, big), birches (big, medium) and pines (three greens), and Modern Exteriors' tall tree
   and wide tree and two rounded conifers (their painted grass shadow made see-through). Seasons from the packs'
   own colours (green, blue-green, yellow, brown, orange); winter: oaks and birches keep a few dry brown leaves under
-  snow, pines get snow on each layer. A "tree" picks one of 10 kinds and a "pine" one of 8 by where it stands
+  snow, pines get snow on each layer. A "tree" picks one of 10 kinds and a "pine" one of 8 by where it stands (LimeZu kinds only since 19:03)
   (`Art.TREE_KINDS`, `PINE_KINDS`); the recolour skips `lz*` trees. Old trees just change looks.
 - DONE Watchtower removed (Daniel): gone from the item sheet. Older saves: one carried or in a box becomes 60 wood,
   20 hardwood and 5 rope; a placed one comes down with its materials in your pack (`Game._fix_watchtower`).
@@ -1877,6 +1877,28 @@ pictures are coming.
 - Full run after this round: 609 / 614 before fixes; the 5 (tree pictures picked by place in three old checks, a
   name clash with the drill yard's targets, the new bench and sign saying nothing off-festival) fixed and their
   sections rerun: all pass.
+- DONE Paths and dirt (Daniel, 17:22: "So straight ... make the dirt more detailed a varied, and the edges more
+  natural and curved"): `tools/limezu_dirt.py` (eight LimeZu dirt fills, summer and winter); dirt that meets grass on
+  the same level is drawn per tile from a smoothed 3x3 mask plus value noise (`WorldView._dirt_pic`), so edges wander,
+  with grass tufts and a dark rim; `PathShape` (run once per world) grows short side runs off straight paths.
+- DONE Lantern maze walls are LimeZu hedges (`tools/hedge_art.py`, joined `maze_hedge`) and the ghosts are LimeZu's
+  Modern Interiors ghosts. Always three candles, even in a small maze.
+- DONE Whimsical snow (Daniel, 19:06: "I want the snow (especially when falling) to be whimsical"): LimeZu has no
+  weather art (only the flakes in its snow globe), so flakes are drawn in its snow palette in four sizes (specks,
+  soft dots, tumbling crosses, rare six-armed stars), each on its own slow sway; big ones sometimes lift on an updraft,
+  glint now and then, and leave a small twinkle where they settle. 150 flakes. Screenshot mode `snowfall`.
+- DONE LimeZu sweep, parts 1 and 2 (Daniel, 19:03: "IF LIMEZU HAS IT, USE IT"), `tools/limezu_sweep.py` (its
+  pictures listed in `tools/limezu_sweep.json` so the recolour leaves them alone): trees are LimeZu kinds only (6
+  trees, 5 pines); bushes from Modern Exteriors garden bushes (flowering in spring, turned in autumn, bare and snowy in
+  winter); field rocks (9), stump, twigs (12), dead trees (8), barrels, cones, tyre piles, bin bags, suitcase, the
+  Sealed Locker (hangar locker), map table, ruined sign, armour stand (tailor's mannequin), the old scarecrow, the well,
+  chain fences (iron railing, joined), and Ada's range targets (paper silhouettes are the infected, wooden dummies the
+  townsfolk). The hay silo stays drawn (LimeZu's silo is 7 tiles wide). Screenshot mode `sweep`.
+- Still to sweep: specimen tanks, stall rails, lookouts, furnace, the overpass flare, dig spots; placeables (traps,
+  brick path, cold frame, concrete wall, decoy radio, fire trench, gnome, sapling, string lights, torch post,
+  trellis, tripwire, power cable, spiked barricade); and from other packs: salvage walls, police tape, flower patches,
+  chests, nest box, donation desk, radios, turrets, mine chests. No LimeZu exists for the metal detector, traps, power
+  cable or fire trench: those get drawn in LimeZu's style.
 - Still to do, in order: town and interiors detail with an asset from each reference picture; wilderness north,
   south and west of the homestead with natural elevation (dirt sides near town, rock further out) and the mine up a
   climb; the southeast ocean road; the sewer; the Year 2 island. Stations not yet LimeZu: recycler, dehydrator, seed
