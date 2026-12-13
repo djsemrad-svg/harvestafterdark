@@ -324,16 +324,15 @@ static func _build_maze(t: GameMap, o: Vector2i, cw: int, ch: int) -> void:
 	var ends := links.keys().filter(func(cl): return links[cl].size() == 1 and cl != Vector2i(0, ch - 1) and cl != Vector2i(cw - 1, 0))
 	ends.sort_custom(func(a, b): return int(dist[a]) > int(dist[b]))
 	var candles := []
-	for cl in ends:
-		if candles.size() >= 3: break
-		if candles.any(func(o2): return (o2 - cl).length() < 2.5): continue
-		candles.append(cl)
-	if candles.size() < 3:      # few dead ends (the extra openings make loops): the farthest corners of the maze instead
-		var far: Array = links.keys().filter(func(cl): return cl != Vector2i(0, ch - 1) and cl != Vector2i(cw - 1, 0))
-		far.sort_custom(func(a, b): return int(dist[a]) > int(dist[b]))
-		for cl in far:
+	# dead ends first; with few dead ends (the extra openings make loops), the farthest corners of the maze instead
+	var far: Array = links.keys().filter(func(cl): return cl != Vector2i(0, ch - 1) and cl != Vector2i(cw - 1, 0))
+	far.sort_custom(func(a, b): return int(dist[a]) > int(dist[b]))
+	for gap in [2.5, 1.5]:      # spread them out if the maze is big enough; a small maze may need them closer
+		for cl in ends + far:
 			if candles.size() >= 3: break
-			if candles.any(func(o2): return (o2 - cl).length() < 2.5): continue
+			if candles.has(cl) or candles.any(func(o2): return (o2 - cl).length() < gap): continue
+			var cp: Vector2i = o + cl * 2 + Vector2i(1, 1)
+			if t.objects.has(GameMap.k(cp.x, cp.y)): continue      # something already stands there
 			candles.append(cl)
 	for i in candles.size():
 		var p: Vector2i = o + candles[i] * 2 + Vector2i(1, 1)
