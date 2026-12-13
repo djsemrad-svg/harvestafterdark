@@ -2022,6 +2022,13 @@ their own at each end.
 - Rules: docs/WORKING_RULES.md (Daniel, Dec 13 11:35, plus the non-LimeZu reporting rule at 11:40). Reference docs: docs/architecture.md, docs/file_map.md.
 - Tests: run_winter 8/8; full run 632/633 (only the known Menu lag check).
 
+### Roadmap, Dec 13 evening (Daniel: "waterfalls fit the tiered landscape perfectly"; no cars high up)
+Looked into, not built yet. Order is for Daniel to confirm.
+1. Highlands waterfalls (about 2 to 3 hours). The cliff waterfall code is kept but switched off (`Terrain.FALLS_MAX`, `WATER_FALLS` empty, since Dec 12 14:21 Daniel removed falls that had no natural source). Highlands fits his own rule: an elevated lake on a high tier (the summit or lodge plateau) with a stream over a cliff edge into a big pool on the tier below. Plan: hand-place it in `Highlands.outdoor` (a lake behind one tier's edge, the LimeZu fall down that tier's 2-tile face, a 13 x 6 or bigger pool at the foot, lilies and reeds, frozen in winter by `Climate.freeze`), keep the Terrain steps reachable, mine-style pool code and `Terrain.pond_fits` / `feed_tiles` can be reused. Needs a test that the pool and fall never cut the tier off.
+2. Fewer cars with height (about 30 minutes). Highlands car wrecks (foot, shelf A, two on B/C) stay low; higher tiers get the odd camper (`van_wreck`), jeep (`jeep_wreck`), tents, cabins and gear instead.
+3. Army outpost on the high ground (about 4 to 6 hours, new place). Fenced compound on a high tier behind a locked gate (sandbags, jersey barriers, razor and barbed fence, army tents, a jeep, a radio mast, floodlights; LimeZu pieces first, tents and fences already in the game). Opening the gate wakes a heavy garrison: soldiers (armour 0.35), riot and brute infected, a boss at the back, high difficulty and a night wave. Cache in the command tent and a locked armoury: military-tag loot (`Arsenal` "military" table, plus a better quality), military body armour (Military Helmet, Plate Carrier, Leg Guards already exist), legendary-chance weapons. Key or power-switch to open it so it is a choice.
+4. Still waiting on Daniel: spotlight placement pick, winter story (Frostlight radio, siege, last dose, Long Night Supper), sounds that need files from him, the optional wild goat.
+
 ### Agreed with Daniel on Nov 22 (the order after item 29)
 - Standing rule: every future map and world-building idea includes height (hills, cliffs, slopes, steps).
 1. Terrain with height: done Nov 22 (two passes, see above).
