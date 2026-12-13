@@ -4566,8 +4566,8 @@ func run_festgames() -> void:
 			if mt.objects[kk].type == "maze_candle" and seen.has(Vector2i(int(mt.objects[kk].x), int(mt.objects[kk].y))): cand += 1
 		reach_ok = cand == 3 and seen.has(lay.exit)
 	check("Lantern maze (Dec 12): built for Hollow Night, every candle and the way out reachable from the way in",
-		not lay.is_empty() and int(n.get("maze_bale", 0)) + int(n.get("maze_bale_lamp", 0)) > 30 and int(n.get("maze_candle", 0)) == 3 and n.has("maze_sign") and reach_ok,
-		"cells=%sx%s bales=%d candles=%d reach=%s" % [lay.get("cw", 0), lay.get("ch", 0), int(n.get("maze_bale", 0)), int(n.get("maze_candle", 0)), reach_ok])
+		not lay.is_empty() and int(n.get("maze_hedge", 0)) > 30 and int(n.get("maze_candle", 0)) == 3 and n.has("maze_sign") and reach_ok,
+		"cells=%sx%s bales=%d candles=%d reach=%s" % [lay.get("cw", 0), lay.get("ch", 0), int(n.get("maze_hedge", 0)), int(n.get("maze_candle", 0)), reach_ok])
 	if lay.is_empty(): return
 	G.change_map("hollow", lay.entry.x, lay.entry.y + 1, "up", {"silent": true})
 	var no_foes: bool = G.enemies.is_empty()
@@ -4594,7 +4594,7 @@ func run_festgames() -> void:
 	var bales_left := 0
 	for mm in [t, mt]:
 		for kk in mm.objects:
-			if mm.objects[kk].type in ["maze_bale", "maze_bale_lamp", "maze_candle", "fest_target"]: bales_left += 1
+			if mm.objects[kk].type in ["maze_hedge", "maze_candle", "fest_target"]: bales_left += 1
 	check("Festival games (Dec 12): the next morning the maze comes down and anything lifted for it goes back",
 		bales_left == 0 and (G.state.get("fest_lifted", []) as Array).is_empty(), "lifted=%d left=%d" % [lifted, bales_left])
 

@@ -3,7 +3,9 @@
 the range bench, the maze wall of hay bales (LimeZu's bale, already in art/objects/hay_bale.png) and the candle
 on its stand, unlit and lit.
 
-Run: python3 -I tools/fest_games_art.py <art folder>   (also run by import_packs.py)
+Run: python3 -I tools/fest_games_art.py [<packs folder>] <art folder>   (also run by import_packs.py)
+Dec 12, 19:03 (Daniel: "IF LIMEZU HAS IT, USE IT"): the maze walls are LimeZu hedges (tools/hedge_art.py) and its
+ghosts are LimeZu's Modern Interiors ghosts.
 """
 import os
 import sys
@@ -80,25 +82,33 @@ def candle(lit):
     return outline(im)
 
 
-def build(art):
+GHOSTS = os.path.join("moderninteriors-win", "2_Characters", "Old", "Single_Characters_Legacy", "16x16", "Ghosts")
+
+
+def ghosts(packs, art):
+    """LimeZu's ghosts (Modern Interiors): the walk row, 8 frames a way (right, up, left, down)."""
+    out = os.path.join(art, "critters")
+    os.makedirs(out, exist_ok=True)
+    for k, fn in ((1, "Ghost_1_16x16.png"), (2, "ghost_2_16x16.png")):
+        p = os.path.join(packs, GHOSTS, fn)
+        if not os.path.exists(p):
+            print("fest_games_art: no", p)
+            return
+        sh = Image.open(p).convert("RGBA")
+        for di, dname in enumerate(("right", "up", "left", "down")):
+            for f in range(8):
+                x = (di * 8 + f) * 16
+                sh.crop((x, 64, x + 16, 96)).save(os.path.join(out, "ghost%d_%s_%d.png" % (k, dname, f)))
+
+
+def build(art, packs=None):
+    if packs:
+        ghosts(packs, art)
     d = os.path.join(art, "objects")
     target_stand().save(os.path.join(d, "fest_target.png"))
     bench().save(os.path.join(d, "fest_bench.png"))
     candle(False).save(os.path.join(d, "maze_candle.png"))
     candle(True).save(os.path.join(d, "maze_candle_lit.png"))
-    bale = os.path.join(d, "hay_bale.png")
-    if os.path.exists(bale):
-        im = Image.open(bale).convert("RGBA")
-        full = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-        full.alpha_composite(im, (0, 16 - im.height))
-        full.save(os.path.join(d, "maze_bale.png"))
-        pk = os.path.join(d, "fest_pumpkin_0.png")
-        if os.path.exists(pk):      # a jack-o'-lantern sitting on a bale, for the maze's outer wall
-            p = Image.open(pk).convert("RGBA")
-            lamp = Image.new("RGBA", (16, 16 + p.height - 4), (0, 0, 0, 0))
-            lamp.alpha_composite(im, (0, lamp.height - im.height))
-            lamp.alpha_composite(p, ((16 - p.width) // 2, 0))
-            lamp.save(os.path.join(d, "maze_bale_lamp.png"))
     sign = os.path.join(d, "fest_sign.png")
     if os.path.exists(sign):
         Image.open(sign).save(os.path.join(d, "maze_sign.png"))
@@ -106,4 +116,4 @@ def build(art):
 
 
 if __name__ == "__main__":
-    build(sys.argv[1])
+    build(sys.argv[-1], sys.argv[1] if len(sys.argv) > 2 else None)

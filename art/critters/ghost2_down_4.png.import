@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bxb0equ66wao7"
-path="res://.godot/imported/maze_bale.png-98f8343b6472de3b491149581fb1d8ff.ctex"
+uid="uid://drfdkg7tpd824"
+path="res://.godot/imported/ghost2_down_4.png-2c3a75247b11e0fb02e2f44287cfbc9f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/objects/maze_bale.png"
-dest_files=["res://.godot/imported/maze_bale.png-98f8343b6472de3b491149581fb1d8ff.ctex"]
+source_file="res://art/critters/ghost2_down_4.png"
+dest_files=["res://.godot/imported/ghost2_down_4.png-2c3a75247b11e0fb02e2f44287cfbc9f.ctex"]
 
 [params]
 

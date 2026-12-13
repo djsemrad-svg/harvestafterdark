@@ -8,11 +8,11 @@ class_name FestGames
 ## their hands up (-3). The cut-outs get quicker as the round goes on, and now and then two come up at once, one of
 ## each, so you have to look before you shoot. 20 points is first prize, 10 second.
 ##
-## The lantern maze (Hollow Night): a maze of hay bales, with glowing pumpkins on its outer wall, built fresh each year
+## The lantern maze (Hollow Night): a hedge maze with glowing pumpkins at its doors, built fresh each year
 ## in the meadow at Cedar Hollow, over the footbridge (the town has no open ground that big). The militia sweeps the
 ## hollow for the night, so no infected come out there on Hollow Night evening. E at the sign by the way in starts a two minute run with your lantern: find the
 ## three candles at its far dead ends, light them (E), and come out the other side. Three sheet ghosts drift through
-## the corridors; if one catches you it's "Boo!" and back to the start (the candles you lit stay lit). Out with 45
+## the corridors (LimeZu's ghosts; the walls are LimeZu hedges); if one catches you it's "Boo!" and back to the start (the candles you lit stay lit). Out with 45
 ## seconds or more to spare is first prize; out at all is second.
 
 # ---------------------------------------------------------------- the range
@@ -37,10 +37,8 @@ static func register(d) -> void:
 		"text": "A plywood target on a hinge. At Ada's range they flip up when a round starts."}
 	d.obj_defs["fest_bench"] = {"solid": true, "fixture": true, "name": "Range Bench",
 		"text": "Ada's range bench. With a gun, bow, crossbow or slingshot in hand, press E to start a round."}
-	d.obj_defs["maze_bale"] = {"solid": true, "fixture": true, "name": "Hay Bale",
-		"text": "Hay bales stacked into the lantern maze's walls."}
-	d.obj_defs["maze_bale_lamp"] = {"solid": true, "fixture": true, "name": "Hay Bale", "light": 40,
-		"text": "A jack-o'-lantern grinning on top of a hay bale."}
+	d.obj_defs["maze_hedge"] = {"solid": true, "fixture": true, "name": "Hedge",
+		"text": "A clipped hedge, one wall of the lantern maze."}
 	d.obj_defs["maze_candle"] = {"solid": false, "fixture": true, "name": "Candle"}      # not solid: it may stand in a corridor
 	d.obj_defs["maze_sign"] = {"solid": false, "fixture": true, "name": "Lantern Maze",
 		"text": "The lantern maze. On Hollow Night evening, press E here to start."}
@@ -312,7 +310,7 @@ static func _build_maze(t: GameMap, o: Vector2i, cw: int, ch: int) -> void:
 			var p := o + Vector2i(x, y)
 			if open.has(p): continue
 			var edge := x == 0 or y == 0 or x == W - 1 or y == H - 1
-			_put(t, p.x, p.y, "maze_bale_lamp" if edge and k % 3 == 0 else "maze_bale")
+			_put(t, p.x, p.y, "maze_hedge")
 			if edge: k += 1
 	# the candles: the three dead ends farthest (by walking) from the way in
 	var dist := {Vector2i(0, ch - 1): 0}
@@ -340,9 +338,14 @@ static func _build_maze(t: GameMap, o: Vector2i, cw: int, ch: int) -> void:
 	for i in candles.size():
 		var p: Vector2i = o + candles[i] * 2 + Vector2i(1, 1)
 		_put(t, p.x, p.y, "maze_candle", {"i": i})
+	# glowing pumpkins (LimeZu's Halloween ones) either side of the way in and the way out, where there's room
+	for spot in [entry + Vector2i(-1, 1), entry + Vector2i(1, 1), exit + Vector2i(-1, -1), exit + Vector2i(1, -1)]:
+		if t.in_bounds(spot.x, spot.y) and not t.is_solid(spot.x, spot.y) and not t.objects.has(GameMap.k(spot.x, spot.y)) \
+			and str(t.tile_at(spot.x, spot.y)) in ["grass", "pave", "dirt", "sand"]:
+			_put(t, spot.x, spot.y, "fest_pumpkin_%d" % (absi(spot.x + spot.y) % 4))
 	# the sign: beside the path up to the way in if there's room, else right in front of it (you can walk past it)
 	var sign_text := "The lantern maze. E to start: light the three candles inside and come out the far side within two minutes. Mind the ghosts."
-	for off in [Vector2i(-1, 1), Vector2i(1, 1), Vector2i(-1, 2), Vector2i(1, 2), Vector2i(0, 1)]:
+	for off in [Vector2i(-1, 2), Vector2i(1, 2), Vector2i(-2, 1), Vector2i(2, 1), Vector2i(0, 1)]:
 		var sp: Vector2i = entry + off
 		if t.in_bounds(sp.x, sp.y) and not t.is_solid(sp.x, sp.y) and not t.objects.has(GameMap.k(sp.x, sp.y)) \
 			and str(t.tile_at(sp.x, sp.y)) in ["grass", "pave", "dirt", "sand"]:
@@ -490,9 +493,10 @@ static func draw(ci: CanvasItem) -> void:
 		ci.draw_circle(p, 6.0 * fl, Color(1, 0.85, 0.45, 0.25))
 		ci.draw_rect(Rect2(p + Vector2(-1, -2), Vector2(1, 2)), Color("#fff0a0"))
 	if not maze.is_empty():
-		for g in maze.ghosts:
-			var bob := sin(Time.get_ticks_msec() / 300.0 + float(g.bob)) * 2.0
-			_ghost(ci, g.pos + Vector2(0, -10 + bob))
+		for gi in maze.ghosts.size():
+			var g: Dictionary = maze.ghosts[gi]
+			var bob := sin(Time.get_ticks_msec() / 300.0 + float(g.bob)) * 1.5
+			_ghost(ci, g.pos + Vector2(0, bob), g, gi)
 
 ## A plywood cut-out on its hinge: k 0 lying flat, 1 standing up.
 static func _cutout(ci: CanvasItem, foot: Vector2, kind: String, k: float) -> void:
@@ -520,12 +524,13 @@ static func _cutout(ci: CanvasItem, foot: Vector2, kind: String, k: float) -> vo
 		ci.draw_rect(Rect2(top + Vector2(-6, 0), Vector2(2, 4)), face)                  # hands up
 		ci.draw_rect(Rect2(top + Vector2(4, 0), Vector2(2, 4)), face)
 
-static func _ghost(ci: CanvasItem, p: Vector2) -> void:
-	ci.draw_circle(p, 13.0, Color(0.8, 0.88, 1.0, 0.10))
-	var body := PackedVector2Array([p + Vector2(-6, 8), p + Vector2(-6, -2), p + Vector2(-4, -7), p + Vector2(0, -8),
-		p + Vector2(4, -7), p + Vector2(6, -2), p + Vector2(6, 8), p + Vector2(4, 6), p + Vector2(2, 8), p + Vector2(0, 6),
-		p + Vector2(-2, 8), p + Vector2(-4, 6)])
-	ci.draw_colored_polygon(body, Color(0.93, 0.95, 1.0, 0.85))
-	ci.draw_polyline(body + PackedVector2Array([body[0]]), Color("#3a3a50"), 1.0)
-	ci.draw_rect(Rect2(p + Vector2(-3, -3), Vector2(2, 2)), Color("#1a1a28"))
-	ci.draw_rect(Rect2(p + Vector2(1, -3), Vector2(2, 2)), Color("#1a1a28"))
+## LimeZu's ghost (Modern Interiors), see-through, walking the way it drifts. Two kinds, by which ghost it is.
+static func _ghost(ci: CanvasItem, p: Vector2, g: Dictionary, k: int) -> void:
+	var dv: Vector2 = _cell_px(g.to) - g.pos
+	var dname := "down"
+	if dv.length() > 0.5:
+		dname = ("right" if dv.x > 0 else "left") if absf(dv.x) > absf(dv.y) else ("down" if dv.y > 0 else "up")
+	var f := int(Time.get_ticks_msec() / 110 + k * 3) % 8
+	var tex := Art.override("critters/ghost%d_%s_%d.png" % [1 + k % 2, dname, f])
+	ci.draw_circle(p + Vector2(0, -8), 12.0, Color(0.8, 0.85, 1.0, 0.10))
+	if tex != null: ci.draw_texture(tex, (p - Vector2(8, 28)).round(), Color(1, 1, 1, 0.85))
