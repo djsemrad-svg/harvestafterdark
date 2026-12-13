@@ -288,6 +288,24 @@
   "sign_y": 42,
   "w": 156
  },
+ "hl_ranger": {
+  "door": 42,
+  "h": 120,
+  "sign_y": 42,
+  "w": 156
+ },
+ "hl_relay": {
+  "door": 42,
+  "h": 120,
+  "sign_y": 42,
+  "w": 156
+ },
+ "hl_weather": {
+  "door": 42,
+  "h": 120,
+  "sign_y": 42,
+  "w": 156
+ },
  "home_b2": {
   "door": 40,
   "h": 90,

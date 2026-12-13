@@ -2897,7 +2897,7 @@ func _ready() -> void:
 		main.ui.close_all()
 		main.ui.visible = false
 		Game.state.flags.tut_done = true
-		var spots := [["entry", 11, 57], ["terrace", 58, 34], ["tarn", 24, 25], ["lookout", 62, 13], ["shelf", 14, 14]]
+		var spots := [["entry", 11, 106], ["shelfA", 40, 70], ["ranger", 80, 74], ["hillside", 30, 47], ["lodge", 80, 20], ["summit", 30, 11]]
 		for sd in [["summer", 40], ["winter", 100]]:
 			Game.state.day = sd[1]; Game.state.weather = "sun"; Game.state.time = 720
 			Climate.freeze(Game.maps); Winter.setup(Game.maps)

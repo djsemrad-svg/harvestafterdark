@@ -18,7 +18,7 @@ extends RefCounted
 
 const VERSION := 2      # 2: trails, waterfalls, town banks (older plans are made again)
 ## Maps that try for one big hill with a second level first: [style, tries].
-const HILL := {"riverlands": ["earth", 40], "highlands": ["stone", 60]}
+const HILL := {"riverlands": ["earth", 40], }
 const FACE := {"earth": 2, "stone": 2, "turf": 1, "boulder": 1}
 const NATURAL := ["tree", "pine", "bush", "weeds", "rock", "twig", "stump", "forage", "wild_bush", "flower", "grass_tuft", "fern", "rg_mush", "rg_pebbles", "rg_sunflower"]
 const GROUND := ["grass", "dirt", "sand"]
@@ -38,7 +38,7 @@ const PLANS := {
 	"dry_creek": [["stone", 45, true]],
 	"halvorsen": [["stone", 30, true], ["turf", 25, false]],
 	"coast": [["boulder", 25, false], ["turf", 20, false]],
-	"highlands": [["stone", 90, true], ["boulder", 50, false], ["stone", 50, false], ["earth", 20, false]],      # Dec 13: Frostback Highlands, rockier than the ridge
+	"highlands": [],      # Dec 13: Frostback Highlands is all hand-placed tiers (FIXED)
 	"hollow": [["earth", 45, true], ["boulder", 25, false], ["turf", 15, false]],      # Dec 7: Cedar Hollow
 	"riverside": [],
 }
@@ -49,8 +49,11 @@ static var enabled := true      # the test runner turns terrain off except in th
 ## Their trees and brush are cleared ("clear"), so the bank isn't walled in by the woods on the south bank.
 ## Dec 5: the town's riverbank ones are grey stone with stone steps (a sixth field fixes the way up): they're the
 ## guard posts (RiverPosts), and Daniel wanted them to look like guard walls.
-const FIXED := {"highlands": [[48, 33, 24, 7, "stone"], [3, 29, 15, 6, "stone"], [4, 8, 20, 6, "stone"], [32, 8, 14, 5, "stone"], [44, 48, 18, 5, "boulder"]],      # Dec 13: terraces either side of the trail
-	"town": [[6, 74, 12, 3, "stone", "steps"], [24, 74, 12, 3, "stone", "steps"], [39, 74, 10, 3, "stone", "steps"]],      # east of the bridge is the refugee camp
+const FIXED := {"highlands": [      # Dec 13 (Daniel: "wide, in some cases whole-screen natural platforms that feed into more platforms ... up and up and up"):
+		# [x, y, w, h, style, way, clear, level, steps near column, keep what stands on top]. Tiers climb north; each sits inside the one below.
+		[1, 5, 94, 76, "stone", "", "face", 1, 20, true], [1, 5, 63, 52, "stone", "", "face", 2, 52, true], [1, 5, 49, 30, "stone", "", "face", 3, 14, true],
+		[14, 5, 28, 13, "stone", "", "face", 4, 30, true], [69, 5, 26, 26, "stone", "", "face", 2, 78, true]],
+		"town": [[6, 74, 12, 3, "stone", "steps"], [24, 74, 12, 3, "stone", "steps"], [39, 74, 10, 3, "stone", "steps"]],      # east of the bridge is the refugee camp
 	"riverside": [[2, 1, 16, 5, "turf"], [25, 1, 17, 5, "turf"]],      # the Row's garden terraces, either side of the path down
 	"homestead": [[36, 0, 14, 7, "earth", "steps", "face"]]}      # (woods kept on top, only the face and its foot cleared)      # Dec 13: the back of the farm rises to the north-east      # the Row's garden terraces, either side of the path down
 ## How often the way up is a steep trail instead of steps, and how often a cliff gets a waterfall (one per map)
@@ -99,6 +102,9 @@ static func setup(maps: Dictionary) -> void:
 	if not Game.state.terrain.get("_north3", false):      # Dec 13: the ridge rockier, the coast flatter (planned again once)
 		Game.state.terrain.erase("mountain"); Game.state.terrain.erase("coast")
 		Game.state.terrain["_north3"] = true
+	if not Game.state.terrain.get("_hl2", false):      # Dec 13: the Highlands' tiers (older plans were small ledges)
+		Game.state.terrain.erase("highlands")
+		Game.state.terrain["_hl2"] = true
 	if not Game.state.terrain.get("_home3", false):      # Dec 13: the farm's random rises go; the back rises instead
 		Game.state.terrain.erase("homestead")
 		Game.state.terrain["_home3"] = true
@@ -410,8 +416,11 @@ static func plan(m: GameMap, id: String) -> Array:
 	for fz in FIXED.get(id, []):
 		if kept.size() >= int(MAX_RISES.get(id, 3)): break
 		var fc := {"x": fz[0], "y": fz[1], "w": fz[2], "h": fz[3], "lvl": 1, "style": fz[4], "stairs": -1, "clear": true}
-		if fz.size() > 5: fc.way = fz[5]
+		if fz.size() > 5 and str(fz[5]) != "": fc.way = fz[5]
 		if fz.size() > 6: fc.clear = fz[6]
+		if fz.size() > 7: fc.lvl = int(fz[7])      # Dec 13: a hand-placed rise can sit on another (the Highlands' tiers)
+		if fz.size() > 8: fc.at = int(fz[8])      # ... with its steps as near this column as they fit
+		if fz.size() > 9: fc.keep = fz[9]      # ... and keeping what was built on top of it (buildings, camps)
 		var got0 := _try(m, fc, r, reach0)
 		if not got0.is_empty():
 			kept.append(got0)
@@ -640,6 +649,11 @@ static func _try2(m: GameMap, c: Dictionary, r: RandomNumberGenerator, reach0: D
 			if not m.in_bounds(x, y): continue
 			var inside := x >= x0 and x <= x1 and y >= y0 and y <= y1 + f
 			if m.is_ramp(x, y): return _no("ramp")
+			if inside and c.get("keep", false) and x > x0 and x < x1 and y <= y1 - 3:
+				# Dec 13: a plateau with buildings and camps already standing on it (Highlands): only the ground has to be right
+				if not str(m.tile_at(x, y)) in GROUND + ["road", "pave"]: return _no("tile:" + str(m.tile_at(x, y)))
+				if m.level(x, y) != lv - 1: return _no("level")
+				continue
 			if inside:
 				var bluff: bool = c.get("want_fall", false) and y > y1 and str(m.tile_at(x, y)) == "water"      # a cliff face standing in the river
 				if not bluff and not str(m.tile_at(x, y)) in GROUND: return _no("tile:" + str(m.tile_at(x, y)))
@@ -651,7 +665,7 @@ static func _try2(m: GameMap, c: Dictionary, r: RandomNumberGenerator, reach0: D
 				if o != null and not NATURAL.has(str(o.type)) and not (on_top and str(o.type) in ["boulder", "big_stump"]): return _no("obj:" + str(o.type))
 			elif m.structure_at(x, y) != null:
 				return _no("near structure")
-	for stc in m.structures:      # Dec 12: never over the ground in front of a door (the Riverlands cabin's deck steps)
+	for stc in ([] if c.get("keep", false) else m.structures):      # Dec 12: never over the ground in front of a door (the Riverlands cabin's deck steps)
 		if not stc.has("door_x"): continue
 		var front := Rect2i(int(stc.door_x) - 1, int(stc.y) + int(stc.h), 3, 3)
 		if front.intersects(Rect2i(x0 - 1, y0 - 1, int(c.w) + 2, int(c.h) + f + 2)): return _no("door front")
@@ -659,7 +673,7 @@ static func _try2(m: GameMap, c: Dictionary, r: RandomNumberGenerator, reach0: D
 		for y in range(y1 - 1 if str(c.clear) == "face" else y0, y1 + f + (5 if str(c.clear) == "face" else 3)):
 			for x in range(x0 - 1, x1 + 2):
 				if m.in_bounds(x, y): _clear_natural(m, x, y)
-	for w in m.warps:
+	for w in ([] if c.get("keep", false) else m.warps):      # (Dec 13: a plateau that keeps its buildings keeps their doors too)
 		if Rect2i(int(w.x) - 2, int(w.y) - 2, int(w.get("w", 1)) + 4, int(w.get("h", 1)) + 4).intersects(Rect2i(x0, y0, int(c.w), int(c.h) + f)): return _no("warp")
 	# steps: somewhere along the front whose foot is open ground on the level below
 	var opts := []
@@ -675,9 +689,10 @@ static func _try2(m: GameMap, c: Dictionary, r: RandomNumberGenerator, reach0: D
 		var fa := int(c.fall_at)
 		opts = opts.filter(func(sx): return not (fa + 2 >= sx - 1 and fa <= sx + 2))
 	if opts.is_empty(): return _no("no steps")
-	opts.sort_custom(func(a, b): return absi(a - (x0 + x1) / 2) < absi(b - (x0 + x1) / 2))
+	var near_x: int = int(c.at) if c.has("at") else (x0 + x1) / 2
+	opts.sort_custom(func(a, b): return absi(a - near_x) < absi(b - near_x))
 	var c2 := c.duplicate()
-	c2.stairs = opts[mini(opts.size() - 1, r.randi() % 3)]
+	c2.stairs = opts[0] if c.has("at") else opts[mini(opts.size() - 1, r.randi() % 3)]
 	c2["way"] = str(c.way) if c.has("way") else ("trail" if r.randf() < float(TRAIL.get(c.style, 0.0)) else "steps")
 	c2["fall"] = -1
 	var n_falls: int = m.rises.filter(func(q): return int(q.get("fall", -1)) >= 0).size()

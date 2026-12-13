@@ -2088,13 +2088,13 @@ Order of 3 to 5 against 1 and 2 still to be confirmed with Daniel.
 - Mud and sand prints are tinted from the tile under them (Prints.ground_tint), mud softer.
 - Full suite 633/634, only the known menu-lag check fails.
 
-### Dec 13 (15:50): Frostback Highlands, the northern wild map
-- New map `highlands` (80x64, `scripts/world/highlands.gd`), reached by a dirt gap in the Ridge Path's north-west cliffs (2 wide, signed) and a switchback trail up to a lookout cairn (fire, crate, suitcase, signs). A cold tarn (freezes in winter), a wrecked car, stranded things.
-- Height: five hand-placed stone and boulder terraces (Terrain.FIXED "highlands", with steps) plus random rises (PLANS, MAX_RISES 10). Boulders are kept off the terrace spots, since Terrain won't build over them.
-- Region traits: latitude 0 (coldest, windiest, snowiest), birch-heavy trees, hares and ravens (Climate), mushrooms under trees and frost-split stones (placed by the builder, since Climate.dress only runs once per world). Bare rock and scree up high, forest toward the bottom.
-- Own forage by season: Wild Ramps, Bilberry, Juniper Berry, Spruce Tips (Highlands.daily). Infected: 2 to 4 by day, 5 to 8 at night.
-- Old saves get the map on load (maps are rebuilt). No new animal art: LimeZu's Modern Zoo has no mountain goat or deer; the Farm pack's goats are domestic (not used).
-- Test: `--only=highlands` 6/6. Full suite 638/640: menu-lag (known) and one radio horde distance check that passes alone (looks like a chance failure).
+### Dec 13 (16:40): Frostback Highlands rebuilt as climbing tiers
+- Map `highlands` is now 96x112 (`scripts/world/highlands.gd`). Entry is the dirt gap in the Ridge Path cliffs, arriving at the foot (south). You climb north: five wide natural platforms, each ringed by 2-tile stone cliff faces with 2-wide steps. Tiers are hand-placed in `Terrain.FIXED["highlands"]` (A shelf 94x76, B hillside 63x52, C terrace 49x30, D summit 28x13, E lodge plateau 26x26, level 1 to 4). Format and the `keep` flag are explained in terrain.gd (keep = skip the object/door/warp rejections inside the tier).
+- Places: foot checkpoint and tarn; outpost and ranger station (A); hunters' hillside with two cabins (B); weather station terrace (C); summit relay with turbines, poles, bunker door (D); two ski lodges (E). 7 enterable rooms. Trails join each tier's steps.
+- Robustness: Highlands.outdoor adds a 1-tile no-scatter column beside every FIXED tier, so Terrain never finds a pocket cut off by a rise (this fixed a rare seed where only 3 of 5 tiers planned). Random hills are off for this map (PLANS empty).
+- Name boards hl_ranger / hl_weather / hl_relay are copies of the LimeZu ranger-station picture (tools/highlands_art.py). No new animal art.
+- Test: `--only=highlands` 6/6 (12 runs in a row). Full suite 640/640.
+
 
 ## LimeZu recolour (Dec 8 2026; merged into godot-phase1 Dec 9 with Daniel's approval)
 

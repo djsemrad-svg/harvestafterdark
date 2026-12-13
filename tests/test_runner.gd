@@ -4930,19 +4930,25 @@ func run_highlands() -> void:
 	var arrived: bool = G.map.id == "highlands"
 	check("Frostback Highlands (Dec 13): the gap in the Ridge Path's cliffs walks you up onto the highlands, and back",
 		m != null and up != null and back != null and arrived and G.map.fish_zone == "lake", "arrived=%s" % arrived)
-	# everything on it can be reached from the way in (with the raised ground in place)
+	# everything on it can be reached from the way in, up through every tier by its steps
 	var seen := reach(m, Vector2i(Highlands.ENTRY_X, m.h - 2))
 	var bad := []
 	for k in m.objects:
 		var o: Dictionary = m.objects[k]
 		if o.type in ["supply_crate", "campfire_ring", "sign"] and not reachable(seen, o): bad.append("%s %d,%d" % [o.type, o.x, o.y])
+	for st in m.structures:
+		if not seen.has(Vector2i(int(st.door_x), int(st.door_y) + 1)): bad.append(str(st.id))
+	var rooms := Highlands.BUILDINGS.all(func(b): return G.maps.has(b.id))
 	var back_seen := reach(mt, Vector2i(Highlands.PASS.x, 6))
 	var rises: Array = G.state.terrain.get("highlands", [])
-	var high := 0
+	var top := 0
+	var wide := 0
 	for i in m.height.size():
-		if int(m.height[i]) > 0: high += 1
-	check("Frostback Highlands (Dec 13): lookout crate, fire and signs reachable from the way in; the Ridge side connects; raised ground (stone terraces with steps) planned",
-		bad.is_empty() and back_seen.has(Vector2i(Highlands.PASS.x, 6)) and mt.warps.has(up) and rises.size() >= 2 and high > 100, "bad=%s rises=%d high=%d" % [bad, rises.size(), high])
+		top = maxi(top, int(m.height[i]))
+	for q in rises:
+		if int(q.w) * int(q.h) >= 28 * 13: wide += 1
+	check("Frostback Highlands (Dec 13): five wide tiers climb four levels, each reached by steps; every building door, crate, fire and sign is reachable from the way in; the Ridge side connects",
+		bad.is_empty() and rooms and back_seen.has(Vector2i(Highlands.PASS.x, 6)) and mt.warps.has(up) and rises.size() == 5 and top == 4 and wide == 5, "bad=%s rooms=%s rises=%d top=%d wide=%d" % [bad, rooms, rises.size(), top, wide])
 	# the coldest place there is: north climate, birch-heavy trees, hares and ravens
 	var kinds: Array = Climate.tree_kinds(m, false)
 	var crit := {}
@@ -4981,7 +4987,7 @@ func run_highlands() -> void:
 	G.change_map("highlands", Highlands.ENTRY_X, m.h - 2, "up", {"silent": true})
 	var night_n: int = G.enemies.size()
 	G.enemies.clear()
-	check("Frostback Highlands (Dec 13): a few infected by day, more at night", day_n >= 2 and day_n <= 6 and night_n > day_n, "day=%d night=%d" % [day_n, night_n])
+	check("Frostback Highlands (Dec 13): a few infected by day, more at night", day_n >= 3 and day_n <= 10 and night_n > day_n, "day=%d night=%d" % [day_n, night_n])
 	terrain_on = false
 
 ## Dec 7 evening: kids at play, survivors and new infected in the mine, rarer finds, mine dressing

@@ -1,24 +1,47 @@
 class_name Highlands
 ## Frostback Highlands (Dec 13, Daniel: "a northern wild map: a mountain area past the Ridge, with height and
-## regional flora and fauna"). A switchback cut into the cliffs at the north-west of the Ridge Path climbs onto a high
-## plateau: birch and pine, a cold mountain tarn, a lookout cairn at the end of the trail and a few stranded travellers'
-## things. It sits at latitude 0 (Climate.LAT), the coldest, windiest, snowiest place there is, so Climate gives it
+## regional flora and fauna"; then: "wide, in some cases whole-screen natural platforms that feed into more platforms.
+## It should go up and up and up with offshoots to explore, abandoned structures"). A gap in the Ridge Path's cliffs
+## opens onto the foot of a mountain, 96 x 112 tiles, built as five tiers (Terrain.FIXED "highlands"): the big first
+## shelf (A, level 1) holds a survivor outpost and a ranger station on its east shelf; a lodge sits on a plateau of its
+## own off to the east (E); the main way climbs on by steps, zig-zagging, through the hunters' hillside (B), the weather
+## station (C) to the radio relay and its bunker on the summit (D). A checkpoint and a tarn sit at the foot.
+## It sits at latitude 0 (Climate.LAT), the coldest, windiest, snowiest place there is, so Climate gives it
 ## birch-heavy trees, snowshoe hares and ravens, frost-split stones and mushrooms under the trees.
-## Height comes from Terrain (PLANS / FIXED "highlands": stone terraces and boulder banks with steps up).
 ## Built at its real size (not through MapScale). Coordinates are real tiles.
 
-const OUT := {"id": "highlands", "name": "Frostback Highlands", "w": 80, "h": 64, "seed": 0xf20573ac}
-const ENTRY_X := 11            # the switchback comes in at the bottom edge (3 wide: 10..12)
+const OUT := {"id": "highlands", "name": "Frostback Highlands", "w": 96, "h": 112, "seed": 0xf20573ac}
+const ENTRY_X := 11            # the trail comes in at the bottom edge (3 wide: 10..12)
 const PASS := Vector2i(5, 0)   # on the Ridge Path: the gap in the cliffs (2 wide, 5 tall)
-const TRAIL := [Vector2(11, 62), Vector2(11, 55), Vector2(17, 49), Vector2(25, 45), Vector2(31, 38), Vector2(37, 32),
-	Vector2(44, 27), Vector2(51, 22), Vector2(58, 15), Vector2(63, 10)]
-const TARN := Vector3(20, 22, 7.0)      # centre x, y and half width of the mountain tarn
-const LOOKOUT := Vector2i(63, 10)
+## Trails (2 wide dirt, one run per tier, joining each tier's steps; Terrain picks the steps' column near "at")
+const TRAILS := [
+	[Vector2(11, 111), Vector2(11, 104), Vector2(16, 97), Vector2(20, 90), Vector2(21, 84)],                      # foot to the first steps
+	[Vector2(21, 79), Vector2(28, 73), Vector2(40, 67), Vector2(52, 60)],                                          # shelf A to the second steps
+	[Vector2(52, 55), Vector2(42, 49), Vector2(28, 43), Vector2(15, 38)],                                          # hillside B to the third
+	[Vector2(14, 33), Vector2(21, 27), Vector2(30, 22)],                                                           # station terrace C to the fourth
+	[Vector2(30, 16), Vector2(30, 12)],                                                                            # summit D
+	[Vector2(52, 60), Vector2(62, 56), Vector2(68, 46), Vector2(74, 38), Vector2(78, 34)],                         # east shelf up to the lodge steps
+	[Vector2(78, 29), Vector2(78, 24), Vector2(80, 22)],                                                           # lodge plateau E
+	[Vector2(62, 56), Vector2(72, 62), Vector2(80, 68)],                                                           # to the ranger station
+]
+const TARN := Vector3(66, 97, 8.0)      # centre x, y and half width of the mountain tarn (at the foot, off the tiers)
+const LOOKOUT := Vector2i(33, 9)        # the summit cairn
 
-const FOES := {"day": [2, 4], "night": [5, 8], "asleep": 0.3,
+## The places you can walk into: [id, art kind, door_x, bottom row, name, loot tags, quality, foes]
+const BUILDINGS := [
+	{"id": "hl_ranger", "kind": "hl_ranger", "door_x": 80, "y1": 71, "room": "cabin", "name": "Frostback Ranger Station", "tags": ["home", "wilderness", "clothing"], "q": 0.4, "foes": [["shambler", 1], ["stalker", 1]]},
+	{"id": "hl_lodge1", "kind": "hc_aframe", "door_x": 74, "y1": 25, "room": "cabin", "name": "Ski Lodge, West Wing", "tags": ["home", "kitchen", "clothing"], "q": 0.35, "foes": [["shambler", 2]]},
+	{"id": "hl_lodge2", "kind": "hc_aframe", "door_x": 85, "y1": 25, "room": "diner", "name": "Ski Lodge Lounge", "tags": ["kitchen", "home"], "q": 0.35, "foes": [["shambler", 1], ["runner", 1]]},
+	{"id": "hl_hunt1", "kind": "hc_aframe", "door_x": 22, "y1": 50, "room": "cabin", "name": "Hunters' Cabin 1", "tags": ["home", "wilderness", "gun_store"], "q": 0.4, "foes": [["shambler", 1], ["crawler", 1]]},
+	{"id": "hl_hunt2", "kind": "hc_aframe", "door_x": 38, "y1": 48, "room": "cabin", "name": "Hunters' Cabin 2", "tags": ["home", "wilderness"], "q": 0.35, "foes": [["lurcher", 1]]},
+	{"id": "hl_weather", "kind": "hl_weather", "door_x": 40, "y1": 29, "room": "cabin", "name": "Weather Station", "tags": ["hardware", "wilderness", "home"], "q": 0.5, "foes": [["stalker", 1], ["shambler", 1]]},
+	{"id": "hl_relay", "kind": "hl_relay", "door_x": 22, "y1": 12, "room": "cabin", "name": "Relay Station 7 and Bunker", "tags": ["military", "hardware"], "q": 0.6, "foes": [["stalker", 2], ["screamer", 1]]},
+]
+
+const FOES := {"day": [4, 7], "night": [8, 12], "asleep": 0.3,
 	"night_text": "The wind is dying down. Something is walking in the snow.",
 	"table": [["shambler", 30], ["stalker", 20], ["lurcher", 14], ["crawler", 10], ["runner", 8], ["screamer", 2]],
-	"fixed": [{"x": 62, "y": 12, "type": "stalker", "chance": 0.6}]}
+	"fixed": [{"x": 70, "y": 68, "type": "stalker", "chance": 0.6}, {"x": 34, "y": 10, "type": "stalker", "chance": 0.7}]}
 
 ## Forage that grows only up here, one per season: [name, season, price, hunger, thirst, energy, hp, desc]
 const FORAGE := {
@@ -38,15 +61,34 @@ static func register(d) -> void:
 	for f in d.forage:      # the common wild forage of the ridge grows here too
 		var maps: Array = d.forage[f].maps
 		if maps.has("mountain") and not maps.has(OUT.id): maps.append(OUT.id)
+	for k in [["hl_ranger", "RANGER STATION"], ["hl_weather", "WEATHER STATION"], ["hl_relay", "RELAY 7"]]:      # the Camp Office picture with its own name boards (tools/highlands_art.py)
+		d.buildings[k[0]] = d.buildings.get("hc_office", d.buildings.get("d_ranger", {})).duplicate(true)
+		d.buildings[k[0]].sign = k[1]
 	d.location_names[OUT.id] = OUT.name
+	for b in BUILDINGS: d.location_names[b.id] = b.name
 	var found := false
 	for r in d.regions:
 		if r.id == OUT.id: found = true
 	if not found:
-		d.regions.append({"id": OUT.id, "name": OUT.name, "gx": 4, "gy": 0, "gw": 1, "gh": 1, "maps": [OUT.id]})
+		d.regions.append({"id": OUT.id, "name": OUT.name, "gx": 4, "gy": 0, "gw": 1, "gh": 1, "maps": [OUT.id] + BUILDINGS.map(func(b): return b.id)})
 
 static func all_maps(world_seed: int) -> Dictionary:
-	return {OUT.id: outdoor(world_seed)}
+	var out := {OUT.id: outdoor(world_seed)}
+	var m: GameMap = out[OUT.id]
+	for b in BUILDINGS:
+		var st = null
+		for sx in m.structures:
+			if sx.get("id", "") == b.id: st = sx
+		if st == null: continue
+		var bb: Dictionary = b.duplicate(true)
+		bb.x = st.x; bb.y = st.y; bb.w = st.w; bb.h = st.h
+		var room := Districts.interior(OUT.id, bb)
+		room.mood = "cold"
+		for w in room.warps:
+			if w.get("to", "") == OUT.id:
+				w.tx = int(st.door_x); w.ty = int(st.door_y) + 1
+		out[b.id] = room
+	return out
 
 ## The Ridge Path end: the gap in the cliffs at the north-west, a trail marker, and the way up. Called on the mountain map.
 static func link_ridge(mt: GameMap) -> void:
@@ -76,6 +118,19 @@ static func _dist_to_line(p: Vector2, pts: Array) -> float:
 		best = minf(best, p.distance_to(a + ab * t))
 	return best
 
+static func _tier(x: int, y: int) -> int:
+	var t := 0
+	for fz in Terrain.FIXED.get(OUT.id, []):
+		if x >= int(fz[0]) and x < int(fz[0]) + int(fz[2]) and y >= int(fz[1]) and y < int(fz[1]) + int(fz[3]): t = maxi(t, int(fz[7]))
+	return t
+
+## Within three tiles of a tier's edge or foot: only things Terrain can build around (no boulders) stand here.
+static func _edge(x: int, y: int) -> bool:
+	for fz in Terrain.FIXED.get(OUT.id, []):
+		var x0 := int(fz[0]); var y0 := int(fz[1]); var w := int(fz[2]); var h := int(fz[3])
+		if Rect2i(x0 - 3, y0 - 3, w + 6, h + 9).has_point(Vector2i(x, y)) and not Rect2i(x0 + 3, y0 + 3, w - 6, h - 6 - 3).has_point(Vector2i(x, y)): return true
+	return false
+
 static func outdoor(world_seed: int) -> GameMap:
 	var m := GameMap.new(OUT.id, int(OUT.w), int(OUT.h), "grass")
 	m.outdoor = true
@@ -83,61 +138,112 @@ static func outdoor(world_seed: int) -> GameMap:
 	m.foes = FOES.duplicate(true)
 	var r := RandomNumberGenerator.new()
 	r.seed = world_seed ^ int(OUT.seed)
-	# the peaks: a wall of cliff across the back, ragged along its foot
+	# the peaks: a wall of cliff across the back
 	m.fill(0, 0, m.w, 5, "cliff")
-	for x in m.w:
-		if r.randf() < 0.45: m.set_tile(x, 5, "cliff")
-	# the tarn, with a rim of bare stone-coloured shore
+	# the tarn at the foot, with a rim of bare shore
 	m.ellipse(int(TARN.x), int(TARN.y), TARN.z + 1.2, 5.2, "sand")
 	m.ellipse(int(TARN.x), int(TARN.y), TARN.z, 4.0, "water")
-	# the trail
-	for y in m.h:
-		for x in m.w:
-			if m.tile_at(x, y) == "grass" and _dist_to_line(Vector2(x + 0.5, y + 0.5), TRAIL) <= 1.05: m.set_tile(x, y, "dirt")
+	# the trails
+	for tr in TRAILS:
+		for y in m.h:
+			for x in m.w:
+				if m.tile_at(x, y) == "grass" and _dist_to_line(Vector2(x + 0.5, y + 0.5), tr) <= 1.05: m.set_tile(x, y, "dirt")
 	m.warps.append({"x": ENTRY_X - 1, "y": m.h - 1, "w": 3, "h": 1, "to": "mountain", "tx": PASS.x, "ty": 6, "dir": "down"})
 	m.clear.append(Rect2i(ENTRY_X - 4, m.h - 8, 9, 8))
-	for p in TRAIL: m.clear.append(Rect2i(int(p.x) - 2, int(p.y) - 2, 5, 5))
-	# ---- the lookout: a cairn, a fire and a stranded traveller's things at the end of the trail
-	m.clear.append(Rect2i(LOOKOUT.x - 5, LOOKOUT.y - 3, 11, 8))
-	m.fill(LOOKOUT.x - 3, LOOKOUT.y + 1, 7, 2, "dirt")
-	m.add_obj(LOOKOUT.x - 1, LOOKOUT.y + 1, "campfire_ring")
-	m.lights = [{"x": LOOKOUT.x - 1, "y": LOOKOUT.y + 1, "r": 60, "fire": true}]
-	m.add_obj(LOOKOUT.x + 2, LOOKOUT.y, "supply_crate", {"loot": ["wilderness", "home", "sports"], "quality": 0.45})
-	m.add_obj(LOOKOUT.x - 3, LOOKOUT.y, "suitcase")
-	m.add_obj(LOOKOUT.x, LOOKOUT.y - 2, "sign", {"text": "FROSTBACK LOOKOUT. 6,100 ft. On a clear day you can see the whole county. Someone has drawn the town in the frost on the glass, with a heart over the farms."})
-	m.add_obj(24, 44, "toppled_sign")
-	m.add_obj(26, 46, "car_wreck", {"w": 4, "h": 2})
-	m.add_obj(30, 47, "suitcase")
-	m.add_obj(14, 52, "sign", {"text": "WATCH FOR ICE ON THE SWITCHBACKS."})
+	# ---- the buildings: ranger station, lodge, hunters' cabins, weather station, relay and bunker
+	for b in BUILDINGS:
+		var meta: Dictionary = MapScale.building_meta().get(str(b.kind), {})
+		var st := {"id": b.id, "kind": b.kind, "x": int(b.door_x) - 2, "y": int(b.y1) - 5, "w": 5, "h": 6, "door_x": int(b.door_x), "door_y": int(b.y1)}
+		if not meta.is_empty(): MapScale.fit_to_art(st, 1)
+		st.warp = {"to": b.id, "tx": 6, "ty": 9, "dir": "up"}
+		m.add_structure(st)
+		MapScale.front(m, st)
+		if st.get("porch", false): m.fill(int(b.door_x) + 2, int(b.y1) - 1, 1, 4, "dirt")
+		else: m.fill(int(b.door_x), int(b.y1) + 1, 1, 2, "dirt")
+	for fz in Terrain.FIXED.get(OUT.id, []):      # no scatter in the column beside each tier, so Terrain never finds a pocket cut off by a rise
+		for cx in [int(fz[0]) - 1, int(fz[0]) + int(fz[2])]:
+			if cx >= 1 and cx <= m.w - 2: m.clear.append(Rect2i(cx, int(fz[1]), 1, int(fz[3]) + 3))
+	m.clear.append(Rect2i(64, 5, 5, 52))      # the lane between the hillside and the lodge plateau stays open (so no pocket is cut off)
+	# ---- the checkpoint at the foot: sandbags and jersey barriers either side of the trail, wrecks pushed off it
+	for x in [7, 8, 9, 13, 14, 15]: m.add_obj(x, 100, "sandbags")
+	for x in [5, 6, 16, 17]: m.add_obj(x, 100, "jersey_barrier")
+	m.add_obj(18, 98, "car_wreck", {"w": 4, "h": 2}); m.add_obj(4, 103, "tire_stack"); m.add_obj(20, 103, "suitcase")
+	m.add_obj(14, 102, "sign", {"text": "CHECKPOINT. HIGH GROUND. Turn back or be searched. Someone has crossed out SEARCHED."})
 	m.add_obj(int(TARN.x) + 11, int(TARN.y) + 1, "sign", {"text": "FROSTBACK TARN. No swimming. The fishing is good through the ice, they say."})
+	m.add_obj(24, 94, "toppled_sign")
+	# ---- shelf A: the survivor outpost by the second steps, a road bend with wrecks, camp gear
+	for c in [[46, 63], [47, 63], [48, 63], [56, 63], [57, 63], [58, 63]]: m.add_obj(c[0], c[1], "sandbags")
+	for c in [[55, 66, 0], [44, 68, 1]]: m.add_obj(c[0], c[1], "camp_tarp", {"v": c[2], "w": 3, "h": 2})
+	m.add_obj(50, 68, "campfire_ring"); m.add_obj(48, 67, "camp_log_bench", {"w": 2}); m.add_obj(52, 70, "camp_picnic", {"v": 0, "w": 2})
+	m.add_obj(58, 69, "supply_crate", {"loot": ["military", "wilderness", "home"], "quality": 0.45}); m.add_obj(43, 65, "barricade")
+	m.add_obj(51, 61, "sign", {"text": "OUTPOST. We hold the stairs. Knock, then say your name, then wait."})
+	m.lights.append({"x": 50, "y": 68, "r": 70, "fire": true})
+	m.add_obj(30, 70, "car_wreck", {"w": 4, "h": 2}); m.add_obj(36, 74, "suitcase"); m.add_obj(10, 62, "tire_stack"); m.add_obj(12, 70, "toppled_sign")
+	m.add_obj(8, 74, "road_crack"); m.add_obj(11, 74, "road_crack"); m.add_obj(14, 76, "road_crack")
+	# the east shelf: the ranger station's yard
+	m.clear.append(Rect2i(70, 60, 24, 18))
+	for x in [74, 75, 76, 85, 86, 87]: m.add_obj(x, 74, "chain_fence")
+	m.add_obj(90, 68, "log_pile"); m.add_obj(89, 71, "supply_crate", {"loot": ["wilderness", "home", "hardware"], "quality": 0.5})
+	m.add_obj(72, 66, "car_wreck", {"w": 4, "h": 2}); m.add_obj(90, 60, "toppled_sign"); m.add_obj(68, 52, "tire_stack")
+	m.add_obj(78, 75, "sign", {"text": "FROSTBACK RANGER STATION. Fire danger today: [scratched out]. Check in before you go up."})
+	# ---- plateau E: the lodge (two wings, a fire pit, picnic tables)
+	m.add_obj(80, 22, "campfire_ring"); m.add_obj(77, 21, "camp_log_bench", {"w": 2}); m.add_obj(79, 24, "camp_log_bench", {"w": 2})
+	m.add_obj(70, 14, "camp_picnic", {"v": 1, "w": 2}); m.add_obj(88, 19, "camp_picnic", {"v": 2, "w": 2}); m.add_obj(80, 15, "camp_bbq")
+	m.add_obj(80, 12, "sign", {"text": "FROSTBACK LODGE. Closed for the season. Skis rented at the Lounge. Under it, in grease pencil: \"the season ended\"."})
+	m.add_obj(72, 12, "supply_crate", {"loot": ["home", "kitchen", "sports"], "quality": 0.4}); m.add_obj(89, 12, "tire_stack")
+	m.add_obj(78, 17, "mine_lamp"); m.add_obj(84, 17, "mine_lamp")
+	m.lights.append({"x": 80, "y": 22, "r": 64, "fire": true})
+	# ---- hillside B: the hunters' cabins, an old road, a stash
+	m.add_obj(30, 44, "campfire_ring"); m.add_obj(28, 43, "camp_log_bench", {"w": 2}); m.add_obj(10, 44, "log_pile"); m.add_obj(44, 45, "log_pile")
+	m.add_obj(12, 52, "camp_tarp", {"v": 2, "w": 3, "h": 2}); m.add_obj(14, 49, "supply_crate", {"loot": ["wilderness", "gun_store"], "quality": 0.5})
+	m.add_obj(32, 51, "car_wreck", {"w": 4, "h": 2}); m.add_obj(54, 50, "suitcase"); m.add_obj(58, 44, "toppled_sign"); m.add_obj(56, 12, "tire_stack")
+	m.add_obj(33, 41, "sign", {"text": "HUNTERS' HILL. Hunting by permit. Permits issued at the ranger station, which is closed."})
+	m.lights.append({"x": 30, "y": 44, "r": 60, "fire": true})
+	# ---- terrace C: the weather station and its mast of poles
+	for c in [[18, 31], [24, 31], [30, 31]]: m.add_obj(c[0], c[1], "power_pole")
+	m.add_obj(47, 30, "supply_crate", {"loot": ["hardware", "wilderness"], "quality": 0.5}); m.add_obj(12, 28, "car_wreck", {"w": 4, "h": 2}); m.add_obj(46, 20, "tire_stack")
+	m.add_obj(36, 31, "sign", {"text": "WEATHER STATION. Readings every six hours. The last one is dated the day the radio went quiet."})
+	# ---- the summit D: the lookout cairn, the relay's turbines and poles, the bunker's door
+	m.add_obj(LOOKOUT.x, LOOKOUT.y + 1, "campfire_ring"); m.lights.append({"x": LOOKOUT.x, "y": LOOKOUT.y + 1, "r": 60, "fire": true})
+	m.add_obj(LOOKOUT.x + 3, LOOKOUT.y, "supply_crate", {"loot": ["military", "wilderness", "hardware"], "quality": 0.6})
+	m.add_obj(LOOKOUT.x - 3, LOOKOUT.y, "suitcase")
+	m.add_obj(LOOKOUT.x, LOOKOUT.y - 2, "sign", {"text": "FROSTBACK SUMMIT. 6,100 ft. On a clear day you can see the whole county. Someone has drawn the town in the frost on the glass, with a heart over the farms."})
+	m.add_obj(16, 7, "ridge_turbine", {"w": 2}); m.add_obj(37, 7, "ridge_turbine", {"w": 2})
+	for c in [[26, 6], [29, 6], [32, 6], [35, 6]]: m.add_obj(c[0], c[1], "power_pole")
+	m.add_obj(28, 13, "sign", {"text": "RELAY STATION 7. Authorized personnel. The door is propped open with a cinder block, from the inside."})
+	m.add_obj(31, 13, "supply_crate", {"loot": ["military", "hardware"], "quality": 0.6}); m.add_obj(17, 13, "rubble"); m.add_obj(18, 13, "rubble")
+	m.add_obj(38, 13, "jersey_barrier"); m.add_obj(39, 13, "jersey_barrier")
 	# ---- the edge of the map, then the mountainside
 	MapBuilder._border(m, r, [Rect2i(ENTRY_X - 1, m.h - 1, 3, 1), Rect2i(0, 0, m.w, 5)])
 	for kk in m.objects.keys():
 		var o: Dictionary = m.objects[kk]
 		if m.tile_at(int(o.x), int(o.y)) != "grass" and str(o.type) in ["tree", "pine"]: m.objects.erase(kk)
-	var terraces: Array = []      # Terrain's hand-placed rises: boulders (which Terrain won't build over) stay off them
-	for fz in Terrain.FIXED.get(OUT.id, []): terraces.append(Rect2i(int(fz[0]) - 1, int(fz[1]) - 1, int(fz[2]) + 2, int(fz[3]) + 5))
+	var stairs: Array = []      # keep the stairs' columns open (Terrain picks them near "at")
+	for fz in Terrain.FIXED.get(OUT.id, []):
+		stairs.append(Rect2i(int(fz[8]) - 2, int(fz[1]) + int(fz[3]) - 3, 6, 9))
 	for y in range(5, m.h - 1):
 		for x in range(1, m.w - 1):
 			if not MapBuilder._open(m, x, y): continue
-			var on_terrace := false
-			for tr in terraces:
-				if tr.has_point(Vector2i(x, y)): on_terrace = true
-			var lowland: float = clampf(float(y - 26) / 32.0, 0.0, 1.0)      # forest toward the bottom of the map, bare rock and scree above
-			var alpine: float = 1.0 - lowland
+			var near_stairs := false
+			for sr in stairs:
+				if sr.has_point(Vector2i(x, y)): near_stairs = true
+			if near_stairs: continue
+			var tier := _tier(x, y)
+			var alpine: float = clampf(float(tier) / 4.0, 0.0, 1.0)      # bare rock and scree the higher you go
+			var lowland: float = 1.0 - alpine
 			var v := r.randf()
 			var near_tree := false
-			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-				var o = m.get_obj(x + d.x, y + d.y)
+			for dd in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var o = m.get_obj(x + dd.x, y + dd.y)
 				if o != null and str(o.type) in ["tree", "pine"]: near_tree = true
-			var tree_p := 0.012 + 0.17 * lowland * lowland
-			var rock_p := 0.05 + 0.10 * alpine
+			var tree_p := 0.01 + 0.12 * lowland * lowland
+			var rock_p := 0.04 + 0.08 * alpine
 			if v < tree_p: m.add_obj(x, y, "pine" if r.randf() < 0.65 else "tree")
-			elif v < tree_p + rock_p: m.add_obj(x, y, "boulder" if (r.randf() < 0.12 + 0.25 * alpine and not on_terrace) else "rock")
-			elif v < tree_p + rock_p + 0.04: m.add_obj(x, y, "weeds")
-			elif v < tree_p + rock_p + 0.055: m.add_obj(x, y, "twig")
-			elif near_tree and v < tree_p + rock_p + 0.10: m.add_obj(x, y, "rg_mush", {"v": r.randi_range(0, 5)})      # mushrooms under the northern trees
-			elif v < tree_p + rock_p + 0.04 + 0.07 + 0.05 * alpine: m.add_obj(x, y, "rg_pebbles", {"v": r.randi_range(0, 3)})      # frost-split stones
+			elif v < tree_p + rock_p: m.add_obj(x, y, "boulder" if (r.randf() < 0.1 + 0.25 * alpine and not _edge(x, y)) else "rock")
+			elif v < tree_p + rock_p + 0.035: m.add_obj(x, y, "weeds")
+			elif v < tree_p + rock_p + 0.05: m.add_obj(x, y, "twig")
+			elif near_tree and v < tree_p + rock_p + 0.09: m.add_obj(x, y, "rg_mush", {"v": r.randi_range(0, 5)})      # mushrooms under the northern trees
+			elif v < tree_p + rock_p + 0.04 + 0.06 + 0.05 * alpine: m.add_obj(x, y, "rg_pebbles", {"v": r.randi_range(0, 3)})      # frost-split stones
 	return m
 
 ## Each morning a find or two from the season grows in the shelter of the rocks and pines (at most FORAGE_CAP).
