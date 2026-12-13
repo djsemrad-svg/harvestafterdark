@@ -2840,6 +2840,56 @@ func _ready() -> void:
 			await shot("riverpost_%d_%s" % [int(r.x), str(RiverPosts.layout_of(r).kind)])
 		get_tree().quit()
 		return
+	if only == "winterfx":
+		# Dec 13: winter: the frozen farm pond, icicles and snow caps, the town square's tree and lights, the northern
+		# lights over the ridge, a sled and a snowball
+		main.ui.close_all()
+		main.ui.visible = false
+		Game.state.flags.tut_done = true
+		Game.state.weather = "sun"; Game.state.day = 95; Game.state.time = 720
+		Climate.freeze(Game.maps); Winter.setup(Game.maps)
+		Game.change_map("homestead", 40, 28, "down", {"silent": true})
+		Game.enemies.clear()
+		Game.player.pos = Vector2(40 * 16 + 8, 28 * 16 + 8)
+		main.world.view.snap_camera()
+		await frames(10)
+		await shot("winter_pond")
+		Game.player.pos = Vector2(12 * 16 + 8, 11 * 16 + 8)
+		Game.player.sled = {"vel": Vector2(0, 120), "map": "homestead"}
+		main.world.view.snap_camera()
+		await frames(3)
+		Game.projectiles.append({"pos": Game.player.pos + Vector2(40, -20), "vel": Vector2(200, 0), "life": 5.0, "owner": "player", "snowball": true, "dmg": 0.0, "kind": "snowball"})
+		await frames(2)
+		await shot("winter_farm_sled")
+		Game.player.erase("sled")
+		Game.change_map("town", 5, 5, "down", {"silent": true})
+		var fc := Vector2i(40, 40)
+		for kk in Game.map.objects:
+			if Game.map.objects[kk].type == "holiday_tree": fc = Vector2i(int(Game.map.objects[kk].x) + 1, int(Game.map.objects[kk].y) + 3)
+		Game.enemies.clear()
+		Game.player.pos = Vector2(fc.x * 16 + 8, fc.y * 16 + 8)
+		main.world.view.snap_camera()
+		await frames(10)
+		await shot("winter_town_day")
+		Game.state.time = 1290
+		await frames(10)
+		await shot("winter_town_night")
+		var dd := 91
+		for d2 in range(91, 121):
+			Game.state.day = d2; Game.state.time = 1350
+			if Winter.aurora_night(Game.maps.mountain) > 0.5: dd = d2; break
+		Game.state.day = dd; Game.state.time = 1350
+		Game.change_map("mountain", 20, 20, "down", {"silent": true})
+		Game.enemies.clear()
+		main.world.view.snap_camera()
+		await frames(10)
+		await shot("winter_aurora")
+		Game.change_map("house", 2, 4, "down", {"silent": true})
+		Game.state.time = 1100
+		await frames(10)
+		await shot("winter_house")
+		get_tree().quit()
+		return
 	if only == "yard":
 		# Dec 13: Jo's work yard at each tier (benches set in the bays for the third), then in winter and at night
 		main.ui.close_all()

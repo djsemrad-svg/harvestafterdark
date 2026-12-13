@@ -239,12 +239,15 @@ func _draw() -> void:
 				var sc: Array = _shore_case(m, x, y, t)
 				var dc: Array = [] if not sc.is_empty() else _dirt_case(m, x, y, t)
 				if not sc.is_empty():      # Dec 12: a smooth shoreline with an earth bank, over the moving water
-					draw_texture(Art.get_tile("water", season, int(Art.hash2(x, y, 5) * 4), (wf + int(Art.hash2(x, y, 5) * 4)) % 4), pos)
+					if t == "water" and Climate.is_ice(m, x, y): draw_texture(Art.ice_tile(int(Art.hash2(x, y, 5) * 4)), pos)
+					else: draw_texture(Art.get_tile("water", season, int(Art.hash2(x, y, 5) * 4), (wf + int(Art.hash2(x, y, 5) * 4)) % 4), pos)
 					draw_texture(Art.shore_tile(int(sc[0]), str(sc[1]), season, v % 4 if t == "water" else v), pos)
 				elif not dc.is_empty():    # Dec 12, 17:22: round, meandering dirt edges with grass tufts and a dark rim
 					draw_texture(_dirt_pic(m, x, y, dc, season, v % 4), pos)
 				elif t == "dirt":          # eight LimeZu dirt tiles: plain grains, pebbles, a tuft, a damp patch
 					draw_texture(Art.get_tile(t, season, int(Art.hash2(x, y, 6) * 997.0) % 8, 0), pos)
+				elif t == "water" and Climate.is_ice(m, x, y):      # Dec 13: a frozen pond
+					draw_texture(Art.ice_tile(v % 4), pos)
 				else:
 					draw_texture(Art.get_tile(t, season, v, (wf + v) % 4 if t == "water" else 0), pos)
 			if t == "pave" or t == "road" or t == "grass":      # Dec 12, 19:45: curbs, edging, wheel paths, snow banks
@@ -393,7 +396,10 @@ func _draw() -> void:
 				_draw_emote(it[2], 32)
 			4: _draw_enemy(it[2])
 			5: _draw_drop(it[2])
-			6: _draw_player()
+			6:
+				_draw_player()
+				if Game.player.has("sled") and Game.player.dir in ["down", "up"]:      # Dec 13: sat in the sled, its front over your legs
+					draw_texture(Winter.sled_texture(), (Game.player.pos + Vector2(-9, -9)).round())
 			9:
 				_draw_critter(it[2], false)
 			10:
@@ -739,6 +745,7 @@ func _tov_solid(m: GameMap, x: int, y: int) -> bool:
 var _logs := {}
 
 func _water_detail(m: GameMap, x: int, y: int, pos: Vector2, season: String) -> void:
+	if Climate.is_ice(m, x, y): return
 	if m.fish_zone == "ocean":
 		_sea_detail(m, x, y, pos)
 		return
@@ -1462,6 +1469,10 @@ func _draw_projectile(pr: Dictionary) -> void:
 	var k: String = pr.get("kind", "round")
 	var dirv: Vector2 = pr.vel.normalized() if pr.vel != Vector2.ZERO else Vector2.RIGHT
 	match k:
+		"snowball":      # Dec 13
+			draw_circle((pr.pos + Vector2(0, 9)).round(), 1.5, Color(0, 0, 0, 0.18))
+			draw_circle(pr.pos.round(), 2.0, Color("#eef3fa"))
+			draw_rect(Rect2(pr.pos.round(), Vector2(1, 1)), Color("#c4d2e2"))
 		"bolt", "arrow", "harpoon", "javelin":
 			var ln := 7.0 if k != "javelin" else 10.0
 			draw_line((pr.pos - dirv * ln).round(), pr.pos.round(), Color("#a07a48") if k != "harpoon" else Color("#9aa0a8"), 1.0)
@@ -1519,6 +1530,8 @@ func _draw_roll(p: Dictionary) -> void:
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 
 func player_anim(p: Dictionary) -> Array:
+	if p.has("sled"):      # Dec 13: sitting on the sled
+		return ["sit", int(anim_t / 0.2)] if p.dir in ["left", "right"] else ["idle", 0]
 	if p.has("sit"):      # Dec 2: sitting on the side (the generator's sitting row) or facing you or away (standing pose, lowered)
 		return ["sit", int(anim_t / 0.2)] if p.sit.dir in ["left", "right"] else ["idle", int(anim_t / 0.16)]
 	if p.get("hurt_t", 9.0) < 0.36:
@@ -1652,6 +1665,9 @@ func _draw_player() -> void:
 	if float(p.get("roll_t", 0.0)) > 0.0:
 		_draw_roll(p)
 		return
+	if p.has("sled") and p.dir in ["left", "right"]:      # Dec 13: the sled under you
+		var st := Winter.sled_texture()
+		draw_texture(st, (p.pos + Vector2(-9, -6)).round())
 	var blink: bool = p.iframes > 0 and p.get("hurt_t", 9.0) >= 0.36 and int(anim_t / 0.08) % 2 == 0
 	var pa := player_anim(p)
 	var gun = _aimed_gun(p)
@@ -1738,6 +1754,13 @@ func _draw_player() -> void:
 				draw_texture_rect_region(strip, Rect2(tl + Vector2(FP.fish_off[0], FP.fish_off[1]), Vector2(80, 80)), Rect2((d * n + fi) * 80, 0, 80, 80))
 			var fr: Dictionary = FP.anims[fa].frames[p.dir][fi]
 			if fr.has("rod_tip"): rod_tip = tl + Vector2(fr.rod_tip[0], fr.rod_tip[1]) + Vector2(0.5, 0.5)
+	if f != null and f.phase in ["wait", "bite", "mini"] and Climate.is_ice(Game.map, int(f.bob.x / 16), int(f.bob.y / 16)):
+		# Dec 13: fishing through a hole in the ice
+		var hb: Vector2 = (f.bob + Vector2(0, 2)).round()
+		draw_rect(Rect2(hb + Vector2(-4, -2), Vector2(9, 5)), Color("#eef4fa"))
+		draw_rect(Rect2(hb + Vector2(-3, -2), Vector2(7, 4)), Color("#16303f"))
+		draw_rect(Rect2(hb + Vector2(-2, -1), Vector2(5, 1)), Color("#24465a"))
+		draw_rect(Rect2(hb + Vector2(-5, 0), Vector2(1, 1)), Color("#c4d6e4")); draw_rect(Rect2(hb + Vector2(5, 1), Vector2(1, 1)), Color("#c4d6e4"))
 	if f != null and f.phase in ["cast", "wait", "bite", "mini"]:
 		var hand: Vector2 = rod_tip if rod_tip != null else p.pos + Vector2(-6 if p.dir == "left" else (6 if p.dir == "right" else 3), -10)
 		var b: Vector2 = f.bob
@@ -1812,6 +1835,8 @@ func draw_overlay(ci: CanvasItem) -> void:
 		if n.map == Game.map.id and not Game.state.npcs[id].met and not n.has("emote"):
 			_text(ci, "!", n.pos + Vector2(-1, -35 + (int(anim_t / 0.3) % 2)), Color("#f8e070"), 9)
 	Gore.draw_eyes(ci, 1.0 - darkness.color.v)      # Dec 8: eyes glowing in the dark
+	Winter.draw_sky(ci, cam.position, view_size(), anim_t, Winter.aurora_night(Game.map))      # Dec 13: northern lights
+	Winter.draw_over(ci, Game.map, anim_t, 1.0 - darkness.color.v)      # Dec 13: string lights and wreaths
 	Tutorial.draw_arrow(ci, anim_t, Rect2(cam.position, view_size()))      # Dec 8: the tutorial's arrow
 	for en in Game.enemies:
 		if en.state == "telegraph":
@@ -2504,6 +2529,11 @@ func _draw_play_ball(g: Dictionary) -> void:
 	var ground: Vector2 = a.lerp(b, u)
 	var p: Vector2 = ground + Vector2(0, -10.0 - sin(u * PI) * 16.0)
 	draw_circle(ground + Vector2(0, -1), 2.0, Color(0, 0, 0, 0.25))
+	if Game.season() == "winter":      # Dec 13: in winter the ball game is a snowball fight
+		draw_circle(p.round(), 2.0, Color("#eef3fa"))
+		draw_rect(Rect2(p.round() + Vector2(0, 0), Vector2(1, 1)), Color("#c4d2e2"))
+		if u > 0.95: draw_rect(Rect2(b + Vector2(-2, -14), Vector2(4, 2)), Color("#f2f6fc"))
+		return
 	draw_circle(p.round(), 2.0, Color("#3a72c8"))
 	draw_rect(Rect2(p.round() + Vector2(-1, -1), Vector2(1, 1)), Color("#cfe2ff"))
 

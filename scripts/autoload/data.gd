@@ -1123,7 +1123,8 @@ func _init() -> void:
 	DeepMine.register(self)
 	Restoration.register(self)
 	Yard.register(self)
-	Climate.register(self)   # Dec 13: north and south      # Dec 13: Jo's work yard beside the farmhouse
+	Climate.register(self)   # Dec 13: north and south
+	Winter.register(self)    # Dec 13: holidays, snowballs, sledding      # Dec 13: Jo's work yard beside the farmhouse
 	Festivals.register(self)
 	Refugees.register(self)
 	Coast.register(self)

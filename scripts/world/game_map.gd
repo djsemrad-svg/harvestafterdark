@@ -50,6 +50,7 @@ var scale := 1
 # Height (Nov 22): raised ground. Empty when the map is flat. Tiles on different levels only connect through a
 # ramp tile (steps or a trail); cliff faces are solid. See scripts/world/terrain.gd.
 var height := PackedByteArray()
+var ice := PackedByteArray()      # Dec 13: 1 where a pond or lake is frozen over and can be walked on (Climate.freeze)
 var ramp := {}          # "x,y" -> true for steps and trails
 var tov := {}           # "x,y" -> [overlay picture paths] drawn over the ground (lips, faces, steps, shadow)
 var rises := []         # the raised areas on this map
@@ -194,7 +195,7 @@ func is_clear(x: int, y: int) -> bool:
 func is_solid(x: int, y: int) -> bool:
 	if not in_bounds(x, y):
 		return true
-	if Art.tile_solid(tile_at(x, y)):
+	if Art.tile_solid(tile_at(x, y)) and (ice.is_empty() or ice[y * w + x] == 0):
 		return true
 	if solid_mask[y * w + x]:
 		return true
@@ -226,5 +227,6 @@ func can_step(ax: int, ay: int, bx: int, by: int) -> bool:
 
 func tile_free(x: int, y: int) -> bool:
 	if not in_bounds(x, y) or is_solid(x, y) or soil.has(k(x, y)): return false
+	if not ice.is_empty() and ice[y * w + x] == 1: return false      # nothing set down on the ice: it thaws in spring
 	var o = objects.get(k(x, y))
 	return o == null or str(o.type) == "tall_grass"      # Dec 7: tall grass gives way to anything put or spawned there

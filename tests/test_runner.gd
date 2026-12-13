@@ -1352,6 +1352,7 @@ func run_all() -> void:
 	run_yard()
 	run_regions()
 	run_houserooms()
+	run_winter()
 	run_dumpobjs()
 	run_dec8()
 	await run_tutorial()
@@ -8290,6 +8291,100 @@ func run_yard() -> void:
 ## Dec 13: north and south: windier and snowier up on the ridge, calmer down by the sea; birch and pine up north,
 ## oak and elm down south; white hares and ravens up north, frogs and gulls down south; mushrooms and frost-split
 ## stones on the ridge, sunflowers in the south
+## Dec 13: winter, all six of Daniel's picks
+func run_winter() -> void:
+	var G = Game
+	start("adventure", 2)
+	G.state.day = 95; G.state.time = 720; G.state.weather = "sun"
+	Climate.freeze(G.maps); Winter.setup(G.maps)
+	var hm: GameMap = G.maps.homestead
+	var pond := Climate.is_ice(hm, 40, 28) and not hm.is_solid(40, 28) and not hm.tile_free(40, 28)
+	var river_open := true
+	var tm: GameMap = G.maps.town
+	for y in tm.h:
+		for x in tm.w:
+			if str(tm.tile_at(x, y)) == "water" and Climate.is_ice(tm, x, y) and (x == 0 or x == tm.w - 1): river_open = false
+	var sea_open: bool = G.maps.coast.ice.is_empty()
+	G.state.day = 40; Climate.freeze(G.maps)
+	var thaw: bool = hm.ice.is_empty() and hm.is_solid(40, 28)
+	check("Winter (Dec 13): ponds freeze and can be walked on (nothing set down on the ice); rivers and the southern sea keep running; spring thaws them",
+		pond and river_open and sea_open and thaw, "pond=%s river=%s sea=%s thaw=%s" % [pond, river_open, sea_open, thaw])
+	G.state.day = 95; G.state.time = 1300
+	var slow_n := Climate.cold_slow(G.maps.mountain); var slow_s := Climate.cold_slow(G.maps.coast)
+	G.state.day = 40
+	var summer := Climate.cold_slow(G.maps.mountain)
+	check("Winter (Dec 13): the infected stiffen in the cold, most on the ridge at night, hardly by the sea, not at all in summer",
+		slow_n < 0.8 and slow_s > slow_n and summer == 1.0, "north=%.2f south=%.2f summer=%.2f" % [slow_n, slow_s, summer])
+	G.state.day = 95; Winter.setup(G.maps)
+	var town_tree := false
+	for kk in tm.objects: if tm.objects[kk].type == "holiday_tree": town_tree = true
+	var house_tree := false
+	for kk in G.maps.house.objects: if G.maps.house.objects[kk].type == "holiday_tree": house_tree = true
+	var lights: int = Winter.strings(tm).size()
+	var frames_ok := range(6).all(func(i): return Art.override("objects/holiday_tree_f%d.png" % i) != null) and Art.override("decor/holiday_wreath.png") != null
+	G.state.day = 40; Winter.setup(G.maps)
+	var gone := true
+	for kk in tm.objects: if tm.objects[kk].get("holiday", false): gone = false
+	check("Winter (Dec 13): a lit tree and presents on the square, a tree in the farmhouse, string lights between the street lamps, wreaths; all gone in spring",
+		town_tree and house_tree and lights >= 2 and frames_ok and gone, "town=%s house=%s strings=%d pics=%s gone=%s" % [town_tree, house_tree, lights, frames_ok, gone])
+	var nights := 0
+	for d in range(91, 121):
+		G.state.day = d; G.state.time = 1350
+		if Winter.aurora_night(G.maps.mountain) > 0.5: nights += 1
+	G.state.day = 40; G.state.time = 1350
+	var summer_aurora := Winter.aurora_night(G.maps.mountain)
+	check("Winter (Dec 13): northern lights on most clear winter nights up on the ridge, never in summer", nights >= 12 and summer_aurora == 0.0, "nights=%d" % nights)
+	# snow on things and icicles
+	G.state.day = 95
+	at("homestead", 20, 20)
+	var snowy: Dictionary = Art.obj_override({"type": "barrel", "x": 3, "y": 3, "v": 0}, "winter")
+	var plain: Dictionary = Art.obj_override({"type": "barrel", "x": 3, "y": 3, "v": 0}, "summer")
+	var capped: bool = not snowy.is_empty() and not plain.is_empty() and snowy.tex.get_image().get_data() != plain.tex.get_image().get_data()
+	check("Winter (Dec 13): outdoors, things without winter pictures get snow on top", capped)
+	# snowballs: an empty hand on the snow packs three; one thrown flies and makes an infected flinch
+	G.state.inventory[11] = null
+	G.state.selected = 11
+	G.player.pos = Vector2(20 * 16 + 8, 20 * 16 + 8); G.player.dir = "down"
+	_open_grass(hm, 20, 21, 2)
+	var n0: int = G.count_item("snowball")
+	W.use_selected(0, false)
+	var packed: int = G.count_item("snowball") - n0
+	select("snowball")
+	G.projectiles.clear()
+	W.use_selected(0, false)
+	var flew: bool = G.projectiles.size() == 1 and G.projectiles[0].get("snowball", false)
+	var zed := {"type": "shambler", "pos": G.projectiles[0].pos + Vector2(0, 10) if flew else Vector2.ZERO, "state": "chase", "t": 0.0, "vel": Vector2.ZERO}
+	G.enemies.clear(); G.enemies.append(zed)
+	var hit := Winter.snowball_step({"pos": zed.pos - Vector2(0, 10), "life": 0.5, "vel": Vector2.RIGHT})
+	G.enemies.clear()
+	check("Winter (Dec 13): snowballs: an empty hand on the snow packs three, a throw flies where you aim, a hit makes an infected flinch",
+		packed == 3 and flew and hit and zed.state == "stun", "packed=%d flew=%s hit=%s state=%s" % [packed, flew, hit, str(zed.state)])
+	# sledding: push off, glide, stop at something solid
+	G.add_item("sled", 1)
+	select("sled")
+	G.projectiles.clear()
+	G.player.pos = Vector2(20 * 16 + 8, 20 * 16 + 8); G.player.dir = "right"
+	_open_grass(hm, 26, 20, 7)
+	W.use_selected(0, false)
+	var started: bool = G.player.has("sled")
+	var x0: float = G.player.pos.x
+	for i in 20: if G.player.has("sled"): Winter.sled_step(W, G.player, 0.05)
+	var glided: float = G.player.pos.x - x0
+	hm.add_obj(int(G.player.pos.x / 16) + 2, int(G.player.pos.y / 16), "boulder")
+	G.player.sled = {"vel": Vector2(160, 0), "map": "homestead"}
+	for i in 40: if G.player.has("sled"): Winter.sled_step(W, G.player, 0.05)
+	check("Winter (Dec 13): a sled pushes off on the snow, glides on, and stops at something solid",
+		started and glided > 40.0 and not G.player.has("sled"), "started=%s glided=%.1f" % [started, glided])
+
+func _open_grass(m: GameMap, cx: int, cy: int, r: int) -> void:
+	for y in range(cy - 2, cy + 3):
+		for x in range(cx - r, cx + r + 1):
+			if not m.in_bounds(x, y): continue
+			if m.get_obj(x, y) != null: m.remove_obj(x, y)
+			m.set_tile(x, y, "grass"); m.soil.erase(GameMap.k(x, y))
+			m.solid_mask[y * m.w + x] = 0
+			if not m.height.is_empty(): m.height[y * m.w + x] = 0
+
 func run_houserooms() -> void:
 	start("adventure", 2)
 	var cut := []

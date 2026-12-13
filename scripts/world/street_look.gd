@@ -354,7 +354,9 @@ static func sand_snow(m: GameMap, x: int, y: int) -> Texture2D:
 		for px in 16:
 			var wx := x * 16 + px; var wy := y * 16 + py
 			var p := _vn(wx, wy, 18.0, 89) * 0.7 + _vn(wx, wy, 5.0, 90) * 0.3
-			if p > 0.46: _blend(im, px, py, SNOW.darkened(0.05 * _vn(wx, wy, 4.0, 91)), clampf((p - 0.46) * 2.6, 0.0, 0.85))
+			# Dec 13: inland (pond and lake shores) the sand lies under the snow; the sea's beach stays patchy
+			if m.id != "coast": p += 0.32 - Climate.lat(m) * 0.2
+			if p > 0.46: _blend(im, px, py, SNOW.darkened(0.05 * _vn(wx, wy, 4.0, 91)), clampf((p - 0.46) * 2.6, 0.0, 0.92))
 			elif Art.hash2(wx, wy, 92) < 0.06: _blend(im, px, py, SNOW, 0.6)      # loose flakes caught in the sand
 	var tex := ImageTexture.create_from_image(im)
 	_pics[key] = tex

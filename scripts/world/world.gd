@@ -285,10 +285,13 @@ func use_selected(level := 0, from_mouse := false) -> void:
 		return
 	var s = Game.selected_stack()
 	if s == null:
+		Winter.pack(self, target_tile(from_mouse))      # Dec 13: an empty hand on the snow packs snowballs
 		return
 	var it: Dictionary = Data.items[s.id]
 	var t := target_tile(from_mouse)
-	if it.has("tool"): use_tool(it.tool, level, t)
+	if it.get("snowball", false): Winter.throw(self, from_mouse)
+	elif it.get("sled", false): Winter.start_sled(self, from_mouse)
+	elif it.has("tool"): use_tool(it.tool, level, t)
 	elif it.has("weapon"):
 		cb.attack(s, from_mouse)
 	elif it.cat == "seed": plant_at(t, s.id)
@@ -951,6 +954,7 @@ func update_player(dt: float) -> void:
 	if p.has("sit"):      # sitting: stay put until you move
 		if Keys.move_dir() + test_input != Vector2.ZERO or p.get("hurt_t", 9.0) < 0.1: stand_up()
 		else: return
+	if p.has("sled") and Winter.sled_step(self, p, dt): return      # Dec 13: gliding on a sled
 	if p.swing != null:
 		p.swing.t += dt
 		if not p.swing.applied and p.swing.t >= p.swing.dur * float(p.swing.get("at", 0.45)):
@@ -1094,7 +1098,7 @@ func step_surface() -> String:
 	if m == null: return ""
 	var pt := player_tile()
 	var tl := str(m.tile_at(pt.x, pt.y))
-	if tl == "water": return ""
+	if tl == "water": return "snow_hard" if Climate.is_ice(m, pt.x, pt.y) else ""
 	if m.mine: return "rock"
 	if m.outdoor and TallGrass.is_grass(m, pt.x, pt.y): return "tallgrass"      # Dec 7: rustling through tall grass
 	if m.outdoor:

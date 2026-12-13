@@ -979,6 +979,8 @@ func build_persistent_maps() -> void:
 	sync_gates()
 	Terrain.setup(maps)
 	Yard.setup(maps)            # Dec 13: Jo's work yard, once built (needs the terrain)
+	Climate.freeze(maps)        # Dec 13: frozen ponds in winter
+	Winter.setup(maps)          # Dec 13: holiday trees and wreaths (winter)
 	PathShape.setup(maps)       # Dec 12, 17:22: dirt paths worn into the grass here and there (once per world)
 	RiverPosts.setup(maps)      # Dec 5: guard posts on the town's riverbanks (needs the terrain)
 	ZooDress.setup(maps)        # Dec 6
@@ -4260,6 +4262,11 @@ func end_day(reason: String) -> void:
 	TallGrass.daily(maps)
 	# 8. relationships and events
 	Yard.morning(rep)      # Dec 13: Jo's offer of a work yard (spring 8)
+	var was_ice: bool = maps.has("homestead") and not maps.homestead.ice.is_empty()
+	Climate.freeze(maps)   # Dec 13: ponds freeze when winter comes and thaw in spring
+	Winter.setup(maps)
+	if not was_ice and maps.has("homestead") and not maps.homestead.ice.is_empty(): rep.lines.append("The pond froze over in the night. The ice looks thick enough to walk on.")
+	elif was_ice and maps.has("homestead") and maps.homestead.ice.is_empty(): rep.lines.append("The ice on the pond broke up overnight. Spring's here.")
 	if shipped:
 		quest_event("ship", {"n": shipped})
 	check_quest_unlocks()

@@ -667,6 +667,9 @@ func update_projectiles(dt: float) -> void:
 				Game.projectiles.remove_at(i)
 				continue
 		else:
+			if pr.get("snowball", false):      # Dec 13: snowballs splat on anything
+				if Winter.snowball_step(pr): Game.projectiles.remove_at(i)
+				continue
 			if owner == "player" and FestGames.range_shot(pr.pos):      # Dec 12: a cut-out at Ada's range
 				Game.projectiles.remove_at(i)
 				continue

@@ -79,6 +79,7 @@ static func pos_of(sp: Dictionary) -> Vector2:
 	return base + Vector2(sin(t * 0.35 + sp.ph) * 8.0, cos(t * 0.27 + sp.ph) * 5.0)
 
 static func draw(view: CanvasItem, m: GameMap, x0: int, y0: int, x1: int, y1: int) -> void:
+	if not m.ice.is_empty(): return      # Dec 13: no bubbles under the ice
 	var ms := Time.get_ticks_msec()
 	for sp in spots(m):
 		if sp.tile.x < x0 - 1 or sp.tile.x > x1 + 1 or sp.tile.y < y0 - 1 or sp.tile.y > y1 + 1: continue

@@ -1972,6 +1972,34 @@ their own at each end.
   more and rockier rises, the coast only low banks (`_north3` replans both once). Test `run_regions` (3).
 - Sounds we don't have yet (would help): crickets on their own, frogs or spring peepers, loons, gulls, owls, a wind
   gust one-shot, ice creaking.
+
+### Dec 13 (09:34): winter, all six (Daniel: "Let's start with 3", then "All six")
+- DONE Snow on things (`Art.snowcap`, used by `Art.obj_override` outdoors in winter for any object without a winter
+  picture; `NO_SNOWCAP` lists what never gets one) and icicles under building eaves (`Art._icicles`: the lowest
+  dark outline row across most of the picture in its top two thirds is taken as the eave).
+- DONE Frozen ponds (`Climate.freeze`, `GameMap.ice`): in winter every pond and lake (water that doesn't reach a map
+  edge) freezes, except by the sea in the south. Ice is walkable (`GameMap.is_solid`), nothing can be set down on it
+  (`tile_free`), footsteps crunch, water details and fish spots hide under it, it's drawn with `Art.ice_tile`. Fishing
+  onto ice shows a hole round the bobber. The morning report says when the farm pond freezes and thaws.
+- DONE Deep cold (`Climate.cold_slow`, in `Infected._move`): the infected (not raiders or bosses) are slower outdoors
+  in winter: about 0.74x on the ridge at night, 0.92x by the sea.
+- DONE Holidays (`scripts/world/winter.gd`, art `tools/holiday_art.py`, all LimeZu Christmas pieces): all winter, a
+  Christmas tree with LimeZu's twinkling tree lights (6 frames, lights the dark) and presents on the town square, a
+  tree in the farmhouse (`HOUSE_TREE` per level), wreaths on the doors in town and on the farm, strings of coloured
+  bulbs between the street lamps and along the work yard's fence (`Winter.strings`, drawn over the dark). Objects
+  marked `holiday`, put up and taken down on load and each morning (`Winter.setup`).
+- DONE Northern lights (`Winter.aurora_night`, `draw_sky`): clear nights in winter and the last ten days of autumn
+  after 8:30 pm, most nights on the ridge (75%), some in the middle (40%), rarely in the south (12%); shimmering green
+  and violet curtains with rays and a faint green cast.
+- DONE Snowballs: an empty hand used on open snow packs three (`Winter.pack`); throwing flies where you aim and
+  splats (`Winter.throw`, `snowball_step` in `Combat.update_projectiles`); infected flinch, townsfolk react (kids
+  laugh). The kids' ball game is a snowball fight in winter.
+- DONE Sledding: Hal sells a Wooden Sled (350). Use it on the snow to push off; steer while gliding; steps and trails
+  down a rise speed you up; roads and tall grass slow you; anything solid stops you ("Oof."). Drawn sitting in the
+  sled (`Winter.sled_texture`; LimeZu has no sled).
+- Inland pond and lake shores keep their sand under the snow (`StreetLook.sand_snow`).
+- Test `run_winter` (7); screenshot mode `winterfx`. Full run 631 / 632 (the menu-lag object count only fails in
+  the full run; its section passes alone).
 - Still to sweep: specimen tanks, stall rails, lookouts, furnace, the overpass flare, dig spots; placeables (traps,
   brick path, cold frame, concrete wall, decoy radio, fire trench, gnome, sapling, string lights, torch post,
   trellis, tripwire, power cable, spiked barricade); and from other packs: salvage walls, police tape, flower patches,

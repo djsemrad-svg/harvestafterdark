@@ -119,3 +119,50 @@ static func _open(m: GameMap, x: int, y: int) -> bool:
 	for w in m.warps:
 		if absi(x - int(w.x)) <= 3 and absi(y - int(w.y)) <= 3: return false
 	return true
+
+## Ponds and lakes freeze over in winter (not rivers, which run off the map's edges, and not the warm south by the
+## sea). Frozen water can be walked on; you fish through a hole in it. Worked out on load and each morning.
+static func freeze(maps: Dictionary) -> void:
+	var winter: bool = not Game.state.is_empty() and Game.season() == "winter"
+	for id in maps:
+		var m: GameMap = maps[id]
+		if not m.outdoor or not winter or lat(m) > 0.8:
+			m.ice = PackedByteArray()
+			continue
+		var ice := PackedByteArray(); ice.resize(m.w * m.h)
+		var seen := PackedByteArray(); seen.resize(m.w * m.h)
+		for y0 in m.h:
+			for x0 in m.w:
+				var i0 := y0 * m.w + x0
+				if seen[i0] == 1 or str(m.tile_at(x0, y0)) != "water": continue
+				var comp: Array = []
+				var edge := false
+				var q: Array = [Vector2i(x0, y0)]
+				seen[i0] = 1
+				while not q.is_empty():
+					var c: Vector2i = q.pop_back()
+					comp.append(c)
+					if c.x == 0 or c.y == 0 or c.x == m.w - 1 or c.y == m.h - 1: edge = true
+					for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+						var n: Vector2i = c + d
+						if not m.in_bounds(n.x, n.y): continue
+						var ni := n.y * m.w + n.x
+						if seen[ni] == 1 or str(m.tile_at(n.x, n.y)) != "water": continue
+						seen[ni] = 1
+						q.append(n)
+				if edge: continue      # a river: it keeps running
+				for c in comp: ice[c.y * m.w + c.x] = 1
+		m.ice = ice
+
+static func is_ice(m: GameMap, x: int, y: int) -> bool:
+	return m != null and not m.ice.is_empty() and m.in_bounds(x, y) and m.ice[y * m.w + x] == 1
+
+## Dec 13 (deep cold): the infected stiffen up outdoors in winter: slower on the ridge, at night and in a blizzard,
+## hardly at all down by the warm sea. People (raiders) and bosses aren't slowed.
+static func cold_slow(m: GameMap) -> float:
+	if m == null or not m.outdoor or Game.state.is_empty() or Game.season() != "winter": return 1.0
+	var k := 0.88 - (0.45 - lat(m)) * 0.2
+	var t := int(Game.state.get("time", 720))
+	if t >= 1200 or t < 300: k *= 0.93
+	if str(Game.state.get("weather", "")) == "blizzard": k *= 0.9
+	return clampf(k, 0.7, 0.97)

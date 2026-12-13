@@ -243,6 +243,8 @@ func _move(e: Dictionary, mv: Vector2, dt: float) -> void:
 	if not e.state in ["lunge", "stun"]:      # a knockback (stun) or lunge isn't its own walking pace
 		mv *= float(e.get("spd", 1.0))      # Dec 8: stage of decay
 		if mv != Vector2.ZERO and e.get("look", {}).get("limp", false): mv *= ZombieDecay.limp_step(e)      # a halting limp
+		var cd: Dictionary = Data.enemies.get(str(e.get("type", "")), {})
+		if not cd.get("human", false) and not cd.get("boss", false): mv *= Climate.cold_slow(Game.map)      # Dec 13: stiff with cold
 	e.moving_now = mv != Vector2.ZERO
 	if mv != Vector2.ZERO:
 		var before: Vector2 = e.pos

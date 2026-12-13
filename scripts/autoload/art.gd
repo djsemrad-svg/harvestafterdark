@@ -1241,7 +1241,9 @@ func obj_override(o: Dictionary, season: String) -> Dictionary:
 		state = str(o.get("lit", false))
 	elif t == "stolen_goods":
 		state = str(Game.state.get("stolen") is Array and not Game.state.stolen.is_empty())
-	var key := "%s|%s|%d|%s|%d|%d|%s|%s|%s" % [t, season, v, searched, int(o.get("w", 1)), int(o.get("h", 1)), o.get("ore", ""), o.get("palette", ""), state]
+	# Dec 13: outdoors in winter, things without a winter picture of their own get snow on their tops
+	var out_snow: bool = season == "winter" and Game.screen == "game" and Game.map != null and Game.map.outdoor and not NO_SNOWCAP.has(t)
+	var key := "%s|%s|%d|%s|%d|%d|%s|%s|%s|%s" % [t, season, v, searched, int(o.get("w", 1)), int(o.get("h", 1)), o.get("ore", ""), o.get("palette", ""), state, out_snow]
 	if _ovobj.has(key):
 		return _ovobj[key]
 	var names: Array = []
@@ -1272,10 +1274,14 @@ func obj_override(o: Dictionary, season: String) -> Dictionary:
 	if searched:
 		tex = override("objects/%s_open.png" % t)
 	var dim := false
+	var got := ""
 	for n in names:
 		if tex != null: break
 		tex = override(n)
 		dim = searched and tex != null
+		if tex != null: got = n
+	if tex != null and out_snow and not got.contains("winter") and not got.contains("snow"):
+		tex = ImageTexture.create_from_image(snowcap(tex.get_image()))
 	var res := {}
 	if tex != null:
 		if dim:
@@ -1296,6 +1302,59 @@ func obj_override(o: Dictionary, season: String) -> Dictionary:
 		res = {"tex": tex, "ox": int((fw * 16 - tex.get_width()) / 2), "oy": fh * 16 - tex.get_height() + (1 if t in ["tree", "pine"] else 0)}
 	_ovobj[key] = res
 	return res
+
+## Dec 13: pond ice in LimeZu's water and snow colours: pale blue, soft lighter streaks, a crack now and then, a dusting
+## of snow. Four looks that sit side by side without seams (everything stays off the tile edges but the colour).
+func ice_tile(v: int) -> ImageTexture:
+	return cached("ice|%d" % v, func():
+		var im := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+		for y in 16:
+			for x in 16:
+				var n := hash2(x + v * 17, y, 81)
+				var c := Color("#bdd6e6") if n > 0.12 else Color("#b2cee0")
+				if (x + y * 2 + v * 5) % 13 == 0 and n > 0.5: c = Color("#d6e8f3")
+				im.set_pixel(x, y, c)
+		# a faint streak where the wind polished it
+		var sy := 3 + v * 3
+		for x in range(2, 13):
+			im.set_pixel(x, (sy + x / 4) % 16, Color("#d9eaf5"))
+		if v == 1 or v == 3:      # a hairline crack
+			var cx := 4 + v; var cy := 5
+			for i in 7:
+				im.set_pixel(cx, cy, Color("#8eb0c6"))
+				cx += 1; cy += (1 if hash2(i, v, 83) > 0.5 else 0)
+				if cx > 14 or cy > 14: break
+		for i in 9:      # snow dusting
+			var px := 1 + int(hash2(i, v, 85) * 14); var py := 1 + int(hash2(i, v, 86) * 14)
+			im.set_pixel(px, py, Color("#f0f6fb"))
+			if i % 3 == 0 and px < 15: im.set_pixel(px + 1, py, Color("#e4eef6"))
+		return im)
+
+## Things that never get a snow cap: underfoot, already wintry, glowing or moving
+const NO_SNOWCAP := ["tall_grass", "dig_spot", "detector_mark", "part", "forage", "weeds", "twig", "rg_mush", "rg_pebbles", "rg_sunflower",
+	"flower_patch", "sea_buoy_0", "sea_buoy_1", "sea_buoy_2", "camp_bonfire", "watch_fire", "campfire", "campfire_ring", "fest_lantern"]
+
+## Snow on the top surface of a picture: in each column the topmost pixel with open air above it goes snow white and
+## the one under it pale blue-grey; a one-pixel lip hangs over the edge here and there.
+func snowcap(src: Image) -> Image:
+	var im: Image = src.duplicate()
+	if im.is_compressed(): im.decompress()
+	im.convert(Image.FORMAT_RGBA8)
+	var W := im.get_width(); var H := im.get_height()
+	var top := PackedInt32Array(); top.resize(W)
+	for x in W:
+		top[x] = -1
+		for y in H:
+			if im.get_pixel(x, y).a > 0.5:
+				top[x] = y; break
+	for x in W:
+		var y := top[x]
+		if y < 0: continue
+		im.set_pixel(x, y, Color("#f2f6fc"))
+		if y + 1 < H and im.get_pixel(x, y + 1).a > 0.5: im.set_pixel(x, y + 1, Color("#d4dde9"))
+		if y > 0 and hash2(x, y, 51) < 0.18 and (x == 0 or top[x - 1] < 0 or top[x - 1] >= y) and (x == W - 1 or top[x + 1] < 0 or top[x + 1] >= y):
+			im.set_pixel(x, y - 1, Color("#e4ebf4"))      # a little mound
+	return im
 
 ## People and infected drawn from the sprite sheets. look.sprite names them.
 func char_override(look: Dictionary, dir: String, frame: int) -> Image:
@@ -2863,7 +2922,34 @@ func building_art(s: Dictionary, season: String) -> Texture2D:
 					if c3.a > 0.5 and up.a < 0.5:
 						im.set_pixel(x, y, Color("#eef3f8"))
 						if y + 1 < H and src.get_pixel(x, y + 1).a > 0.5: im.set_pixel(x, y + 1, Color("#d6dee8"))
+			_icicles(im, src, hash(str(s.kind)))
 		return im)
+
+## Dec 13 (winter): icicles under the eaves. The eave is the lowest row in the top two thirds of the picture where a
+## dark outline runs across most of the building (LimeZu draws the roof's front edge that way); icicles of 2 to 6
+## pixels hang below it every few pixels, pale blue-white with a bright tip at the root.
+func _icicles(im: Image, src: Image, seed: int) -> void:
+	var W := im.get_width(); var H := im.get_height()
+	var eave := -1
+	for y in range(4, int(H * 0.68)):
+		var dark := 0; var solid := 0
+		for x in W:
+			var c := src.get_pixel(x, y)
+			if c.a > 0.5:
+				solid += 1
+				if c.get_luminance() < 0.24: dark += 1
+		if solid > W * 0.5 and dark > solid * 0.62: eave = y
+	if eave < 0: return
+	for x in range(1, W - 1):
+		if src.get_pixel(x, eave).a < 0.5 or eave + 1 >= H or src.get_pixel(x, eave + 1).a < 0.5: continue
+		var h := hash2(x, eave, seed)
+		if h > 0.42: continue
+		var ln := 2 + int(hash2(x, eave, seed + 1) * 5.0)
+		for k in ln:
+			var yy := eave + 1 + k
+			if yy >= H: break
+			var t := float(k) / float(ln)
+			im.set_pixel(x, yy, Color("#f4f8ff") if k == 0 else Color(0.78 - t * 0.1, 0.86 - t * 0.08, 0.96, 1.0 - t * 0.35))
 
 ## Disrepair drawn onto a pack building picture by condition (Nov 23; it used to be greyed and darkened, which
 ## made run-down buildings look like they came from another game). The building keeps its own colours and gets:
