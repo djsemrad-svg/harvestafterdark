@@ -9,7 +9,7 @@ class_name TallGrass
 
 ## map id -> how many tufts it can hold
 const CAP := {"homestead": 60, "hollow": 150, "riverlands": 220, "mountain": 110, "coast": 50, "residential": 80, "industrial": 45,
-	"halvorsen": 70, "dry_creek": 35}
+	"highlands": 60, "halvorsen": 70, "dry_creek": 35}
 const GROUND := ["grass", "grass2", "grass3", "grass_dark", "dirt"]
 const REPLACES := ["weeds", "twig", "grass_tuft"]      # tall grass grows over these
 const FIBER_CHANCE := 0.25

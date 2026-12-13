@@ -18,7 +18,7 @@ extends RefCounted
 
 const VERSION := 2      # 2: trails, waterfalls, town banks (older plans are made again)
 ## Maps that try for one big hill with a second level first: [style, tries].
-const HILL := {"riverlands": ["earth", 40]}
+const HILL := {"riverlands": ["earth", 40], "highlands": ["stone", 60]}
 const FACE := {"earth": 2, "stone": 2, "turf": 1, "boulder": 1}
 const NATURAL := ["tree", "pine", "bush", "weeds", "rock", "twig", "stump", "forage", "wild_bush", "flower", "grass_tuft", "fern", "rg_mush", "rg_pebbles", "rg_sunflower"]
 const GROUND := ["grass", "dirt", "sand"]
@@ -38,17 +38,19 @@ const PLANS := {
 	"dry_creek": [["stone", 45, true]],
 	"halvorsen": [["stone", 30, true], ["turf", 25, false]],
 	"coast": [["boulder", 25, false], ["turf", 20, false]],
+	"highlands": [["stone", 90, true], ["boulder", 50, false], ["stone", 50, false], ["earth", 20, false]],      # Dec 13: Frostback Highlands, rockier than the ridge
 	"hollow": [["earth", 45, true], ["boulder", 25, false], ["turf", 15, false]],      # Dec 7: Cedar Hollow
 	"riverside": [],
 }
 ## Rise sizes [min w, max w, min h, max h] where the default is too big (town has little open ground)
-const SIZES := {"town": [4, 9, 3, 5], "mountain": [5, 11, 4, 8], "residential": [5, 10, 4, 6], "industrial": [6, 12, 4, 7]}
+const SIZES := {"town": [4, 9, 3, 5], "mountain": [5, 11, 4, 8], "highlands": [6, 13, 4, 8], "residential": [5, 10, 4, 6], "industrial": [6, 12, 4, 7]}
 static var enabled := true      # the test runner turns terrain off except in the terrain tests
 ## Hand-placed rises tried before the random ones: [x, y, w, h, style] (town is too built up for random ones)
 ## Their trees and brush are cleared ("clear"), so the bank isn't walled in by the woods on the south bank.
 ## Dec 5: the town's riverbank ones are grey stone with stone steps (a sixth field fixes the way up): they're the
 ## guard posts (RiverPosts), and Daniel wanted them to look like guard walls.
-const FIXED := {"town": [[6, 74, 12, 3, "stone", "steps"], [24, 74, 12, 3, "stone", "steps"], [39, 74, 10, 3, "stone", "steps"]],      # east of the bridge is the refugee camp
+const FIXED := {"highlands": [[48, 33, 24, 7, "stone"], [3, 29, 15, 6, "stone"], [4, 8, 20, 6, "stone"], [32, 8, 14, 5, "stone"], [44, 48, 18, 5, "boulder"]],      # Dec 13: terraces either side of the trail
+	"town": [[6, 74, 12, 3, "stone", "steps"], [24, 74, 12, 3, "stone", "steps"], [39, 74, 10, 3, "stone", "steps"]],      # east of the bridge is the refugee camp
 	"riverside": [[2, 1, 16, 5, "turf"], [25, 1, 17, 5, "turf"]],      # the Row's garden terraces, either side of the path down
 	"homestead": [[36, 0, 14, 7, "earth", "steps", "face"]]}      # (woods kept on top, only the face and its foot cleared)      # Dec 13: the back of the farm rises to the north-east      # the Row's garden terraces, either side of the path down
 ## How often the way up is a steep trail instead of steps, and how often a cliff gets a waterfall (one per map)
@@ -82,7 +84,7 @@ const FEED := [13, 6]
 ## A cliff picked by hand where a map's river bends (x, y, w, h, the fall's left column), tried before the search:
 ## in Cedar Hollow, east of the bend below the camp, falling into the river where it turns south.
 const WATER_FALL_SPOT := {"hollow": [63, 33, 11, 4, 64]}      # (the camp above leaves no room for a taller cliff here)      # the plunge pond: tiles wide (the fall's 3 in the middle) and deep
-const MAX_RISES := {"riverside": 2, "coast": 3, "homestead": 3, "town": 4, "residential": 4, "industrial": 3, "riverlands": 5, "mountain": 8, "dry_creek": 3, "halvorsen": 3, "hollow": 4}
+const MAX_RISES := {"riverside": 2, "coast": 3, "homestead": 3, "town": 4, "residential": 4, "industrial": 3, "riverlands": 5, "mountain": 8, "highlands": 10, "dry_creek": 3, "halvorsen": 3, "hollow": 4}
 
 # ================================================================ applying
 ## Make the planned rises for every outdoor map (planning them the first time), after saved objects are back.

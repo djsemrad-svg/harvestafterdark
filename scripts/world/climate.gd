@@ -17,7 +17,7 @@ extends RefCounted
 ##   dress(): once per world, what grows only at one end: mushrooms under the northern trees and frost-split stones
 ##     on rocky ground; sunflowers and wildflowers in the warm south.
 
-const LAT := {"mountain": 0.05, "homestead": 0.35, "town": 0.42, "hollow": 0.45, "industrial": 0.45, "riverside": 0.55,
+const LAT := {"mountain": 0.05, "highlands": 0.0, "homestead": 0.35, "town": 0.42, "hollow": 0.45, "industrial": 0.45, "riverside": 0.55,
 	"residential": 0.68, "dry_creek": 0.72, "riverlands": 0.75, "halvorsen": 0.85, "coast": 0.97, "sandbox": 0.45}
 const SEASON_WIND := {"winter": 0.3, "autumn": 0.22, "spring": 0.16, "summer": 0.06}
 const SEASON_GUST := {"winter": 0.5, "autumn": 0.4, "spring": 0.3, "summer": 0.14}

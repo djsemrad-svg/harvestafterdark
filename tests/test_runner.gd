@@ -1354,6 +1354,7 @@ func run_all() -> void:
 	run_houserooms()
 	run_winter()
 	run_prints()
+	run_highlands()
 	run_dumpobjs()
 	run_dec8()
 	await run_tutorial()
@@ -4902,6 +4903,86 @@ func run_hollow() -> void:
 	var night_n: int = G.enemies.size()
 	G.enemies.clear()
 	check("Cedar Hollow (Dec 7): a few infected by day, more at night", day_n >= 3 and day_n <= 7 and night_n > day_n, "day=%d night=%d" % [day_n, night_n])
+
+
+## Dec 13: Frostback Highlands, the northern wild map past the Ridge (Daniel: height, regional flora and fauna)
+func run_highlands() -> void:
+	var G = Game
+	terrain_on = true
+	start("adventure", 2)
+	var m: GameMap = G.maps.get("highlands")
+	var mt: GameMap = G.maps.mountain
+	var up = null
+	for w in mt.warps:
+		if w.get("to", "") == "highlands": up = w
+	var back = null
+	if m != null:
+		for w in m.warps:
+			if w.get("to", "") == "mountain": back = w
+	# walk up the Ridge Path's north-west gap and arrive on the plateau
+	G.change_map("mountain", Highlands.PASS.x, 7, "up", {"silent": true})
+	G.player.pos = Vector2((Highlands.PASS.x + 1) * 16, 7 * 16 + 8)
+	W.test_input = Vector2(0, -1)
+	for i in 200:
+		W.update_player(0.05)
+		if G.map.id == "highlands": break
+	W.test_input = Vector2.ZERO
+	var arrived: bool = G.map.id == "highlands"
+	check("Frostback Highlands (Dec 13): the gap in the Ridge Path's cliffs walks you up onto the highlands, and back",
+		m != null and up != null and back != null and arrived and G.map.fish_zone == "lake", "arrived=%s" % arrived)
+	# everything on it can be reached from the way in (with the raised ground in place)
+	var seen := reach(m, Vector2i(Highlands.ENTRY_X, m.h - 2))
+	var bad := []
+	for k in m.objects:
+		var o: Dictionary = m.objects[k]
+		if o.type in ["supply_crate", "campfire_ring", "sign"] and not reachable(seen, o): bad.append("%s %d,%d" % [o.type, o.x, o.y])
+	var back_seen := reach(mt, Vector2i(Highlands.PASS.x, 6))
+	var rises: Array = G.state.terrain.get("highlands", [])
+	var high := 0
+	for i in m.height.size():
+		if int(m.height[i]) > 0: high += 1
+	check("Frostback Highlands (Dec 13): lookout crate, fire and signs reachable from the way in; the Ridge side connects; raised ground (stone terraces with steps) planned",
+		bad.is_empty() and back_seen.has(Vector2i(Highlands.PASS.x, 6)) and mt.warps.has(up) and rises.size() >= 2 and high > 100, "bad=%s rises=%d high=%d" % [bad, rises.size(), high])
+	# the coldest place there is: north climate, birch-heavy trees, hares and ravens
+	var kinds: Array = Climate.tree_kinds(m, false)
+	var crit := {}
+	G.state.day = 100      # winter
+	Climate.critters(m, "winter", false, crit)
+	check("Frostback Highlands (Dec 13): latitude 0 (north), birches among the trees, snowshoe hares and ravens, windier and snowier than the farm",
+		Climate.north(m) and Climate.lat(m) == 0.0 and kinds.has("lzbirch") and crit.has("hare") and crit.has("crow"),
+		"kinds=%s crit=%s" % [kinds, crit])
+	var gust := Climate.wind(m, "winter", "sun", 3.0) >= Climate.wind(G.maps.homestead, "winter", "sun", 3.0) and Climate.snow_mult(m) > Climate.snow_mult(G.maps.homestead)
+	var shrooms := 0
+	var stones := 0
+	for k in m.objects:
+		if m.objects[k].type == "rg_mush": shrooms += 1
+		elif m.objects[k].type == "rg_pebbles": stones += 1
+	check("Frostback Highlands (Dec 13): windier and snowier than the farm; mushrooms under the trees and frost-split stones scattered about", gust and shrooms >= 5 and stones >= 20, "gust=%s mush=%d stones=%d" % [gust, shrooms, stones])
+	# regional forage: one find per season, only here, real items
+	var got := []
+	for sd in [{"day": 5, "s": "wild_ramps"}, {"day": 40, "s": "bilberry"}, {"day": 62, "s": "juniper_berry"}, {"day": 100, "s": "spruce_tips"}]:
+		G.state.day = int(sd.day)
+		for k in m.objects.keys():
+			if m.objects[k].type == "forage": m.objects.erase(k)
+		var rr := RandomNumberGenerator.new(); rr.seed = 11
+		for i in 4: Highlands.daily(G.maps, rr)
+		var here := []
+		for k in m.objects:
+			if m.objects[k].type == "forage": here.append(str(m.objects[k].item))
+		if not here.is_empty() and here.all(func(i): return i == sd.s) and here.size() <= Highlands.FORAGE_CAP: got.append(sd.s)
+	check("Frostback Highlands (Dec 13): Wild Ramps, Bilberries, Juniper Berries and Spruce Tips grow here by season (at most 6 at once) and are real items",
+		got.size() == 4 and Data.items.spruce_tips.cat == "forage" and Data.regions.any(func(r): return r.id == "highlands"), "%s" % [got])
+	# a few infected by day, more at night
+	G.state.time = 600
+	G.change_map("highlands", Highlands.ENTRY_X, m.h - 2, "up", {"silent": true})
+	var day_n: int = G.enemies.size()
+	G.state.time = 1250
+	G.change_map("mountain", Highlands.PASS.x, 7, "up", {"silent": true})
+	G.change_map("highlands", Highlands.ENTRY_X, m.h - 2, "up", {"silent": true})
+	var night_n: int = G.enemies.size()
+	G.enemies.clear()
+	check("Frostback Highlands (Dec 13): a few infected by day, more at night", day_n >= 2 and day_n <= 6 and night_n > day_n, "day=%d night=%d" % [day_n, night_n])
+	terrain_on = false
 
 ## Dec 7 evening: kids at play, survivors and new infected in the mine, rarer finds, mine dressing
 func run_dec7c() -> void:

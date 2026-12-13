@@ -1092,7 +1092,7 @@ func update_player(dt: float) -> void:
 const HARD_GROUND := ["road", "pave", "sidewalk", "bridge", "floor_concrete"]
 const ROCK_GROUND := ["road", "pave", "sidewalk", "stone_path", "stone", "rock"]
 const GRAVEL_GROUND := ["dirt", "gravel", "floor_gravel", "path"]
-const WILD_MAPS := ["riverlands", "mountain", "coast", "hollow"]
+const WILD_MAPS := ["riverlands", "mountain", "coast", "hollow", "highlands"]
 func step_surface() -> String:
 	var m: GameMap = Game.map
 	if m == null: return ""

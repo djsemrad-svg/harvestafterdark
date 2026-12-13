@@ -2892,6 +2892,24 @@ func _ready() -> void:
 			main.world.view.snap_camera()
 			await frames(6)
 			await shot("prints_%s_after" % sp[0])
+	if only == "highlands":
+		# Dec 13: Frostback Highlands at game scale, summer and winter: the way in, a terrace, the tarn, the lookout
+		main.ui.close_all()
+		main.ui.visible = false
+		Game.state.flags.tut_done = true
+		var spots := [["entry", 11, 57], ["terrace", 58, 34], ["tarn", 24, 25], ["lookout", 62, 13], ["shelf", 14, 14]]
+		for sd in [["summer", 40], ["winter", 100]]:
+			Game.state.day = sd[1]; Game.state.weather = "sun"; Game.state.time = 720
+			Climate.freeze(Game.maps); Winter.setup(Game.maps)
+			for sp in spots:
+				if sp[1] < 0: Game.change_map("mountain", 6, 8, "up", {"silent": true}); Game.player.pos = Vector2(6 * 16 + 8, 8 * 16)
+				else:
+					Game.change_map("highlands", sp[1], sp[2], "up", {"silent": true})
+					Game.player.pos = Vector2(sp[1] * 16 + 8, sp[2] * 16 + 8)
+				Game.enemies.clear()
+				main.world.view.snap_camera()
+				await frames(8)
+				await shot("hl_%s_%s" % [sp[0], sd[0]])
 	if only == "winterfx":
 		# Dec 13: winter: the frozen farm pond, icicles and snow caps, the town square's tree and lights, the northern
 		# lights over the ridge, a sled and a snowball

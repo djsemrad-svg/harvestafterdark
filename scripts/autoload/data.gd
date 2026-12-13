@@ -1129,6 +1129,7 @@ func _init() -> void:
 	Refugees.register(self)
 	Coast.register(self)
 	Hollow.register(self)
+	Highlands.register(self)      # Dec 13: the northern wild map past the Ridge
 	Radio.register(self)
 
 

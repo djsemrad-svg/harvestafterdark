@@ -9,7 +9,7 @@ class_name PathShape
 
 const VERSION := 1
 const MAPS := ["homestead", "town", "mountain", "riverlands", "hollow", "coast", "residential", "industrial",
-	"halvorsen", "dry_creek", "riverside"]
+	"halvorsen", "dry_creek", "riverside", "highlands"]
 const CHANCE := 0.16       # per grass tile beside a path: start a bulge here
 const RUN_MORE := 0.55     # each further tile along the edge continues the bulge
 

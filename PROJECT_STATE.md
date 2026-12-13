@@ -2088,6 +2088,14 @@ Order of 3 to 5 against 1 and 2 still to be confirmed with Daniel.
 - Mud and sand prints are tinted from the tile under them (Prints.ground_tint), mud softer.
 - Full suite 633/634, only the known menu-lag check fails.
 
+### Dec 13 (15:50): Frostback Highlands, the northern wild map
+- New map `highlands` (80x64, `scripts/world/highlands.gd`), reached by a dirt gap in the Ridge Path's north-west cliffs (2 wide, signed) and a switchback trail up to a lookout cairn (fire, crate, suitcase, signs). A cold tarn (freezes in winter), a wrecked car, stranded things.
+- Height: five hand-placed stone and boulder terraces (Terrain.FIXED "highlands", with steps) plus random rises (PLANS, MAX_RISES 10). Boulders are kept off the terrace spots, since Terrain won't build over them.
+- Region traits: latitude 0 (coldest, windiest, snowiest), birch-heavy trees, hares and ravens (Climate), mushrooms under trees and frost-split stones (placed by the builder, since Climate.dress only runs once per world). Bare rock and scree up high, forest toward the bottom.
+- Own forage by season: Wild Ramps, Bilberry, Juniper Berry, Spruce Tips (Highlands.daily). Infected: 2 to 4 by day, 5 to 8 at night.
+- Old saves get the map on load (maps are rebuilt). No new animal art: LimeZu's Modern Zoo has no mountain goat or deer; the Farm pack's goats are domestic (not used).
+- Test: `--only=highlands` 6/6. Full suite 638/640: menu-lag (known) and one radio horde distance check that passes alone (looks like a chance failure).
+
 ## LimeZu recolour (Dec 8 2026; merged into godot-phase1 Dec 9 with Daniel's approval)
 
 - Every non-LimeZu picture (1225: trees 28, ground tiles 56, objects 222, mine 20, critters 14, boulders 11, icons 751, held weapons 123) is recoloured toward LimeZu's measured style by `tools/limezu_recolour.py` using the rules in `tools/limezu_style.py`.

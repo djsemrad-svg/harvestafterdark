@@ -941,6 +941,7 @@ func build_persistent_maps() -> void:
 	maps.merge(Raiders.all_maps(int(state.seed)))
 	maps.merge(Coast.all_maps(int(state.seed)))
 	maps.merge(Hollow.all_maps(int(state.seed)))      # Dec 7: Cedar Hollow, down the river
+	maps.merge(Highlands.all_maps(int(state.seed)))      # Dec 13: Frostback Highlands, up past the Ridge
 	maps.merge(Riverside.all_maps(int(state.seed)))
 	Angling.add_to_town(maps)
 	Restoration.setup(maps)
@@ -948,6 +949,7 @@ func build_persistent_maps() -> void:
 	for sid in MapScale.SCALED:
 		if maps.has(sid): maps[sid] = MapScale.upscale(maps[sid])
 	Hollow.link_town(maps.get("town"))
+	Highlands.link_ridge(maps.get("mountain"))
 	MapScale.fix_arrivals(maps)
 	TownDress.home_rooms(maps)
 	_migrate_scale()
@@ -1169,6 +1171,7 @@ func region_title(id: String) -> String:
 	if Districts.DISTRICTS.has(id): return Districts.DISTRICTS[id].name
 	if id == "coast": return Coast.OUT.name
 	if id == Hollow.OUT.id: return Hollow.OUT.name
+	if id == Highlands.OUT.id: return Highlands.OUT.name
 	return id.capitalize()
 
 func start_session() -> void:
@@ -2717,7 +2720,7 @@ func spawn_daily_content(first: bool) -> void:
 	var cfg := mode_cfg()
 	var r := RandomNumberGenerator.new()
 	r.seed = int(state.seed) + int(state.day) * 7919
-	for mid in ["homestead", "town", "mountain", "residential", "riverlands", "hollow"]:
+	for mid in ["homestead", "town", "mountain", "residential", "riverlands", "hollow", "highlands"]:
 		var m: GameMap = maps[mid]
 		var pool := Data.forage.keys().filter(func(f): return Data.forage[f].seasons.has(s) and Data.forage[f].maps.has(mid))
 		if pool.is_empty():
@@ -2745,6 +2748,7 @@ func spawn_daily_content(first: bool) -> void:
 					break
 	Coast.daily_beach(maps, r)
 	Hollow.daily(maps, r)
+	Highlands.daily(maps, r)
 	Detector.morning(maps, r)
 	if first:
 		return
