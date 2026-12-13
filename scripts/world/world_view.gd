@@ -1060,7 +1060,7 @@ func _draw_folk_gun(f: Dictionary) -> void:
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 
 ## Fences placed by the map makers that join up like the ones you build.
-const JOINED_FIXTURES := ["rail_fence", "salvage_wall", "post_fence", "palisade", "yard_fence", "maze_hedge"]
+const JOINED_FIXTURES := ["rail_fence", "salvage_wall", "post_fence", "palisade", "yard_fence", "maze_hedge", "chain_fence"]
 
 ## Objects with frames: [frame count, seconds a frame]
 const ANIMATED := {"sea_buoy_0": [8, 0.17], "sea_buoy_1": [8, 0.17], "sea_buoy_2": [8, 0.17], "mine_lamp": [4, 0.22], "camp_bonfire": [6, 0.12], "camp_cookpot": [6, 0.12], "laundry_line": [6, 0.2], "laundry_line_2": [6, 0.2],

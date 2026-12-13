@@ -4,8 +4,8 @@ class_name FestGames
 ##
 ## Ada's range (Militia Trials): a bench and a row of five target stands on open ground near the square. E at the
 ## bench with a gun, bow, crossbow or slingshot in hand starts a 40 second round; range ammo is free while it runs.
-## Cut-outs flip up for a moment: zombies (+1, +2 if you hit within half a second of it rising) and townsfolk with
-## their hands up (-3). The cut-outs get quicker as the round goes on, and now and then two come up at once, one of
+## Targets flip up for a moment (LimeZu's Military Base targets): paper silhouettes are zombies (+1, +2 if you hit
+## within half a second of it rising), wooden training dummies are townsfolk (-3). The cut-outs get quicker as the round goes on, and now and then two come up at once, one of
 ## each, so you have to look before you shoot. 20 points is first prize, 10 second.
 ##
 ## The lantern maze (Hollow Night): a hedge maze with glowing pumpkins at its doors, built fresh each year
@@ -147,7 +147,7 @@ static func setup_range(t: GameMap, c: Vector2i) -> void:
 	if at.x < 0: return
 	for i in TARGETS:
 		_put(t, at.x + 1 + i * 2, at.y, "fest_target", {"i": i})
-	_put(t, at.x + 5, at.y + 8, "fest_bench", {"text": "Ada's range. E with a gun, bow, crossbow or slingshot in hand: zombie cut-outs are +1 (+2 if you're quick), townsfolk -3. Ammo is on Ada."})
+	_put(t, at.x + 5, at.y + 8, "fest_bench", {"text": "Ada's range. E with a gun, bow, crossbow or slingshot in hand. Paper targets are the infected: +1, +2 if you're quick. The wooden dummies are townsfolk: -3. Ammo is on Ada."})
 
 static func range_live() -> bool:
 	return not rng.is_empty()
@@ -175,7 +175,7 @@ static func use_bench() -> void:
 	if Festivals._won("range"):
 		Game.toast("You've already won this year's range prize. Ada lets you shoot for the fun of it.", "", "")
 	rng = {"t": RANGE_SECS, "score": 0, "up": {}, "kind": {}, "age": {}, "next": 1.0, "hits": 0, "civ": 0}
-	Game.toast("Ada's range! Shoot the zombie cut-outs, not the townsfolk. %d seconds." % int(RANGE_SECS), "", "gold")
+	Game.toast("Ada's range! Shoot the paper targets, not the wooden dummies (they're townsfolk). %d seconds." % int(RANGE_SECS), "", "gold")
 
 static func _range_tick(dt: float) -> void:
 	rng.t = float(rng.t) - dt
@@ -212,8 +212,8 @@ static func range_shot(pos: Vector2) -> bool:
 		if int(i) >= ts.size(): continue
 		var o: Dictionary = ts[int(i)]
 		var foot := Vector2(int(o.x) * 16 + 8, int(o.y) * 16 + 14)      # the cut-out stands 18 px up from here
-		var head := foot + Vector2(0, -14)
-		if Rect2(foot + Vector2(-7, -19), Vector2(14, 20)).has_point(pos):
+		var head := foot + Vector2(0, -20)
+		if Rect2(foot + Vector2(-7, -28), Vector2(14, 30)).has_point(pos):
 			var fl := ""
 			var col := Color("#c8f0a0")
 			if rng.kind.get(i, "z") == "c":
@@ -498,31 +498,14 @@ static func draw(ci: CanvasItem) -> void:
 			var bob := sin(Time.get_ticks_msec() / 300.0 + float(g.bob)) * 1.5
 			_ghost(ci, g.pos + Vector2(0, bob), g, gi)
 
-## A plywood cut-out on its hinge: k 0 lying flat, 1 standing up.
+## A target flipping up on its hinge (k 0 lying flat, 1 standing): LimeZu's Military Base targets. A zombie is
+## the paper silhouette (shoot it); one of the townsfolk is the wooden training dummy (don't).
 static func _cutout(ci: CanvasItem, foot: Vector2, kind: String, k: float) -> void:
-	var h := int(round(18.0 * k))
-	if h <= 1: return
-	var top := foot + Vector2(0, -h)
-	var ink := Color("#3a3a50")
-	ci.draw_rect(Rect2(top + Vector2(-6, 0), Vector2(12, h)), ink)
-	ci.draw_rect(Rect2(top + Vector2(-5, 1), Vector2(10, h - 1)), Color("#c8a070"))      # the plywood
-	if h < 12: return
-	var face := Color("#7f9a62") if kind == "z" else Color("#e8b48f")
-	var shirt := Color("#5a4a3a") if kind == "z" else Color("#4a7ac8")
-	ci.draw_rect(Rect2(top + Vector2(-3, 2), Vector2(6, 6)), face)                       # head
-	ci.draw_rect(Rect2(top + Vector2(-4, 8), Vector2(8, h - 10)), shirt)                 # body
-	if kind == "z":
-		ci.draw_rect(Rect2(top + Vector2(-2, 4), Vector2(1, 1)), Color("#e04030"))
-		ci.draw_rect(Rect2(top + Vector2(1, 4), Vector2(1, 1)), Color("#e04030"))
-		ci.draw_rect(Rect2(top + Vector2(-2, 6), Vector2(4, 1)), Color("#2a2018"))
-		ci.draw_rect(Rect2(top + Vector2(-5, 9), Vector2(2, 2)), face)                  # arms out
-		ci.draw_rect(Rect2(top + Vector2(3, 9), Vector2(2, 2)), face)
-	else:
-		ci.draw_rect(Rect2(top + Vector2(-2, 4), Vector2(1, 1)), Color("#2a2018"))
-		ci.draw_rect(Rect2(top + Vector2(1, 4), Vector2(1, 1)), Color("#2a2018"))
-		ci.draw_rect(Rect2(top + Vector2(-1, 6), Vector2(2, 1)), Color("#a04030"))
-		ci.draw_rect(Rect2(top + Vector2(-6, 0), Vector2(2, 4)), face)                  # hands up
-		ci.draw_rect(Rect2(top + Vector2(4, 0), Vector2(2, 4)), face)
+	var tex := Art.override("objects/range_paper.png" if kind == "z" else "objects/range_wood.png")
+	if tex == null or k <= 0.05: return
+	var w := tex.get_width(); var h := tex.get_height()
+	var hh := maxf(1.0, round(h * k))
+	ci.draw_texture_rect(tex, Rect2(foot + Vector2(-w / 2.0, 2.0 - hh), Vector2(w, hh)), false)
 
 ## LimeZu's ghost (Modern Interiors), see-through, walking the way it drifts. Two kinds, by which ghost it is.
 static func _ghost(ci: CanvasItem, p: Vector2, g: Dictionary, k: int) -> void:
