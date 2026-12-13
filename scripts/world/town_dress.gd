@@ -54,7 +54,7 @@ static func dress(m: GameMap) -> void:
 	if m.id != "town":
 		return
 	_npc_spots()
-	m.layout = "town_v6"      # v2 front walks and thinner planting (Nov 21); v3 flower boxes on the square (Nov 22); v4 woodpiles by the watch fires (Dec 2); v5 lawns on the square (Dec 7); v6 a planned town: sidewalks, street trees and lamps, fenced yards, greens (Dec 12)
+	m.layout = "town_v7"      # v7 sidewalks carry on past buildings that front the road (Dec 12, 19:45); v2 front walks and thinner planting (Nov 21); v3 flower boxes on the square (Nov 22); v4 woodpiles by the watch fires (Dec 2); v5 lawns on the square (Dec 7); v6 a planned town: sidewalks, street trees and lamps, fenced yards, greens (Dec 12)
 	var r := RandomNumberGenerator.new()
 	r.seed = 0x7a11d5
 	_walls(m)
@@ -285,8 +285,35 @@ static func _sidewalks(m: GameMap) -> void:
 			if o != null and not NATURE.has(str(o.type)) and not CLUTTER.has(str(o.type)): continue
 			walk.append(Vector2i(x, y))
 	for t in walk:
+		if m.objects.has(GameMap.k(t.x, t.y)) and str(m.objects[GameMap.k(t.x, t.y)].type) == "salvage_wall":
+			m.set_tile(t.x, t.y, "pave")      # the town wall where it meets the sidewalk stands on the paving
+			continue
 		_clear(m, t.x, t.y, 1, 1, true)
 		m.set_tile(t.x, t.y, "pave")
+	_fronts(m)
+
+## Dec 12, 19:45 (Daniel: the cobbles "abruptly drop off" at the Lantern Post): a building whose front sits right on
+## the road broke the sidewalk, and grass showed either side of it under the picture. Now the sidewalk carries on in
+## front of it (the road gives up its edge row there) and the ground under the building's front row is paved.
+static func _fronts(m: GameMap) -> void:
+	for st in m.structures:
+		var by := int(st.y) + int(st.h) - 1
+		var x0 := int(st.x); var x1 := int(st.x) + int(st.w) - 1
+		var on_road := 0
+		for x in range(x0, x1 + 1):
+			if str(m.tile_at(x, by + 1)) == "road": on_road += 1
+		if on_road < int(st.w) / 2: continue
+		var walk_left := str(m.tile_at(x0 - 1, by)) == "pave" or str(m.tile_at(x0 - 1, by + 1)) == "pave"
+		var walk_right := str(m.tile_at(x1 + 1, by)) == "pave" or str(m.tile_at(x1 + 1, by + 1)) == "pave"
+		if not (walk_left or walk_right): continue
+		for x in range(x0 - 1, x1 + 2):
+			if not m.in_bounds(x, by + 1): continue
+			if str(m.tile_at(x, by + 1)) == "road":
+				var o = m.objects.get(GameMap.k(x, by + 1))
+				if o != null and str(o.type) in ["car_wreck", "van_wreck", "road_crack"]: m.remove_obj(x, by + 1)
+				m.set_tile(x, by + 1, "pave")
+		for x in range(x0, x1 + 1):
+			if str(m.tile_at(x, by)) == "grass": m.set_tile(x, by, "pave")
 
 static func _in_building(m: GameMap, x: int, y: int) -> bool:
 	for st in m.structures:

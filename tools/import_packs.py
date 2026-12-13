@@ -2542,3 +2542,7 @@ _sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__))
 _sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "limezu_dirt.py"), OUT], check=True)
 # ---- Dec 12, 19:03: the LimeZu sweep (code-drawn and other-pack pictures swapped for LimeZu's own)
 _sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "limezu_sweep.py"), SRC, OUT], check=True)
+# ---- Dec 12, 19:45: street details (manholes, drains, cracks)
+_sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "street_art.py"), SRC, OUT], check=True)
+# ---- Dec 12, 19:45: winter looks for planters, beds, shrubs and hedges
+_sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "winter_plants.py"), OUT], check=True)

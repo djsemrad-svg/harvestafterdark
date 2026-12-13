@@ -1508,6 +1508,50 @@ func _ready() -> void:
 					await shot("sw_%s_%s_%d" % [tool, dir, int(pr * 100)])
 		get_tree().quit()
 		return
+	if only == "tiledump":       # a map's tiles, heights, objects and buildings as JSON (env DUMP_MAP), for looking things over
+		var dm := OS.get_environment("DUMP_MAP") if OS.get_environment("DUMP_MAP") != "" else "town"
+		var mm: GameMap = Game.maps[dm]
+		var rows := []
+		var hts := []
+		for yy in mm.h:
+			var r := []
+			var hr := []
+			for xx in mm.w:
+				r.append(str(mm.tile_at(xx, yy)))
+				hr.append(int(mm.height[yy * mm.w + xx]) if mm.height.size() == mm.w * mm.h else 0)
+			rows.append(r); hts.append(hr)
+		var objs := []
+		for kk in mm.objects:
+			var o: Dictionary = mm.objects[kk]
+			objs.append({"t": o.type, "x": o.x, "y": o.y, "w": o.get("w", 1), "h": o.get("h", 1), "part": o.has("part_of")})
+		var sts := []
+		for b in mm.structures: sts.append({"kind": b.kind, "x": b.x, "y": b.y, "w": b.w, "h": b.h})
+		var f := FileAccess.open("/tmp/dump_%s.json" % dm, FileAccess.WRITE)
+		f.store_string(JSON.stringify({"w": mm.w, "h": mm.h, "tiles": rows, "height": hts, "objects": objs, "structures": sts}))
+		f.close()
+		print("DUMPED ", dm)
+		get_tree().quit()
+		return
+	if only == "tavern":         # the Lantern Post once restored, evening, outside and in
+		main.ui.close_all()
+		main.ui.visible = false
+		Restoration.st()
+		Restoration.project("tavern")
+		Game.state.restore["tavern"] = {"given": [], "done": true, "ready": false}
+		Restoration.apply_one(Game.maps, "tavern")
+		Game.state.weather = "sun"; Game.state.day = 3
+		Game.state.time = 1110
+		Game.sync_npcs()
+		Game.change_map("tavern", 7, 8, "up", {"silent": true})
+		Game.enemies.clear()
+		await frames(30)
+		await shot("tavern_in")
+		Game.state.time = 1020
+		Game.change_map("town", 20, 31, "up", {"silent": true})
+		await frames(20)
+		await shot("tavern_out")
+		get_tree().quit()
+		return
 	if only == "sweep":         # Dec 12, 19:03: the LimeZu sweep, every swapped piece in a row, summer then winter
 		main.ui.close_all()
 		main.ui.visible = false

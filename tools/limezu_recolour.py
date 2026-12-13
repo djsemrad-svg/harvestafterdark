@@ -71,6 +71,8 @@ def targets(source_of):
     skip = set(json.load(open(sw)).get("written", [])) if os.path.exists(sw) else set()
     sw2 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "limezu_sweep.json")      # and tools/limezu_sweep.py's
     if os.path.exists(sw2): skip |= set(json.load(open(sw2)).get("written", []))
+    sw3 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "winter_plants.json")      # and the winter plants
+    if os.path.exists(sw3): skip |= set(json.load(open(sw3)).get("written", []))
     def add(d, prefixes, kind="sprite"):
         # a known non-LimeZu kind, and (sprites) not slate-outlined, since some kinds mix LimeZu and other variants
         for f in sorted(glob.glob(os.path.join(ART, d, "*.png"))):

@@ -247,6 +247,13 @@ func _draw() -> void:
 					draw_texture(Art.get_tile(t, season, int(Art.hash2(x, y, 6) * 997.0) % 8, 0), pos)
 				else:
 					draw_texture(Art.get_tile(t, season, v, (wf + v) % 4 if t == "water" else 0), pos)
+			if t == "pave" or t == "road" or t == "grass":      # Dec 12, 19:45: curbs, edging, wheel paths, snow banks
+				var so: Texture2D = StreetLook.overlay(m, x, y, season, v)
+				if so != null: draw_texture(so, pos)
+				if t == "road": StreetLook.decor(self, m, x, y, pos, season, anim_t)
+			elif t == "sand" and season == "winter":
+				var ss: Texture2D = StreetLook.sand_snow(m, x, y)
+				if ss != null: draw_texture(ss, pos)
 			if t == "grass" and m.outdoor and _dirt_case(m, x, y, t).is_empty():
 				var gd: Array = _grass_detail(m, x, y)
 				if not gd.is_empty(): draw_texture(Art.grass_detail(int(gd[0]), int(gd[1]), season, str(gd[2])), pos)
@@ -2269,6 +2276,7 @@ func _ground_edges(m: GameMap, t: String, x: int, y: int, pos: Vector2, season: 
 		var nt := m.tile_at(x + sd[1], y + sd[2])
 		var tex: Texture2D = null
 		if t == "road" and nt in ["pave", "grass", "sand"]:
+			if StreetLook.enabled and m.outdoor: continue      # Dec 12, 19:45: StreetLook draws the curbs now
 			tex = Art.override("tiles/road_edge_%s.png" % sd[0])
 		elif (t == "dirt" or t == "sand") and nt == "grass":
 			tex = null      # Dec 12, 17:22: dirt and sand edges are drawn whole by Art.dirt_tile now

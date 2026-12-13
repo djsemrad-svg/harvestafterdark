@@ -280,7 +280,8 @@ func dirt_tile(pattern: int, fill: String, base_type: String, season: String, v:
 	return (func():
 		var base: Image = get_tile(base_type, season, v % 4, 0).get_image()
 		base.convert(Image.FORMAT_RGBA8)
-		var dirt: Image = get_tile(fill, season, (v + wv) % 5, 0).get_image()
+		# Dec 12, 19:45: sand has four tiles (a fifth fell back to a pale square on the riverbank), dirt eight
+		var dirt: Image = get_tile(fill, season, (v + wv) % (4 if fill == "sand" else 8), 0).get_image()
 		dirt.convert(Image.FORMAT_RGBA8)
 		var n := 48
 		var sat := PackedInt32Array()
