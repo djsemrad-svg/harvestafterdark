@@ -1910,7 +1910,7 @@ func update_weather(dt: float) -> void:
 	var m := current_map()
 	if not m.outdoor:
 		w = "sun"
-	var want = {"storm": 150, "rain": 105, "snow": 110, "blizzard": 260, "wind": 22}.get(w, 0)
+	var want = {"storm": 150, "rain": 105, "snow": 150, "blizzard": 260, "wind": 22}.get(w, 0)
 	var vs := view_size()
 	var cd := Vector2.ZERO if _cam_last == Vector2.INF else cam.position - _cam_last
 	if cd.length() > 64.0: cd = Vector2.ZERO          # a map change, not a walk
@@ -1925,7 +1925,19 @@ func update_weather(dt: float) -> void:
 		d.p -= cd * (0.4 + depth * 0.6)              # nearer things slide past faster
 		match w:
 			"snow":
-				d.p += Vector2(sin(anim_t * 1.1 + depth * 17.0) * 6.0 + _gust * 14.0 * depth, 10.0 + 20.0 * depth) * dt
+				# Dec 12, 19:06 (Daniel: "I want the snow (especially when falling) to be whimsical a bit"): each flake
+				# sways on its own slow swing, the big ones now and then loop round, and they tumble as they go
+				if not d.has("ph"): _snow_flake(d)
+				var sway: float = sin(anim_t * float(d.fq) + float(d.ph)) * float(d.amp)
+				var loop: float = sin(anim_t * 0.35 + float(d.ph) * 3.0)
+				var fall: float = 8.0 + 16.0 * depth
+				if int(d.kind) >= 2 and loop > 0.92: fall *= -0.4      # caught by an updraft for a moment
+				d.p += Vector2(sway + _gust * 12.0 * depth, fall) * dt
+				if int(d.kind) >= 2 and d.p.y >= float(d.land) and randf() < 0.5:
+					snow_spark.append({"p": d.p.round(), "t": 0.0})
+					var nd2 := _new_drop(vs, false)
+					d.p = nd2.p; d.s = nd2.s; d.land = nd2.land
+					d.erase("ph")
 			"blizzard":
 				d.p += Vector2((120.0 + _gust * 70.0) * depth, 30.0 + 35.0 * depth + sin(anim_t * 3.0 + depth * 11.0) * 10.0) * dt
 			"wind":
@@ -1947,6 +1959,10 @@ func update_weather(dt: float) -> void:
 		sp.t += dt
 		sp.p -= cd
 	splash_fx = splash_fx.filter(func(sp): return sp.t < 0.24)
+	for sp in snow_spark:
+		sp.p -= cd
+		sp.t = float(sp.t) + dt
+	snow_spark = snow_spark.filter(func(sp): return sp.t < 0.5)
 	# rings on open water while it rains
 	ripple_fx = ripple_fx.filter(func(r): return r.t < 0.9)
 	for r in ripple_fx: r.t += dt
@@ -1984,6 +2000,55 @@ func update_weather(dt: float) -> void:
 		flash = 0.0
 		bolt = {}
 
+var snow_spark := []        # [{p, t}] screen space: a glint where a big flake settles
+
+## A flake's own character: how wide and how fast it sways, and its shape. Shapes come from LimeZu's snow (the
+## flakes in their Christmas snow globe are single soft white pixels) grown into a few sizes in their palette:
+## 0 a speck, 1 a soft dot, 2 a little cross, 3 a six-armed star (rare, nearest).
+func _snow_flake(d: Dictionary) -> void:
+	var depth: float = d.s
+	d.ph = randf() * TAU
+	d.fq = randf_range(0.6, 1.4)
+	d.amp = randf_range(4.0, 12.0) * (0.6 + depth * 0.5)
+	if depth < 0.7: d.kind = 0
+	elif depth < 1.0: d.kind = 1 if randf() < 0.8 else 2
+	else: d.kind = 3 if randf() < 0.22 else 2
+	d.tw = randf() * 10.0
+
+const SNOW_W := Color(0.96, 0.97, 1.0)
+const SNOW_B := Color(0.79, 0.84, 0.93)      # LimeZu's pale blue-grey shade
+func _draw_flake(ci: CanvasItem, p: Vector2, d: Dictionary, depth: float) -> void:
+	if not d.has("ph"): _snow_flake(d)
+	var a: float = 0.5 + depth * 0.4
+	# now and then a flake catches the light
+	var tw: float = fmod(anim_t + float(d.tw), 6.0)
+	var glint: bool = tw < 0.18
+	var w := Color(1, 1, 1, minf(1.0, a + 0.3)) if glint else Color(SNOW_W, a)
+	var b := Color(SNOW_B, a * 0.8)
+	var turn := int(anim_t * (2.0 + float(d.fq)) + float(d.ph)) % 2      # tumbling: + then x
+	match int(d.kind):
+		0:
+			ci.draw_rect(Rect2(p, Vector2.ONE), Color(SNOW_W, a * 0.75))
+		1:
+			ci.draw_rect(Rect2(p, Vector2(2, 2)), b)
+			ci.draw_rect(Rect2(p, Vector2.ONE), w)
+		2:
+			if turn == 0:
+				ci.draw_rect(Rect2(p + Vector2(-1, 0), Vector2(3, 1)), b)
+				ci.draw_rect(Rect2(p + Vector2(0, -1), Vector2(1, 3)), b)
+			else:
+				for o in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]: ci.draw_rect(Rect2(p + o, Vector2.ONE), b)
+			ci.draw_rect(Rect2(p, Vector2.ONE), w)
+		_:
+			var arms := [Vector2(0, -2), Vector2(0, 2), Vector2(-2, -1), Vector2(2, -1), Vector2(-2, 1), Vector2(2, 1)] if turn == 0 \
+				else [Vector2(-2, 0), Vector2(2, 0), Vector2(-1, -2), Vector2(1, -2), Vector2(-1, 2), Vector2(1, 2)]
+			for o in arms: ci.draw_rect(Rect2(p + o, Vector2.ONE), b)
+			for o in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]: ci.draw_rect(Rect2(p + o, Vector2.ONE), Color(SNOW_W, a * 0.9))
+			ci.draw_rect(Rect2(p, Vector2.ONE), w)
+	if glint:
+		ci.draw_rect(Rect2(p + Vector2(-2, 0), Vector2.ONE), Color(1, 1, 1, 0.5))
+		ci.draw_rect(Rect2(p + Vector2(2, 0), Vector2.ONE), Color(1, 1, 1, 0.5))
+
 func _new_drop(vs: Vector2, anywhere: bool) -> Dictionary:
 	var depth: float = float([0.55, 0.8, 1.05][randi() % 3]) + randf() * 0.15
 	var p := Vector2(randf() * (vs.x + 40), randf() * vs.y if anywhere else randf_range(-30, -4))
@@ -2008,6 +2073,13 @@ func draw_weather(ci: CanvasItem) -> void:
 		ci.draw_rect(Rect2(c + Vector2(-rad, 0), Vector2(rad * 2, 1)), col)
 		ci.draw_rect(Rect2(c + Vector2(-rad + 1, -1), Vector2(1, 1)), col)
 		ci.draw_rect(Rect2(c + Vector2(rad - 2, -1), Vector2(1, 1)), col)
+	for sp in snow_spark:      # a tiny four-point twinkle where a flake settled
+		var k: float = float(sp.t) / 0.5
+		var r := 1.0 + k * 2.0
+		var col3 := Color(1, 1, 1, 0.7 * (1.0 - k))
+		var c3: Vector2 = sp.p
+		ci.draw_rect(Rect2(c3, Vector2.ONE), col3)
+		for o in [Vector2(-r, 0), Vector2(r, 0), Vector2(0, -r), Vector2(0, r)]: ci.draw_rect(Rect2((c3 + o).round(), Vector2.ONE), Color(SNOW_B, 0.6 * (1.0 - k)))
 	for sp in splash_fx:
 		var c2: Vector2 = sp.p
 		var a: float = 0.5 * (1.0 - float(sp.t) / 0.24)
@@ -2032,7 +2104,9 @@ func draw_weather(ci: CanvasItem) -> void:
 				var a := 0.16 + depth * 0.26
 				ci.draw_line(p, p + slant * ln, Color(0.70, 0.80, 0.95, a), 1.0)
 				ci.draw_rect(Rect2(p + slant * ln, Vector2(1, 1)), Color(0.9, 0.95, 1.0, a + 0.1))
-			"snow", "blizzard":
+			"snow":
+				_draw_flake(ci, p, d, depth)
+			"blizzard":
 				var sa := 0.45 + depth * 0.45
 				if depth > 1.0:
 					ci.draw_rect(Rect2(p, Vector2(2, 2)), Color(1, 1, 1, sa))

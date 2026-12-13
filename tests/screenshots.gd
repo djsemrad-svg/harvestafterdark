@@ -1508,6 +1508,19 @@ func _ready() -> void:
 					await shot("sw_%s_%s_%d" % [tool, dir, int(pr * 100)])
 		get_tree().quit()
 		return
+	if only == "snowfall":         # Dec 12: the whimsical snow, three moments a little apart
+		main.ui.close_all()
+		Game.state.time = 1020
+		Game.state.day = 100
+		Game.state.weather = "snow"
+		Game.change_map("town", 46, 62, "down", {"silent": true})
+		Game.enemies.clear()
+		await frames(120)
+		for i in 3:
+			await shot("snow_%d" % i)
+			await frames(6)
+		get_tree().quit()
+		return
 	if only == "weather":
 		main.ui.close_all()
 		Game.state.time = 720
