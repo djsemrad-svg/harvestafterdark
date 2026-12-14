@@ -2380,4 +2380,7 @@ no license file, source unknown, not known to be LimeZu.
   (`Faces.mood_for`).
 - Dialogic conversations now show the speaker's face (`talk.gd`, `_on_line`).
 - Unchanged: the player's portrait and the infected (old style). The new faces do not blink.
+- Colours: recoloured to LimeZu's portrait palette by `tools/face_palette.py` (slate outlines; art is still not LimeZu).
+  The zip's own colours are kept in `art_orig/faces/`; copy them back over `art/faces/` to undo. If the faces are ever
+  replaced from a new zip, delete `art_orig/faces/` before running the tool again.
 - Tests: `--only=faces`.
