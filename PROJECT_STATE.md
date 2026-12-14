@@ -2269,3 +2269,10 @@ Order of 3 to 5 against 1 and 2 still to be confirmed with Daniel.
    - Also waiting from Dec 7: bubbling fishing spots (offered, not asked for yet); sounds still on synth placeholders
      (guns, melee hits, explosions, tools, eating, fishing, menus besides the click, animals, thunder, ladders, the
      lift, radio static, the Screamer and Spitter).
+
+### Dec 13 (21:40): practice yard backdrop, and the next five
+- Wall and sandbags behind the militia drill targets (`TownDress.backstop`, every load, so older saves get them; only
+  empty grass is used). LimeZu stone wall made taller and LimeZu sandbags; chips, cracks and moss drawn in code
+  (`tools/drill_yard_art.py`). Test `run_drillyard`. Full run 645 / 646 (infected colour check, passed 3 of 3 on rerun).
+- Daniel's order for the next five, using the Dec 13 roadmap guide's IDs: 03 (measure lag), 04 (turret art),
+  10 (bigger homestead), 12 (hidden farm cave), 09 (farmland depth).

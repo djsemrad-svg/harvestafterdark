@@ -427,6 +427,8 @@ var obj_defs := {
 	"dumbbell_rack": {"solid": true, "fixture": true},
 	"weight_bench": {"solid": true, "fixture": true},
 	"range_target": {"solid": true, "fixture": true},
+	"drill_wall": {"solid": true, "fixture": true, "name": "Backstop Wall", "text": "An old stone wall, chipped all over. Better it than the neighbours."},
+	"drill_sandbags": {"solid": true, "fixture": true, "name": "Sandbags", "text": "Sandbags stacked behind the targets. A few have been stitched shut more than once."},
 	"range_bench": {"solid": true, "fixture": true},
 	"work_table": {"solid": true, "fixture": true},
 	"diy_table": {"solid": true, "fixture": true},

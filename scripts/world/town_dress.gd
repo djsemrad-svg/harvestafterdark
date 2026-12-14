@@ -514,6 +514,32 @@ static func _survival(m: GameMap) -> void:
 		for yy in range(best.y, best.y + 6):          # keep the yard open: nothing else is planted here
 			for xx in range(best.x, best.x + 9): _spots[Vector2i(xx, yy)] = true
 
+## The wall and sandbags behind the drill yard's targets. Run on every load, so older saves get them without
+## the town being rebuilt; only empty grass is used, so nothing already there is moved or covered.
+static func backstop(maps: Dictionary) -> void:
+	var m: GameMap = maps.get("town")
+	if m == null: return
+	var targets: Array[Vector2i] = []
+	var old := []
+	for o in m.objects.values():
+		if o.get("drill", false): old.append(Vector2i(int(o.x), int(o.y)))
+		elif str(o.type) == "range_target": targets.append(Vector2i(int(o.x), int(o.y)))
+	for p in old: m.remove_obj(p.x, p.y)
+	if targets.size() < 2: return
+	targets.sort()
+	var a := targets[0]
+	var b := targets[-1]
+	for x in range(a.x - 1, b.x + 2):
+		if _bare(m, x, a.y - 1): m.add_obj(x, a.y - 1, "drill_wall", {"drill": true, "v": x % 4})
+	# between the two targets, never in front of one
+	var w := b.x - a.x - 1
+	if w == 3 and _bare(m, a.x + 1, a.y) and _bare(m, a.x + 2, a.y) and _bare(m, a.x + 3, a.y):
+		m.add_obj(a.x + 1, a.y, "drill_sandbags", {"drill": true, "w": 3})
+
+static func _bare(m: GameMap, x: int, y: int) -> bool:
+	return m.in_bounds(x, y) and str(m.tile_at(x, y)) == "grass" and m.objects.get(GameMap.k(x, y)) == null \
+		and _structure_at(m, x, y) == null
+
 static func _block_free(m: GameMap, x: int, y: int, w: int, h: int) -> bool:
 	for yy in range(y, y + h):
 		for xx in range(x, x + w):

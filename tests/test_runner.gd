@@ -1396,6 +1396,7 @@ func run_all() -> void:
 	await run_menuperf()
 	run_bites()
 	run_riverposts()
+	run_drillyard()
 	run_refugees()
 	run_bridges()
 	run_farmbld()
@@ -1611,6 +1612,39 @@ func run_bites() -> void:
 	var bite_dmg: float = 100.0 - float(G.state.health)
 	check("Adventure: a bite hits harder than a scratch and always starts bleeding", bite_dmg > scratch_dmg and G.conditions().has("bleed") and ov() != "death", "scratch=%.1f bite=%.1f" % [scratch_dmg, bite_dmg])
 	Balance.bites.grab_chance = gc0
+
+## Dec 13: a wall and sandbags behind the militia drill targets (TownDress.backstop).
+func run_drillyard() -> void:
+	var G = Game
+	start("adventure", 2)
+	var find := func() -> Dictionary:
+		var out := {"range_target": [], "drill_wall": [], "drill_sandbags": []}
+		for o in G.maps.town.objects.values():
+			if out.has(str(o.type)): out[str(o.type)].append(Vector2i(int(o.x), int(o.y)))
+		for t in out: out[t].sort()
+		return out
+	var f: Dictionary = find.call()
+	var t: Array = f.range_target
+	var walls: Array = f.drill_wall
+	check("Drill yard: a wall behind both targets and sandbags between them", t.size() == 2 and walls.size() == t[1].x - t[0].x + 3 \
+		and walls[0] == t[0] + Vector2i(-1, -1) and walls[-1] == t[1] + Vector2i(1, -1) and f.drill_sandbags == [t[0] + Vector2i(1, 0)], str(f))
+	var open_ := true
+	for p in t:
+		for dy in range(1, 4):
+			if G.maps.town.is_solid(p.x, p.y + dy): open_ = false
+	var on_spot := false
+	for p in walls:
+		if TownDress._spot_core.has(p): on_spot = true
+	check("Drill yard: open ground in front of the targets, and no neighbour's spot under the wall", open_ and not on_spot, "open=%s spot=%s" % [open_, on_spot])
+	G.write_save()
+	G.load_game("adventure", 2)
+	var again: Dictionary = find.call()
+	# an older save: the pieces aren't in it
+	for p in again.drill_wall + again.drill_sandbags: G.maps.town.remove_obj(p.x, p.y)
+	G.write_save()
+	G.load_game("adventure", 2)
+	var older: Dictionary = find.call()
+	check("Drill yard: the same after loading, and older saves get it", again == f and older == f, "%s / %s" % [again, older])
 
 ## Dec 5: the town's raised riverbanks are guard posts (RiverPosts).
 func run_riverposts() -> void:

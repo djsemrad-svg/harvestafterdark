@@ -987,6 +987,7 @@ func build_persistent_maps() -> void:
 	Winter.power(maps)          # Dec 13: the wind turbines on the Ridge that power the town
 	PathShape.setup(maps)       # Dec 12, 17:22: dirt paths worn into the grass here and there (once per world)
 	RiverPosts.setup(maps)      # Dec 5: guard posts on the town's riverbanks (needs the terrain)
+	TownDress.backstop(maps)    # Dec 13: the wall and sandbags behind the militia drill targets
 	ZooDress.setup(maps)        # Dec 6
 	Climate.dress(maps)         # Dec 13: what grows only at the north or south end (once per world): Modern Zoo pieces about the world (needs the terrain)
 	Coast.dress_dec12(maps)     # Dec 12: more LimeZu sea rocks, arches, bobbing buoys and dune plants
