@@ -2276,3 +2276,12 @@ Order of 3 to 5 against 1 and 2 still to be confirmed with Daniel.
   (`tools/drill_yard_art.py`). Test `run_drillyard`. Full run 645 / 646 (infected colour check, passed 3 of 3 on rerun).
 - Daniel's order for the next five, using the Dec 13 roadmap guide's IDs: 03 (measure lag), 04 (turret art),
   10 (bigger homestead), 12 (hidden farm cave), 09 (farmland depth).
+
+### Dec 13 (late): 03a lag measured, nothing fixed
+Tool: tests/lagbench.tscn (F6). Numbers are from a cloud machine with no graphics card, not Daniel's computer.
+Typical frame ms, current vs f8eb4d2 (Dec 8), 300 frames: farm noon 66.7 / 53.5, town noon 61.7 / 46.2,
+farm night 94.1 / 80.2, town night 159.3 / 90.1.
+Switch-off tests (temporary, removed): town night with no lamp lights 57.7 (largest cause; a real GPU may
+handle 2D lights far better); farm noon without grass shading 58.7 (draw calls 1223 to 866); town noon
+without StreetLook 54.4, without both 51.0.
+Next: Daniel's own numbers, then 03b fixes only the largest cause measured on his computer.
