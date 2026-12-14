@@ -2030,6 +2030,12 @@ their own at each end.
 - Art: the armory name board is a copy of the LimeZu ranger station board (tools/highlands_art.py). Garrison are existing infected. Fence, gates, tents and barriers are existing game objects.
 - Tests: highlands 8/8 (new waterfall and outpost checks), terrain 7/7 (the post is skipped there, it is sealed on purpose).
 
+### Dec 13 (19:30): town yard pieces, spacing, crate looks (Daniel: "avoid ground detail assets placed so close to one another", crates "randomly placed on the grass")
+- Town yards (town_v8, `tools/limezu_sweep.py`): LimeZu wheelie bins (`street_bin_0-3`), shrub flower boxes (`flower_box_0-3`), picnic tables, basketball hoop. No LimeZu trampoline, rocking toy or clothesline exists, so those stay out of the yards.
+- `scripts/world/spacing.gd` (Spacing): rocks, twigs, pebbles, mushrooms and flower patches may not touch and at most two stand within two tiles, unless they hug a tree, boulder or stump. Runs once per world after all dressing (`spacing1` flag, also thins old worlds). Not on the farm, mine floors or town homes. Tiles of dirt and grass patches are ground pictures and were not changed.
+- Crates (new maps only): a supply crate in the open must stand against a building, tent, vehicle, fence, barricade or sandbags; one stray is allowed per 24 tiles, the rest are moved up against the nearest such thing. Sixteen LimeZu looks (`supply_crate_0-15`, picked by what's inside: army, tool box, first aid, plain crates, boxes, packs; `Art.MANY_LOOKS`).
+- Tests: highlands 9/9 (new spacing check). Full run: only chance failures (Menu lag; "older world's waterfall" when the farm has no rise; one raider gunner run).
+
 ### Roadmap, Dec 13 evening
 Done today: Highlands rebuild, waterfalls, fewer cars, army outpost (above).
 Still to do, in the order agreed with Daniel on Dec 12:
