@@ -151,6 +151,7 @@ func _process(dt: float) -> void:
 	update_lighting(m)
 	update_grade(m, dt)
 	update_weather(dt)
+	ground_sheet.step(self, m, env().season, Rect2(cam.position, view_size()))
 	# Dec 5: while a window is open the world stands still (World.step stops), so the last picture is kept instead of
 	# drawing every tile and object again each frame behind the menu
 	if Game.screen == "game" and Game.overlay_open() and _drawn_open:
@@ -209,6 +210,38 @@ func _cliff(m: GameMap, x: int, y: int, v: int, pos: Vector2, season: String) ->
 	if tex != null: draw_texture(tex, pos)
 	return true
 
+# ---------------------------------------------------------------- the still ground
+const GroundSheet = preload("res://scripts/world/ground_sheet.gd")
+var ground_sheet := GroundSheet.new()
+
+## The tile itself, for the ground types in GroundSheet.TYPES (shorelines are drawn apart).
+func _ground_base(m: GameMap, t: String, x: int, y: int, season: String) -> Texture2D:
+	var v := int(Art.hash2(x, y, 5) * 4)
+	if t == "grass" and Art.hash2(x, y, 11) < 0.14: v += 4   # wildflowers or mushrooms
+	var dc: Array = _dirt_case(m, x, y, t)
+	if not dc.is_empty():      # Dec 12, 17:22: round, meandering dirt edges with grass tufts and a dark rim
+		return _dirt_pic(m, x, y, dc, season, v % 4)
+	if t == "dirt":            # eight LimeZu dirt tiles: plain grains, pebbles, a tuft, a damp patch
+		return Art.get_tile(t, season, int(Art.hash2(x, y, 6) * 997.0) % 8, 0)
+	return Art.get_tile(t, season, v, 0)
+
+## What lies over the tile: street detail (Dec 12, 19:45: curbs, edging, wheel paths, snow banks) and grass shading.
+func _ground_extras(m: GameMap, t: String, x: int, y: int, season: String) -> Array:
+	var out := []
+	var v := int(Art.hash2(x, y, 5) * 4)
+	if t == "grass" and Art.hash2(x, y, 11) < 0.14: v += 4
+	if t == "pave" or t == "road" or t == "grass":
+		var so: Texture2D = StreetLook.overlay(m, x, y, season, v)
+		if so != null: out.append(so)
+	elif t == "sand" and season == "winter":
+		var ss: Texture2D = StreetLook.sand_snow(m, x, y)
+		if ss != null: out.append(ss)
+	if t == "grass" and m.outdoor:
+		var gdc: Array = _dirt_case(m, x, y, t)
+		var gdt: Texture2D = _grass_detail_tex(m, x, y, season) if gdc.is_empty() else _grass_detail_tex(m, x, y, season, _dirt_pic(m, x, y, gdc, season, v % 4), Art.get_tile("grass", season, v % 4, 0))
+		if gdt != null: out.append(gdt)
+	return out
+
 # ---------------------------------------------------------------- world drawing
 func _draw() -> void:
 	var _t := Time.get_ticks_usec()
@@ -227,6 +260,7 @@ func _draw() -> void:
 	var bd: Texture2D = Art.override(m.backdrop) if m.backdrop != "" else null
 	if bd != null:
 		draw_texture(bd, Vector2.ZERO)
+	ground_sheet.begin(m, season)
 	var wd: Array = []     # water tiles with details, drawn once all the ground is down (a log spans two tiles)
 	for y in range(y0, y1 + 1) if bd == null else []:
 		for x in range(x0, x1 + 1):
@@ -234,33 +268,24 @@ func _draw() -> void:
 			var v := int(Art.hash2(x, y, 5) * 4)
 			if t == "grass" and Art.hash2(x, y, 11) < 0.14: v += 4   # wildflowers or mushrooms
 			var pos := Vector2(x * 16, y * 16)
-			if t == "cliff" and _cliff(m, x, y, v, pos, season): pass
+			var still := ground_sheet.draw_tile(self, x, y, pos)      # Dec 13: tile, street detail and grass shading in one
+			if still: pass
+			elif t == "cliff" and _cliff(m, x, y, v, pos, season): pass
 			elif not (m.mine and t.begins_with("mwall") and _mine_wall(m, t, x, y, v, pos)):
 				var sc: Array = _shore_case(m, x, y, t)
-				var dc: Array = [] if not sc.is_empty() else _dirt_case(m, x, y, t)
 				if not sc.is_empty():      # Dec 12: a smooth shoreline with an earth bank, over the moving water
 					if t == "water" and Climate.is_ice(m, x, y): draw_texture(Art.ice_tile(int(Art.hash2(x, y, 5) * 4)), pos)
 					else: draw_texture(Art.get_tile("water", season, int(Art.hash2(x, y, 5) * 4), (wf + int(Art.hash2(x, y, 5) * 4)) % 4), pos)
 					draw_texture(Art.shore_tile(int(sc[0]), str(sc[1]), season, v % 4 if t == "water" else v), pos)
-				elif not dc.is_empty():    # Dec 12, 17:22: round, meandering dirt edges with grass tufts and a dark rim
-					draw_texture(_dirt_pic(m, x, y, dc, season, v % 4), pos)
-				elif t == "dirt":          # eight LimeZu dirt tiles: plain grains, pebbles, a tuft, a damp patch
-					draw_texture(Art.get_tile(t, season, int(Art.hash2(x, y, 6) * 997.0) % 8, 0), pos)
+				elif t in GroundSheet.TYPES:
+					draw_texture(_ground_base(m, t, x, y, season), pos)
 				elif t == "water" and Climate.is_ice(m, x, y):      # Dec 13: a frozen pond
 					draw_texture(Art.ice_tile(v % 4), pos)
 				else:
 					draw_texture(Art.get_tile(t, season, v, (wf + v) % 4 if t == "water" else 0), pos)
-			if t == "pave" or t == "road" or t == "grass":      # Dec 12, 19:45: curbs, edging, wheel paths, snow banks
-				var so: Texture2D = StreetLook.overlay(m, x, y, season, v)
-				if so != null: draw_texture(so, pos)
-				if t == "road": StreetLook.decor(self, m, x, y, pos, season, anim_t)
-			elif t == "sand" and season == "winter":
-				var ss: Texture2D = StreetLook.sand_snow(m, x, y)
-				if ss != null: draw_texture(ss, pos)
-			if t == "grass" and m.outdoor:
-				var gdc: Array = _dirt_case(m, x, y, t)
-				var gdt: Texture2D = _grass_detail_tex(m, x, y, season) if gdc.is_empty() else _grass_detail_tex(m, x, y, season, _dirt_pic(m, x, y, gdc, season, v % 4), Art.get_tile("grass", season, v % 4, 0))
-				if gdt != null: draw_texture(gdt, pos)
+			if not still:
+				for layer in _ground_extras(m, t, x, y, season): draw_texture(layer, pos)
+			if t == "road": StreetLook.decor(self, m, x, y, pos, season, anim_t)
 			if m.mine and t.begins_with("mfloor") and m.tile_at(x, y - 1).begins_with("mwall"):
 				for i in 4: draw_rect(Rect2(pos + Vector2(0, i), Vector2(16, 1)), Color(0, 0, 0, 0.34 - i * 0.08))
 			if t == "road" or t == "dirt" or t == "sand":

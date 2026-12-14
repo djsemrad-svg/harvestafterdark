@@ -2285,3 +2285,11 @@ Switch-off tests (temporary, removed): town night with no lamp lights 57.7 (larg
 handle 2D lights far better); farm noon without grass shading 58.7 (draw calls 1223 to 866); town noon
 without StreetLook 54.4, without both 51.0.
 Next: Daniel's own numbers, then 03b fixes only the largest cause measured on his computer.
+
+### Dec 13 (late): 03b first lag fix, ground sheets (pushed Dec 14)
+scripts/world/ground_sheet.gd stacks each outdoor ground tile, its street detail and grass shading into 16x16-tile
+sheets, built 3 ms per frame nearest the camera (old drawing until ready). Shorelines, water, soil, edges unchanged.
+Checked: old vs new frames on 12 maps, spring and winter, moving water frozen: largest colour difference 3/255.
+Cloud machine (no graphics card), typical frame ms before / after: farm noon 66.7 / 56.0, town noon 61.7 / 52.8,
+farm night 94.1 / 79.3, town night 159.3 / 121.7; draw calls about 1200 / 230 to 490.
+Full tests 645/646 (raider gunner check, passed 3x on rerun). Night lamp lights not changed.
