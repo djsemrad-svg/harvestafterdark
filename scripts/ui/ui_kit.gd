@@ -101,8 +101,12 @@ static var _bold_font: Font = null
 ##   "pixelify": Pixelify Sans, a pixel-style font with bigger, clearer letters.
 ##   "clear": Atkinson Hyperlegible, a smooth font made for easy reading, with a real bold.
 ## The window is drawn at 3x, so the smooth fonts get sharp letters at 3x the detail of the pixel font.
-const TEXT_STYLES := [["pixel", "Pixel"], ["pixelify", "Pixelify"], ["clear", "Clear"]]
-const FONT_FILES := {"pixelify": "res://art/fonts/pixelify.ttf", "clear": "res://art/fonts/clear.ttf"}
+##   "ospixel": OS Pixel Sans (Dec 14), the default. "nico": Nico Pups, a rounder, playful choice.
+const TEXT_STYLES := [["ospixel", "OS Pixel"], ["clear", "Clear"], ["nico", "Nico"], ["pixelify", "Pixelify"], ["pixel", "Pixel"]]
+const FONT_FILES := {"ospixel": "res://art/fonts/ospixel.ttf", "nico": "res://art/fonts/nico.ttf", "pixelify": "res://art/fonts/pixelify.ttf", "clear": "res://art/fonts/clear.ttf"}
+const NEW_FONTS := ["ospixel", "nico"]
+## Their dot size was nudged (units per em) so letters space evenly. Each has its own sizes: for asked sizes up to 5, 7, 9, 11, 16, 23 and over
+const SIZE_LADDERS := {"ospixel": [13, 13, 13, 14, 20, 27, 33], "nico": [10, 10, 11, 11, 15, 20, 25]}
 static var text_style := "pixel"
 static var text_big := false
 
@@ -124,16 +128,17 @@ static func scalable() -> bool:
 static func fs(size: int) -> int:
 	if not scalable():
 		return crisp_size(size)
-	var out := 7
-	if size <= 5: out = 6
-	elif size <= 7: out = 7
-	elif size <= 9: out = 8
-	elif size <= 11: out = 9
-	elif size <= 16: out = 12
-	elif size <= 23: out = 16
-	else: out = 21
+	if SIZE_LADDERS.has(text_style):
+		return int(SIZE_LADDERS[text_style][_step(size)]) + (2 if text_big else 0)
+	var out: int = [6, 7, 8, 9, 12, 16, 21][_step(size)]
 	if text_style == "pixelify": out += 1      # Pixelify's letters sit a little small for their size
 	return out + (1 if text_big else 0)
+
+static func _step(size: int) -> int:
+	var tops := [5, 7, 9, 11, 16, 23]
+	for i in tops.size():
+		if size <= tops[i]: return i
+	return tops.size()
 
 ## BBCode with [font_size=N] tags mapped through fs(), and the warm theme's ink colours written into strings
 ## swapped for the current theme's.
@@ -155,7 +160,7 @@ static func fs_bbcode(t: String) -> String:
 static func img(name: String, h := 7, tint := "") -> String:
 	var path := "res://art/%s/%s.png" % ["ui_slate" if theme == "slate" and ResourceLoader.exists("res://art/ui_slate/%s.png" % name) else "ui", name]
 	if not ResourceLoader.exists(path): return ""
-	var hh: int = fs(h) if scalable() else h
+	var hh: int = [6, 7, 8, 9, 12, 16, 21][_step(h)] + (1 if text_big else 0) if scalable() else h      # pictures keep their size whatever the font
 	if tint != "": return "[img height=%d color=%s]%s[/img]" % [hh, tint, path]   # a faded copy (empty hearts)
 	return "[img=0x%d]%s[/img]" % [hh, path]
 
@@ -174,7 +179,12 @@ static func pic(name: String, h := 0) -> TextureRect:
 static func bold_font() -> Font:
 	if _bold_font != null: return _bold_font
 	_bold_font = ui_font()
-	if text_style == "clear" and ResourceLoader.exists("res://art/fonts/clear_bold.ttf"):
+	if text_style in NEW_FONTS:      # no bold cut: thicken the letters by a pixel
+		var fv := FontVariation.new()
+		fv.base_font = _bold_font
+		fv.variation_embolden = 0.5
+		_bold_font = fv
+	elif text_style == "clear" and ResourceLoader.exists("res://art/fonts/clear_bold.ttf"):
 		var f = load("res://art/fonts/clear_bold.ttf")
 		if f is FontFile:
 			_smooth(f)
@@ -188,6 +198,10 @@ static func _smooth(f: FontFile) -> void:
 	f.fixed_size = 0
 	f.oversampling = 0.0
 
+static func _even(f: FontFile) -> void:
+	f.hinting = TextServer.HINTING_NONE
+	f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_ONE_QUARTER
+
 ## The game's text font for the chosen style (see TEXT_STYLES), or Godot's built-in font if it's missing.
 static func ui_font() -> Font:
 	if _ui_font != null: return _ui_font
@@ -197,6 +211,7 @@ static func ui_font() -> Font:
 		if sf is FontFile:
 			var dup: FontFile = sf.duplicate()
 			_smooth(dup)
+			if text_style in NEW_FONTS: _even(dup)
 			_ui_font = dup
 			return _ui_font
 	if ResourceLoader.exists("res://art/fonts/ui.ttf"):
@@ -224,7 +239,7 @@ static func make_theme(large_text: bool, high_contrast: bool) -> Theme:
 	var ink := Color.BLACK if high_contrast else INK
 	t.set_color("font_color", "Label", ink)
 	t.set_color("default_color", "RichTextLabel", ink)
-	t.set_stylebox("panel", "PanelContainer", sb(parch, Color.BLACK if high_contrast else WOOD, 2, 3, OUTLINE, 2, 6))
+	t.set_stylebox("panel", "PanelContainer", sb(parch, Color.BLACK if high_contrast else WOOD, 2, 3, OUTLINE, 2, 9))
 	t.set_stylebox("panel", "Panel", sb(parch, WOOD))
 	# buttons: varnished wood plank
 	var bn := sb(Color("#b8682a"), WOOD_DARK, 1, 2, OUTLINE, 1, 3)
@@ -252,13 +267,13 @@ static func make_theme(large_text: bool, high_contrast: bool) -> Theme:
 	t.set_stylebox("grabber_highlight", "VScrollBar", sb(EMBER, EMBER, 0, 2, Color(0, 0, 0, 0), 0, 0))
 	textured = not high_contrast and ui_tex("panel") != null
 	if textured:
-		t.set_stylebox("panel", "PanelContainer", tsb("panel_plain", 5, 7))
-		t.set_stylebox("panel", "Panel", tsb("panel_plain", 5, 7))
+		t.set_stylebox("panel", "PanelContainer", tsb("panel_plain", 5, 10))
+		t.set_stylebox("panel", "Panel", tsb("panel_plain", 5, 10))
 		for st in [["normal", "button"], ["hover", "button_hover"], ["pressed", "button_pressed"], ["disabled", "button_disabled"]]:
 			var b := tsb(st[1], 4, 3)
 			b.content_margin_left = 7; b.content_margin_right = 7
 			t.set_stylebox(st[0], "Button", b)
-		t.set_stylebox("panel", "TooltipPanel", tsb("tooltip", 4, 4))
+		t.set_stylebox("panel", "TooltipPanel", tsb("tooltip", 4, 6))
 		if modern():
 			# Modern UI buttons are light cards: dark lettering reads better than outlined white.
 			t.set_color("font_color", "Button", INK)
@@ -316,7 +331,7 @@ static func panel(min_w := 0.0, min_h := 0.0) -> WornPanel:
 	var p := WornPanel.new()
 	p.custom_minimum_size = Vector2(min_w, min_h)
 	if textured and modern():
-		p.add_theme_stylebox_override("panel", tsb("window", 8, 9))
+		p.add_theme_stylebox_override("panel", tsb("window", 8, 11))
 	return p
 
 ## Snaps label sizes to 7, 14, 21 or 28. Since ui_font() draws whole-pixel sizes only, every size under 16
@@ -489,7 +504,7 @@ static func tinted(name: String, m: int, pad: int, color: Color, base := PARCH_2
 
 static func row_box(color := PARCH_2) -> PanelContainer:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", tinted("row", 3, 3, color) if textured else sb(color, PARCH_3, 1, 2, Color(0, 0, 0, 0), 0, 3))
+	p.add_theme_stylebox_override("panel", tinted("row", 3, 6, color) if textured else sb(color, PARCH_3, 1, 2, Color(0, 0, 0, 0), 0, 5))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return p
 

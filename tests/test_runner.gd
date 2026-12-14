@@ -1750,10 +1750,10 @@ func run_menuperf() -> void:
 	# no text needs a symbol the game's fonts don't have (each one sent Godot looking through the computer's fonts)
 	var miss := []
 	var fonts := []
-	for fp in ["res://art/fonts/ui.ttf", "res://art/fonts/pixelify.ttf", "res://art/fonts/clear.ttf", "res://art/fonts/clear_bold.ttf"]:
+	for fp in ["res://art/fonts/ui.ttf", "res://art/fonts/pixelify.ttf", "res://art/fonts/clear.ttf", "res://art/fonts/clear_bold.ttf", "res://art/fonts/ospixel.ttf", "res://art/fonts/nico.ttf"]:
 		var ff = load(fp)
 		if ff is FontFile: fonts.append(ff)
-	var fallback_off := fonts.size() == 4 and fonts.all(func(ff): return not ff.allow_system_fallback)
+	var fallback_off := fonts.size() == 6 and fonts.all(func(ff): return not ff.allow_system_fallback)
 	var dirs := ["res://scripts/ui", "res://scripts/world", "res://scripts/autoload"]
 	var rx := RegEx.new()
 	rx.compile("\"(?:[^\"\\\\]|\\\\.)*\"")
@@ -8111,10 +8111,10 @@ func run_modernui() -> void:
 			ui.open("journal", {"tab": "settings"})
 			if ui.overlay_root == null or ui.overlay_root.get_child_count() == 0: built = false
 			ui.close_all()
-	G.settings.ui_theme = "warm"; G.settings.text_style = "clear"; G.apply_settings()
+	G.settings.ui_theme = "warm"; G.settings.text_style = "ospixel"; G.apply_settings()
 	check("The Settings screen opens in every theme and text style", built)
 	var fresh = load("res://scripts/autoload/game.gd").new()
-	check("New players start with the Clear text style", fresh.settings.text_style == "clear")
+	check("New players start with the OS Pixel text style", fresh.settings.text_style == "ospixel")
 	fresh.free()
 
 

@@ -46,7 +46,7 @@ func hud_style() -> String:
 
 func _dark_sb(alpha := 0.72) -> StyleBox:
 	var s := K.sb(Color(0.11, 0.085, 0.07, alpha), Color(0.42, 0.32, 0.22, minf(1.0, alpha + 0.1)), 1, 3, Color(0, 0, 0, 0), 0, 2)
-	s.content_margin_left = 4; s.content_margin_right = 4; s.content_margin_top = 1; s.content_margin_bottom = 1
+	s.content_margin_left = 7; s.content_margin_right = 7; s.content_margin_top = 2; s.content_margin_bottom = 2
 	return s
 
 ## Opens or closes the full list of today's goals (H, or a click on the goal line).
@@ -606,7 +606,7 @@ func _build_common() -> void:
 	bottom.position.y = -4
 	# Dec 8: the first-steps tutorial, one step at a time above the toolbar
 	tut_panel = PanelContainer.new()
-	tut_panel.add_theme_stylebox_override("panel", K.tsb("panel_plain", 6, 4) if K.textured else K.sb(Color("#f2e6d0"), K.WOOD_DARK, 2, 4, K.OUTLINE, 1, 2))
+	tut_panel.add_theme_stylebox_override("panel", K.tsb("panel_plain", 6, 9) if K.textured else K.sb(Color("#f2e6d0"), K.WOOD_DARK, 2, 4, K.OUTLINE, 1, 6))
 	var tv := K.vbox(2)
 	tut_title = K.label("", 7, K.INK_SOFT)
 	tv.add_child(tut_title)
@@ -981,7 +981,7 @@ func toast(text: String, icon := "", style := "") -> void:
 	if compact:
 		p.add_theme_stylebox_override("panel", _dark_sb(0.7))
 	else:
-		p.add_theme_stylebox_override("panel", (K.tsb("tooltip", 3, 3) if style == "" else K.tinted("row", 3, 3, c[0])) if K.textured else K.sb(c[0], c[1], 1, 2, Color(0, 0, 0, 0.3), 1, 2))
+		p.add_theme_stylebox_override("panel", (K.tsb("tooltip", 3, 6) if style == "" else K.tinted("row", 3, 6, c[0])) if K.textured else K.sb(c[0], c[1], 1, 2, Color(0, 0, 0, 0.3), 1, 5))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var h := K.hbox(3)
 	if icon != "" and Data.items.has(icon):
@@ -1394,7 +1394,7 @@ func _ov_message() -> Control:
 
 func _ov_dialogue() -> Control:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", K.tsb("panel_plain", 5, 7) if K.textured else K.sb(K.PARCH, K.WOOD, 3, 3, K.OUTLINE, 2, 6))
+	p.add_theme_stylebox_override("panel", K.tsb("panel_plain", 5, 11) if K.textured else K.sb(K.PARCH, K.WOOD, 3, 3, K.OUTLINE, 2, 10))
 	p.custom_minimum_size = Vector2(380, 64)
 	var h := K.hbox(8)
 	var npc: String = overlay.get("npc", "")
@@ -3631,7 +3631,7 @@ func _tab_calendar() -> Control:
 		var ad := Game.abs_day(si, d, y)
 		var c := PanelContainer.new()
 		var today := ad == int(st.day)
-		c.add_theme_stylebox_override("panel", (K.tsb("tooltip" if today else "row", 3, 2)) if K.textured else K.sb(Color("#fff4c8") if today else K.PARCH_2, Color("#e8402a") if today else K.PARCH_3, 1, 1, Color(0, 0, 0, 0), 0, 1))
+		c.add_theme_stylebox_override("panel", (K.tsb("tooltip" if today else "row", 3, 4)) if K.textured else K.sb(Color("#fff4c8") if today else K.PARCH_2, Color("#e8402a") if today else K.PARCH_3, 1, 1, Color(0, 0, 0, 0), 0, 1))
 		c.custom_minimum_size = Vector2(60, 24)
 		if ad < int(st.day): c.modulate = Color(1, 1, 1, 0.55)
 		var txt := "[b]%d[/b] [font_size=4]%s[/font_size]" % [d, Balance.calendar.weekdays[(ad - 1) % 7]]
@@ -3737,7 +3737,7 @@ func _settings_box(in_game: bool) -> Control:
 				render_overlay(), "small")
 		thr.add_child(b4)
 	v.add_child(thr)
-	# text style (Dec 1): the pixel font, Pixelify, or a smooth font made for easy reading
+	# text style (Dec 1): the default font is first, the rest are choices
 	var tsr := K.hbox(3)
 	tsr.add_child(K.label("Text style:", 7))
 	for opt in K.TEXT_STYLES:
@@ -3752,8 +3752,8 @@ func _settings_box(in_game: bool) -> Control:
 				render_overlay(), "small")
 		tsr.add_child(b3)
 	v.add_child(tsr)
-	v.add_child(K.label("Pixel: the original look. Pixelify: pixel-style with bigger, clearer letters. Clear: a smooth font made for easy reading.", 6, K.INK_SOFT, true))
-	for pair in [["large_text", "Larger text (Pixelify and Clear)"], ["high_contrast", "High-contrast interface"], ["show_target", "Show tool target outline"], ["pause_on_blur", "Pause when the window loses focus"], ["detail_art", "Detailed art (preview)"]]:
+	v.add_child(K.label("OS Pixel: the default. Clear: smooth and easy to read. Nico: rounder and playful. Pixelify: chunky pixel letters. Pixel: the original look.", 6, K.INK_SOFT, true))
+	for pair in [["large_text", "Larger text (not for Pixel)"], ["high_contrast", "High-contrast interface"], ["show_target", "Show tool target outline"], ["pause_on_blur", "Pause when the window loses focus"], ["detail_art", "Detailed art (preview)"]]:
 		var key: String = pair[0]
 		var cb := CheckBox.new()
 		cb.text = pair[1]

@@ -2304,3 +2304,11 @@ Cloud machine, game code only (headless), typical ms before / after: farm 15.5 /
 farm night 17.2 / 14.4, town night 11.9 / 10.7. First arrival: farm +0.1 s, town +0.4 s.
 Checked: new vs old order and culling screenshots on all 90 maps match. Full tests 644/646 (fish journal and menu
 object count, both passed on rerun).
+
+### Dec 14: interface padding and new default font (pushed)
+- More room inside boxes: tutorial, dialogue, window and card frames, pop-ups, calendar (ui_kit.gd, ui.gd).
+- Daniel's fonts: OS Pixel Sans (new default, art/fonts/ospixel.ttf) and Nico Pups (option, art/fonts/nico.ttf).
+  Both SIL OFL, licenses beside them; neither is LimeZu. Line height trimmed (OS Pixel) and units per em nudged
+  (both) so letters space evenly; his originals untouched. Existing settings move to OS Pixel once (text_default 2).
+- Clear, Pixelify and Pixel remain. Checked screenshots of the menus, tutorial and dialogue.
+Full tests 645/646 (the old "default is Clear" check; updated, run_modernui then 11/11).
