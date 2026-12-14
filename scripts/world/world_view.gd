@@ -210,6 +210,30 @@ func _cliff(m: GameMap, x: int, y: int, v: int, pos: Vector2, season: String) ->
 	if tex != null: draw_texture(tex, pos)
 	return true
 
+# ---------------------------------------------------------------- less work each frame (Dec 14)
+var _kmap: GameMap = null
+var _kk := PackedStringArray()      # every tile's "x,y" key, made once per map instead of over and over each frame
+
+func _keys(m: GameMap) -> PackedStringArray:
+	if _kmap != m or _kk.size() != m.w * m.h:
+		_kmap = m
+		_kk.resize(m.w * m.h)
+		for y in m.h:
+			for x in m.w: _kk[y * m.w + x] = GameMap.k(x, y)
+	return _kk
+
+## Where each still object's picture landed the last time it was drawn (tile number -> [object, type, rect]).
+## One that lies wholly outside the view is then left out of the frame. Forgotten on a new map, season or day.
+const CULL_PAD := 24.0
+var _ext := {}
+var _ext_for := ""
+
+func _out_of_view(o: Dictionary, i: int, seen: Rect2) -> bool:
+	var e = _ext.get(i)
+	if e == null or not is_same(e[0], o) or e[1] != o.type: return false
+	if o.has("job") or o.has("shake") or o.has("flash") or o.has("wear"): return false
+	return not seen.intersects(e[2])
+
 # ---------------------------------------------------------------- the still ground
 const GroundSheet = preload("res://scripts/world/ground_sheet.gd")
 var ground_sheet := GroundSheet.new()
@@ -261,6 +285,7 @@ func _draw() -> void:
 	if bd != null:
 		draw_texture(bd, Vector2.ZERO)
 	ground_sheet.begin(m, season)
+	var keys := _keys(m)
 	var wd: Array = []     # water tiles with details, drawn once all the ground is down (a log spans two tiles)
 	for y in range(y0, y1 + 1) if bd == null else []:
 		for x in range(x0, x1 + 1):
@@ -310,7 +335,7 @@ func _draw() -> void:
 					draw_rect(Rect2(pos, Vector2(16, 1)), Color(1, 1, 1, 0.35))
 					draw_rect(Rect2(pos + Vector2(0, 1), Vector2(16, 2)), Color(0, 0, 0, 0.18))
 				if m.outdoor: wd.append(Vector2i(x, y))
-			var s = m.soil.get(GameMap.k(x, y))
+			var s = null if m.soil.is_empty() else m.soil.get(keys[y * m.w + x])
 			if s != null:
 				draw_texture(Art.get_soil(int(s.w) == 1, season), pos)
 				_soil_extras(s, pos)
@@ -339,12 +364,21 @@ func _draw() -> void:
 	var sorted := []
 	# objects are drawn upward from their base and can be wider than a tile (pack trees are up to 4 tiles
 	# tall and 3 wide), so look well past the screen edges or they pop in and out as the camera moves
-	for y in range(y0 - 1, min(m.h - 1, y1 + 11) + 1):      # Dec 7: Cedar Hollow's giant trees are 10 tiles tall
-		for x in range(x0 - 6, x1 + 7):
-			var o = m.objects.get(GameMap.k(x, y))
-			if o == null or o.type == "part" or Data.obj_defs.get(o.type, {}).get("invisible", false):
+	var ext_for := "%d|%s|%d" % [m.get_instance_id(), season, int(Game.state.get("day", 0))]
+	if ext_for != _ext_for:
+		_ext_for = ext_for
+		_ext = {}
+	var seen := Rect2(c, vs).grow(CULL_PAD)
+	for y in range(max(0, y0 - 1), min(m.h - 1, y1 + 11) + 1):      # Dec 7: Cedar Hollow's giant trees are 10 tiles tall
+		for x in range(max(0, x0 - 6), min(m.w - 1, x1 + 6) + 1):
+			var i := y * m.w + x
+			var o = m.objects.get(keys[i])
+			if o == null or o.type == "part" or _out_of_view(o, i, seen):
 				continue
-			if Data.obj_defs.get(o.type, {}).get("floor", false):
+			var od: Dictionary = Data.obj_defs.get(o.type, {})
+			if od.get("invisible", false):
+				continue
+			if od.get("floor", false):
 				_draw_obj(o, m, e)
 				continue
 			var low: bool = o.type in ["forage", "weeds", "twig", "dig_spot"]
@@ -355,7 +389,7 @@ func _draw() -> void:
 		sorted.append([(int(df.y) + 1) * 16 - 1, 10, df])
 	for y in range(y0, min(m.h - 1, y1 + 2) + 1):
 		for x in range(x0, x1 + 1):
-			var s = m.soil.get(GameMap.k(x, y))
+			var s = null if m.soil.is_empty() else m.soil.get(keys[y * m.w + x])
 			if s != null and s.get("crop") != null:
 				sorted.append([y * 16 + 12, 1, [s.crop, x, y]])
 	var night := is_night(e)
@@ -393,14 +427,13 @@ func _draw() -> void:
 	# ties (things on the same row, like a stand of trees) are broken left to right, so overlapping
 	# neighbours always draw in the same order instead of swapping as the camera moves
 	_t = Prof.add("gather", _t)
-	sorted.sort_custom(func(a, b):
-		if a[0] != b[0]: return a[0] < b[0]
-		var ta := _tie(a)
-		var tb := _tie(b)
-		if ta != tb: return ta < tb
-		return a[1] < b[1])
+	var order := []      # Dec 14: plain lists sort many times faster than a comparing function
+	order.resize(sorted.size())
+	for n in sorted.size(): order[n] = [float(sorted[n][0]), _tie(sorted[n]), int(sorted[n][1]), n]      # all the same number types: a list compare ranks by type first
+	order.sort()
 	_t = Prof.add("sort", _t)
-	for it in sorted:
+	for place in order:
+		var it: Array = sorted[place[3]]
 		match it[1]:
 			0: _draw_obj(it[2], m, e)
 			1: _draw_crop(it[2][0], it[2][1], it[2][2])
@@ -1243,6 +1276,8 @@ func _draw_obj(o: Dictionary, m: GameMap, e: Dictionary) -> void:
 		if o.shake <= 0:
 			o.erase("shake")
 	var opos := Vector2(int(o.x) * 16 + sp.ox + sx, int(o.y) * 16 + sp.oy)
+	if m == _kmap and m.in_bounds(int(o.x), int(o.y)) and not o.has("job") and not o.has("wear") and not m.dress_top.has(_kk[int(o.y) * m.w + int(o.x)]):
+		_ext[int(o.y) * m.w + int(o.x)] = [o, o.type, Rect2(opos, sp.tex.get_size())]
 	draw_texture(sp.tex, opos, _see_through(Rect2(opos, sp.tex.get_size()), (int(o.y) + int(o.get("h", 1))) * 16, m))
 	var dtop = m.dress_top.get(GameMap.k(int(o.x), int(o.y)))
 	if dtop != null:      # Dresser (Dec 2): something set down on a table, counter or desk
@@ -2311,7 +2346,7 @@ func _terrain(m: GameMap, x: int, y: int, pos: Vector2, season := "") -> void:
 	if lv > 0 and not m.solid_mask[y * m.w + x] and m.tile_at(x, y) != "water":
 		draw_rect(Rect2(pos, Vector2(16, 16)), Color(1.0, 0.97, 0.85, 0.06 * lv))
 	var t := Time.get_ticks_msec() / 110      # Dec 12: LimeZu's waterfall sheets run 6 frames, all 3 columns in step
-	for path in m.tov.get(GameMap.k(x, y), []):
+	for path in [] if m.tov.is_empty() else m.tov.get(_keys(m)[y * m.w + x], []):
 		var tex: Texture2D = null
 		if path.begins_with("terrain/fall_"):
 			tex = Art.override(path.replace(".png", "_f%d.png" % (t % 6)))

@@ -2293,3 +2293,14 @@ Checked: old vs new frames on 12 maps, spring and winter, moving water frozen: l
 Cloud machine (no graphics card), typical frame ms before / after: farm noon 66.7 / 56.0, town noon 61.7 / 52.8,
 farm night 94.1 / 79.3, town night 159.3 / 121.7; draw calls about 1200 / 230 to 490.
 Full tests 645/646 (raider gunner check, passed 3x on rerun). Night lamp lights not changed.
+
+### Dec 14 (morning): 03b second lag fix (pushed)
+Daniel's Intel Ultra 7 155U / Intel Graphics, build c065883+: typical 18.3 to 19.7 ms, graphics card only 3 to 8 ms,
+worst 106 to 115 ms by day. So the cost on his computer is script work, not lamps or drawing.
+- world_view: still objects wholly off screen are skipped (homestead about 420 sorted things, now fewer), native
+  list sort instead of a comparing function, tile key strings made once per map.
+- ground_sheet: 8x8-tile sheets; ground on screen is finished on arrival (short pause on first visit).
+Cloud machine, game code only (headless), typical ms before / after: farm 15.5 / 13.4, town 14.9 / 12.0,
+farm night 17.2 / 14.4, town night 11.9 / 10.7. First arrival: farm +0.1 s, town +0.4 s.
+Checked: new vs old order and culling screenshots on all 90 maps match. Full tests 644/646 (fish journal and menu
+object count, both passed on rerun).
