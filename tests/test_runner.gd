@@ -147,8 +147,8 @@ func run_all() -> void:
 	var c: Dictionary = G.state.character
 	check("Character creation stores name and appearance", c.name == "Tester" and c.look.hair_style == "Ponytail" and c.look.acc == "Cap" and c.look.shirt == "#6b4fa0")
 
-	at("homestead", 45, 17, "right")
-	var sign = G.maps.homestead.get_obj(G.maps.homestead.dt(46, 17).x, G.maps.homestead.dt(46, 17).y)
+	at("homestead", 67, 17, "right")
+	var sign = G.maps.homestead.get_obj(68, 17)
 	if sign != null: W.interact_object(sign)
 	var text: String = U.overlay.lines[0] if ov() == "dialogue" else ""
 	close_all()
@@ -179,7 +179,7 @@ func run_all() -> void:
 	at("house", 6, 8, "down")
 	walk(Vector2.DOWN, 500)
 	var m1: String = G.map.id
-	at("homestead", 47, 19, "right")
+	at("homestead", 69, 19, "right")
 	walk(Vector2.RIGHT, 1200)
 	check("Walking through doors and map edges changes map (house > homestead > town)", m1 == "homestead" and G.map.id == "town", m1 + " > " + G.map.id)
 
@@ -201,7 +201,7 @@ func run_all() -> void:
 	tick(7000); r.append(G.state.time == t0 + 10)
 	check("Clock stops while paused, in the journal, in dialogue and in shops", not r.has(false), str(r))
 
-	at("homestead", 40, 23, "down")
+	at("homestead", 49, 9, "down")
 	G.state.inventory[11] = {"id": "fishing_rod", "qty": 1}
 	G.state.selected = 11
 	W.start_fishing_charge(); G.fishing.power = 0.5; W.release_cast()
@@ -306,9 +306,9 @@ func run_all() -> void:
 	G.eat_item("canned_beans"); G.eat_item("water_bottle")
 	check("Survivor: eating and drinking restore hunger and thirst", G.state.hunger > 10 and G.state.thirst > 10, "%.0f/%.0f" % [G.state.hunger, G.state.thirst])
 
-	at("homestead", 6, 10, "up")
+	at("homestead", 28, 10, "up")
 	G.state.thirst = 5.0; G.state.can_water = 0
-	var pump = G.map.get_obj(G.map.dt(6, 9).x, G.map.dt(6, 9).y)
+	var pump = G.map.get_obj(28, 9)
 	if pump != null: W.interact_object(pump)
 	check("Survivor: hand pump quenches thirst and refills the watering can", G.state.thirst == Balance.survival.thirst_max and G.state.can_water > 0, "thirst=%.0f can=%d pump=%s" % [G.state.thirst, G.state.can_water, pump != null])
 
@@ -746,7 +746,7 @@ func run_all() -> void:
 	start("adventure", 2)
 	G.state.inventory[11] = {"id": "fishing_rod", "qty": 1}
 	G.state.selected = 11
-	at("homestead", 40, 23, "down")
+	at("homestead", 49, 9, "down")
 	var waiting := false
 	var bite := false
 	var caught := false
@@ -1229,7 +1229,7 @@ func run_all() -> void:
 	var gerr: String = G.shop_buy("workshop", gh_e, 1)
 	G.state.weather_tomorrow = "sun"
 	sleep()
-	at("homestead", 29, 10, "up")
+	at("homestead", 11, 10, "up")
 	walk(Vector2.UP, 600)
 	var inside_gh: bool = G.map.id == "greenhouse"
 	var plot_g: Dictionary = {}
@@ -1419,6 +1419,7 @@ func run_all() -> void:
 	run_radio()
 	run_infected_ai()
 	await run_turretlook()
+	await run_farmgrow()
 	run_crawler()
 	run_picture_map()
 	run_keys_and_fx()
@@ -8448,7 +8449,7 @@ func run_yard() -> void:
 	check("Yard (Dec 13): Jo's offer comes on spring 8 (a task and a line in Mercer Workshop), not before",
 		not offered_early and task and listed and int(G.state.day) == 8, "early=%s task=%s listed=%s day=%d" % [offered_early, task, listed, int(G.state.day)])
 	# a radish growing where the yard goes
-	m.soil[GameMap.k(16, 15)] = {"w": 1, "crop": {"id": "radish", "g": 1}}
+	m.soil[GameMap.k(21, 15)] = {"w": 1, "crop": {"id": "radish", "g": 1}}
 	var entry: Dictionary = {}
 	for e in G.shop_stock("workshop"):
 		if e.get("service", "") == "yard": entry = e
@@ -8459,28 +8460,32 @@ func run_yard() -> void:
 	G.end_day("sleep")
 	var shed = m.get_obj(Yard.SHED.x, Yard.SHED.y)
 	check("Yard (Dec 13): pay Jo 60 wood, 40 stone and 15 fiber and the yard is there in the morning: floor, fence, dividers, a 48-slot shed; the radish's seed comes back",
-		short != "" and paid == "" and Yard.tier() == 1 and str(m.tile_at(16, 10)) == "yard1" and str(m.tile_at(16, 12)) == "ypath1" and shed != null and str(shed.type) == "yd_shed"
-		and int(shed.get("slots", 0)) == 48 and m.get_obj(Yard.RECT.position.x, Yard.RECT.position.y) != null and str(m.get_obj(19, 10).type) == "yd_wall_top"
-		and not m.soil.has(GameMap.k(16, 15)) and G.count_item("radish_seed") == seeds0 + 1 and G.state.quests.done.has("q_yard"),
-		"short=%s paid=%s tier=%d tile=%s shed=%s seeds=%d->%d" % [short, paid, Yard.tier(), m.tile_at(16, 10), str(shed), seeds0, G.count_item("radish_seed")])
-	# the bays take the benches: the 4 x 2 Workbench in the wide one, a 3 x 2 in each narrow one, the way in stays open
+		short != "" and paid == "" and Yard.tier() == 1 and str(m.tile_at(21, 10)) == "yard1" and str(m.tile_at(21, 12)) == "ypath1" and shed != null and str(shed.type) == "yd_shed"
+		and int(shed.get("slots", 0)) == 48 and m.get_obj(Yard.rect().position.x, Yard.rect().position.y) != null and str(m.tile_at(16, 10)) == "grass"
+		and not m.soil.has(GameMap.k(21, 15)) and G.count_item("radish_seed") == seeds0 + 1 and G.state.quests.done.has("q_yard"),
+		"short=%s paid=%s tier=%d tile=%s shed=%s seeds=%d->%d" % [short, paid, Yard.tier(), m.tile_at(21, 10), str(shed), seeds0, G.count_item("radish_seed")])
+	# even the small yard takes three benches: a 3 x 2 by the shed, the Workbench (4 x 2) or two 3 x 2 across the walk
 	var fits := []
-	for b in [[Rect2i(15, 10, 4, 2)], [Rect2i(20, 10, 3, 2)], [Rect2i(15, 14, 4, 2)], [Rect2i(20, 14, 3, 2)], [Rect2i(24, 14, 3, 2)]]:
-		fits.append(G.place_fits(m, b[0], Vector2i(-5, -5)))
-	var open_way := not m.is_solid(14, 12) and m.get_obj(14, 12) == null and m.get_obj(14, 13) == null and m.get_obj(20, 12) == null
-	check("Yard (Dec 13): a Workbench fits the wide bays and a 3 x 2 bench every narrow one; the gate and walkway are open",
+	for b in [Rect2i(21, 10, 3, 2), Rect2i(21, 14, 4, 2), Rect2i(21, 14, 3, 2), Rect2i(24, 14, 3, 2)]:
+		fits.append(G.place_fits(m, b, Vector2i(-5, -5)))
+	var open_way := true
+	for gx in [20, 27]:      # both gates
+		for gy in Yard.GATE: open_way = open_way and not m.is_solid(gx, gy) and m.get_obj(gx, gy) == null
+	check("Yard (Dec 14): the small yard takes its benches; both gates and the walkway are open",
 		not fits.has(false) and open_way, "fits=%s open=%s" % [str(fits), open_way])
 	# Hal's upgrades: tier 2 then 3, a bench you placed stays and the shed keeps its things
-	m.add_obj(15, 10, "workbench", {"w": 4, "h": 2})
+	m.add_obj(21, 14, "workbench", {"w": 4, "h": 2})
 	shed.items.append({"id": "wood", "qty": 7})
 	G.set_house_level(2)
-	var t2: bool = Yard.tier() == 2 and str(m.tile_at(16, 10)) == "yard2" and str(m.get_obj(14, 9).type) == "yd_fence_tl" and int(m.get_obj(14, 9).v) == 1
+	var t2: bool = Yard.tier() == 2 and str(m.tile_at(18, 10)) == "yard2" and str(m.get_obj(17, 9).type) == "yd_fence_tl" and int(m.get_obj(17, 9).v) == 1
+	m.soil[GameMap.k(14, 15)] = {"w": 1, "crop": {"id": "radish", "g": 1}}      # planted where the yard will grow to
+	var seeds1: int = G.count_item("radish_seed")
 	G.set_house_level(3)
 	var sh3 = m.get_obj(Yard.SHED.x, Yard.SHED.y)
 	check("Yard (Dec 13): it grows with the house (pavers, white fence, lamp post, then the 96-slot painted shed); your bench and the shed's things stay",
-		t2 and Yard.tier() == 3 and str(m.get_obj(15, 10).type) == "workbench" and int(sh3.get("slots", 0)) == 96 and int(sh3.v) == 1
-		and sh3.items.any(func(s): return s != null and s.id == "wood" and int(s.qty) == 7) and str(m.get_obj(26, 12).type) == "yd_lamp",
-		"t2=%s tier=%d bench=%s shed=%s" % [t2, Yard.tier(), str(m.get_obj(15, 10)), str(sh3)])
+		t2 and Yard.tier() == 3 and str(m.get_obj(21, 14).type) == "workbench" and int(sh3.get("slots", 0)) == 96 and int(sh3.v) == 1
+		and sh3.items.any(func(s): return s != null and s.id == "wood" and int(s.qty) == 7) and str(m.get_obj(28, 11).type) == "yd_lamp" and str(m.get_obj(14, 9).type) == "yd_fence_tl" and G.count_item("radish_seed") == seeds1 + 1,
+		"t2=%s tier=%d bench=%s shed=%s" % [t2, Yard.tier(), str(m.get_obj(21, 14)), str(sh3)])
 
 ## Dec 13: north and south: windier and snowier up on the ridge, calmer down by the sea; birch and pine up north,
 ## oak and elm down south; white hares and ravens up north, frogs and gulls down south; mushrooms and frost-split
@@ -8492,7 +8497,7 @@ func run_winter() -> void:
 	G.state.day = 95; G.state.time = 720; G.state.weather = "sun"
 	Climate.freeze(G.maps); Winter.setup(G.maps)
 	var hm: GameMap = G.maps.homestead
-	var pond := Climate.is_ice(hm, 40, 28) and not hm.is_solid(40, 28) and not hm.tile_free(40, 28)
+	var pond := Climate.is_ice(hm, 49, 13) and not hm.is_solid(49, 13) and not hm.tile_free(49, 13)
 	var river_open := true
 	var tm: GameMap = G.maps.town
 	for y in tm.h:
@@ -8500,7 +8505,7 @@ func run_winter() -> void:
 			if str(tm.tile_at(x, y)) == "water" and Climate.is_ice(tm, x, y) and (x == 0 or x == tm.w - 1): river_open = false
 	var sea_open: bool = G.maps.coast.ice.is_empty()
 	G.state.day = 40; Climate.freeze(G.maps)
-	var thaw: bool = hm.ice.is_empty() and hm.is_solid(40, 28)
+	var thaw: bool = hm.ice.is_empty() and hm.is_solid(49, 13)
 	check("Winter (Dec 13): ponds freeze and can be walked on (nothing set down on the ice); rivers and the southern sea keep running; spring thaws them",
 		pond and river_open and sea_open and thaw, "pond=%s river=%s sea=%s thaw=%s" % [pond, river_open, sea_open, thaw])
 	G.state.day = 95; G.state.time = 1300
@@ -8791,3 +8796,99 @@ func run_turretlook() -> void:
 	W.update_defenses(0.05)
 	check("Nail turret: a shot starts it tracking", float(tur.get("track", 0.0)) > 0.0 and float(tur.get("aim", 0.0)) > 0.5, "track=%s aim=%s" % [tur.get("track"), tur.get("aim")])
 	G.enemies.clear()
+
+## Dec 14: the bigger farm (72 x 66), the house and greenhouse swapped, and older saves moved onto it
+func run_farmgrow() -> void:
+	terrain_on = true      # the two hills are part of this
+	start("survivor", 3)
+	var G = Game
+	var m: GameMap = G.maps.homestead
+	var doors := {}
+	for st in m.structures: doors[st.kind] = Vector2i(int(st.door_x), int(st.door_y))
+	check("Farm: 72 x 66", m.w == 72 and m.h == 66)
+	check("Farm: the house is by the town side, the greenhouse where the house was", doors.farmhouse == Vector2i(30, 8) and doors.greenhouse == Vector2i(11, 8))
+	check("Farm: the old trailer stands between them", doors.has("farm_trailer") and Art.override("buildings/farm_trailer.png") != null)
+	check("Farm: the back cliff and the orchard hill both went up", m.rises.size() == 2 and m.level(60, 27) == 1 and m.level(60, 3) == 1)
+	var fruit := 0
+	for kk in m.objects:
+		if m.objects[kk].type == "fruit_tree": fruit += 1
+	check("Farm: four old fruit trees on the orchard hill", fruit == 4)
+	check("Farm: the first pond is up by the house, trees are where it was", m.tile_at(49, 13) == "water" and m.tile_at(40, 28) == "grass")
+	var pines := MapBuilder.HOME_CAVE_TREES.filter(func(at): return m.get_obj(at.x, at.y) != null and str(m.get_obj(at.x, at.y).type) == "cave_pine").size()
+	var mouth = m.get_obj(MapBuilder.HOME_CAVE.x, MapBuilder.HOME_CAVE.y)
+	check("Farm: old pines stand in front of the future cave, no man-made barrier", pines == 5 and mouth != null and str(mouth.type) == "rock_cave"
+		and not m.objects.values().any(func(o): return o.type == "barricade"), "pines=%d" % pines)
+	var beside := MapBuilder.HOME_POND_TREES.filter(func(t): return m.get_obj(t[0], t[1]) != null and str(m.get_obj(t[0], t[1]).type) == t[2]).size()
+	check("Farm: trees either side of the pond", beside == 6, "trees=%d" % beside)
+	G.change_map("homestead", 64, 12, "up", {"silent": true})
+	var cp: Dictionary = m.get_obj(64, 10)
+	W.apply_tool("axe", 1, [Vector2i(64, 10)])
+	var held: bool = float(cp.hp) == 16.0
+	var unseen: int = Art.get_obj(mouth, "spring").tex.get_width()
+	for i in 40:
+		if m.get_obj(64, 10) == null or str(m.get_obj(64, 10).type) == "stump": break
+		W.apply_tool("axe", 2, [Vector2i(64, 10)])
+	var felled = m.get_obj(64, 10)
+	check("Farm: the cave pines need an iron axe", held and (felled == null or str(felled.type) == "stump"), "held=%s" % held)
+	var seen: int = Art.get_obj(mouth, "spring").tex.get_width()
+	check("Farm: the cave is hidden until a pine comes down", unseen == 1 and seen > 100, "%d then %d" % [unseen, seen])
+	G.change_map("house", 6, 8, "down", {"silent": true})
+	check("Farm: the house door lets out in front of the house", G.map.warps.any(func(wp): return wp.to == "homestead" and int(wp.tx) == 30 and int(wp.ty) == 9))
+	G.change_map("homestead", 30, 9, "down", {"silent": true})
+	var L = load("res://scripts/world/livestock.gd")
+	var spots := {"barn": Vector2i(36, 49), "coop": Vector2i(46, 50), "hutch": Vector2i(52, 50)}
+	var fits := true
+	check("Farm: a barn fits right beside the house too (you choose where)", G.building_fits(m, Rect2i(33, 10, 8, 5)))
+	for spot in spots.values():      # clear the south meadow's scatter first, as you would
+		for gy in range(spot.y, spot.y + 7):
+			for gx in range(spot.x, spot.x + 8):
+				var o = m.get_obj(gx, gy)
+				if o != null and Terrain.NATURAL.has(str(o.type)): m.remove_obj(int(o.x), int(o.y))
+	for kind in spots:
+		var sz: Array = L.BUILDINGS[kind].size
+		var rc := Rect2i(spots[kind], Vector2i(sz[0], sz[1]))
+		if not G.building_fits(m, rc): fits = false
+		else: G.build_building(kind, rc)
+	check("Farm: a barn, coop and hutch fit side by side on the animal ground", fits)
+	G.state.flags.yard = true
+	Yard.apply(m)
+	check("Farm: the work yard has a gate on the house side", m.get_obj(27, 12) == null and m.get_obj(27, 13) == null and m.tile_at(29, 12) == "dirt")
+	var tillable := 0
+	for gy in range(MapBuilder.HOME_GARDEN.position.y, MapBuilder.HOME_GARDEN.end.y):
+		for gx in range(MapBuilder.HOME_GARDEN.position.x, MapBuilder.HOME_GARDEN.end.x):
+			if str(m.tile_at(gx, gy)) == "grass" and m.get_obj(gx, gy) == null and m.structure_at(gx, gy) == null and m.level(gx, gy) == 0: tillable += 1
+	check("Farm: a clear garden of 50 tiles or more beside the house", tillable >= 50, "tiles=%d" % tillable)
+	# an older save: things where the house, trailer and new path now stand, and a coop where the house goes
+	var objs: Dictionary = G.state.maps_dyn.homestead.objects
+	var tmp := GameMap.new("tmp", 72, 66, "grass")
+	tmp.objects = objs
+	for p in [Vector2i(25, 7), Vector2i(31, 14), Vector2i(18, 6), Vector2i(21, 5)]: tmp.remove_obj(p.x, p.y)
+	tmp.add_obj(25, 7, "chest", {"items": [{"id": "wood", "qty": 33}]})
+	tmp.add_obj(31, 14, "workbench")
+	tmp.add_obj(18, 6, "bucket_sprinkler")
+	tmp.add_obj(21, 5, "car_wreck", {"w": 4, "h": 2})
+	tmp.remove_obj(40, 28)
+	tmp.add_obj(40, 28, "crab_pot", {"bait": true})      # sitting in the old pond
+	G.state.maps_dyn.homestead.soil = {GameMap.k(30, 15): {"w": 0, "crop": {"id": "radish", "g": 1, "regrown": false, "dead": false}}}
+	G.state.buildings = [{"kind": "coop", "x": 23, "y": 1, "w": 6, "h": 4, "door_x": 25, "door_y": 4, "door_open": false, "hay": 0, "feed": 0,
+		"warp": {"to": "coop", "tx": 6, "ty": 8, "dir": "up"}}]
+	G.state.flags.erase("_farm72")
+	var seeds: int = G.count_item("radish_seed")
+	G.build_persistent_maps()
+	m = G.maps.homestead
+	var found := {}
+	for kk in m.objects:
+		var o: Dictionary = m.objects[kk]
+		if o.type in ["chest", "workbench", "bucket_sprinkler"]: found[o.type] = o
+	var clear_of := func(o: Dictionary) -> bool:
+		return not FarmGrow.taken().any(func(r): return r.has_point(Vector2i(int(o.x), int(o.y))))
+	check("Old save: your chest, bench and sprinkler are moved, not lost", found.size() == 3 and found.values().all(clear_of))
+	check("Old save: the chest keeps what was in it", found.has("chest") and str(found.chest.get("items", [])).contains("33"))
+	check("Old save: crops on the new path come back as seeds", m.soil.is_empty() and G.count_item("radish_seed") == seeds + 1)
+	var b: Dictionary = G.state.buildings[0]
+	check("Old save: a coop in the way moves to the animal ground", MapBuilder.HOME_ANIMALS.encloses(Rect2i(int(b.x), int(b.y), int(b.w), int(b.h))) and m.structure_at(int(b.x) + 1, int(b.y) + int(b.h) - 1) != null)
+	check("Old save: the sedan is gone", not m.objects.values().any(func(o): return o.type == "car_wreck"))
+	var pots := m.objects.values().filter(func(o): return o.type == "crab_pot")
+	check("Old save: a crab pot from the old pond is in the new one", pots.size() == 1 and m.tile_at(int(pots[0].x), int(pots[0].y)) == "water")
+	check("Old save: you are told once", G.state.flags.has("farm_moved"))
+	terrain_on = false

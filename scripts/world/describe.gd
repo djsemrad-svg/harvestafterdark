@@ -7,6 +7,7 @@ extends RefCounted
 const LINES := {
 	# nature
 	"tree": ["An old oak. An axe would bring it down for wood.", "A broad-leafed tree. Good firewood, if you've an axe."],
+	"cave_pine": "An old pine, thick as a barrel. It grows right up against something in the cliff.",
 	"pine": "A pine, sticky with sap. An axe would bring it down for wood.",
 	"dead_tree": ["A dead tree, bark peeling off in strips.", "Bleached white and bare. Nothing has grown on it since the Fall.", "A dead tree. Someone hung something from it once and never came back."],
 	# Dec 6: Modern Zoo pieces (ZooDress)
@@ -182,6 +183,8 @@ const LINES := {
 }
 
 static func line(o: Dictionary, def: Dictionary) -> String:
+	if o.get("screened", false) and Game.map != null and MapBuilder.cave_screened(Game.map):
+		return "Branches, packed tight. Something dark sits behind them."
 	var own := str(o.get("text", ""))
 	if own != "": return own
 	var dt := str(def.get("text", ""))

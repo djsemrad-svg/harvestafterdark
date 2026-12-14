@@ -301,6 +301,9 @@ func _load(mode: String, slot_n: int) -> void:
 		render_title()
 	else:
 		toast("Welcome back. " + Game.date_label() + ".")
+		if Game.state.flags.has("farm_moved"):      # Dec 14: an older farm was moved onto the bigger one
+			say("", str(Game.state.flags.farm_moved))
+			Game.state.flags.erase("farm_moved")
 
 func _backup(mode: String, slot_n: int) -> void:
 	var path := Game.export_slot(mode, slot_n)

@@ -486,7 +486,7 @@ func hit_object(o: Dictionary, tool: String, power: float, tier: int) -> void:
 	tool_did = true
 	o.shake = 0.2
 	Sfx.play("chop" if tool == "axe" else "pick")
-	var woody: bool = o.type in ["tree", "pine", "stump", "big_stump"]
+	var woody: bool = o.type in ["tree", "pine", "stump", "big_stump", "cave_pine"]
 	burst(Vector2(int(o.x) * 16 + 8, int(o.y) * 16 + 8), Color("#8a6040" if woody else "#8a8a90"), 3)
 	if not woody and fx_on(): sparks(Vector2(int(o.x) * 16 + 8, int(o.y) * 16 + 6), 4)
 	if o.hp <= 0:

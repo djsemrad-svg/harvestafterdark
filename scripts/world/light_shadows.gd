@@ -6,7 +6,7 @@ extends RefCounted
 ## buildings still catch the light while what's behind them falls into shadow. Settings can turn it off
 ## ("light_shadows"); then no shapes are made and lights work as before.
 
-const TALL := ["tree", "pine", "boulder", "big_rock", "car_wreck", "bus_wreck", "van_wreck", "school_bus", "shipping_container", "fire_truck", "police_car", "big_stump"]
+const TALL := ["tree", "pine", "boulder", "big_rock", "car_wreck", "bus_wreck", "van_wreck", "school_bus", "shipping_container", "fire_truck", "police_car", "big_stump", "cave_pine"]
 
 ## Clears the old shapes and makes the new map's (m null: none).
 static func build(root: Node2D, m: GameMap) -> void:
@@ -38,7 +38,7 @@ static func build(root: Node2D, m: GameMap) -> void:
 		if not TALL.has(str(o.type)): continue
 		var ox: float = int(o.x) * 16.0
 		var oy: float = int(o.y) * 16.0
-		if o.type in ["tree", "pine"]:
+		if o.type in ["tree", "pine", "cave_pine"]:
 			polys.append(Rect2(ox + 3, oy + 8, 10, 6))
 		else:
 			polys.append(Rect2(ox + 2, oy + 6, int(o.get("w", 1)) * 16.0 - 4, int(o.get("h", 1)) * 16.0 - 8))

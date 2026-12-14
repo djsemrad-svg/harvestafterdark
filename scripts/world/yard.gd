@@ -18,11 +18,16 @@ extends RefCounted
 ##     the yard at night, the shed takes 72
 ##   3 (house level 3): a herringbone walkway, the bigger blue and white shed (96 slots)
 ## Pictures: tools/yard_art.py. What you place in the yard stays when it changes tier; the shed keeps what's in it.
+##
+## Dec 14 (Daniel: "the patio should be smaller and increase in scale by either a. house upgrades"): it starts 8 wide
+## and grows westward, 11 at house level 2 and 14 at level 3. The side by the house, the shed and the walkway stay put,
+## so nothing you placed ends up in the way. There is a gate on the house side too, with the lantern just outside it.
 
-const RECT := Rect2i(14, 9, 14, 8)
-const GATE := [12, 13]          # rows of the way in, on the west side
+const RECT := Rect2i(14, 9, 14, 8)      # the full size: the ground it may grow into
+const RECTS := [Rect2i(14, 9, 14, 8), Rect2i(20, 9, 8, 8), Rect2i(17, 9, 11, 8), Rect2i(14, 9, 14, 8)]      # by tier
+const GATE := [12, 13]          # rows of the two ways in
 const AISLE := [12, 13]         # the walkway across the middle
-const DIVIDERS := [19, 23]      # knee walls between the bays, top and bottom rows
+const DIVIDERS := [[], [], [23], [19, 23]]      # by tier: knee walls between the bays, top and bottom rows
 const SHED := Vector2i(24, 10)  # the shed's top-left tile (3 wide, 2 deep)
 const MATS := [["wood", 60], ["stone", 40], ["fiber", 15]]
 const OFFER_DAY := 8
@@ -36,6 +41,29 @@ static func tier() -> int:
 	if not built(): return 0
 	var hl := Game.house_level()
 	return 3 if hl >= 3 else (2 if hl >= 2 else 1)
+
+static func rect() -> Rect2i:
+	return RECTS[tier()]
+
+## Crops on ground the yard is about to cover are lifted and their seeds come back. Returns how many were lifted,
+## with the seeds that wouldn't fit in your pack put in `spill`.
+static func _lift_crops(m: GameMap, r: Rect2i, spill: Dictionary) -> int:
+	var back := {}
+	var n := 0
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			var kk := GameMap.k(x, y)
+			var s = m.soil.get(kk)
+			if s == null: continue
+			if s.get("crop") != null and not s.crop.get("dead", false):
+				var seed := seed_for(str(s.crop.id))
+				if seed != "": back[seed] = int(back.get(seed, 0)) + 1; n += 1
+			m.soil.erase(kk)
+			m.tov.erase(kk)
+	for id in back:
+		var left := Game.add_item(id, int(back[id]), {"silent": true})
+		if left > 0: spill[id] = left
+	return n
 
 static func register(d) -> void:
 	for p in ["tl", "t", "tr", "l", "r", "bl", "b", "br"]:
@@ -52,7 +80,7 @@ static func register(d) -> void:
 		"desc": "Jo can lay out a work yard beside your house: a fenced patio with bays for your benches and a shed for your things. Bring her 60 Wood, 40 Stone and 15 Fiber at Mercer Workshop.",
 		"reward": {"money": 100}})
 	d.shops.workshop.stock.insert(0, {"service": "yard", "name": "Lay out a work yard", "price": 0, "mats": MATS,
-		"desc": "Jo lays out a fenced work yard beside your farmhouse overnight: a gravel patio with bays for your benches, stone dividers and a storage shed. Needs 60 Wood, 40 Stone and 15 Fiber."})
+		"desc": "Jo lays out a small fenced work yard by your farmhouse overnight: a gravel patio for your benches and a storage shed. It grows as Hal upgrades the house. Needs 60 Wood, 40 Stone and 15 Fiber."})
 	d.npcs.jo.dialogue.generic.append("Benches out in the weather all spread over the grass? Bring me wood, stone and some fiber and I'll give you a proper yard.")
 
 ## Each load (after the terrain): the yard as it stands now
@@ -69,27 +97,10 @@ static func morning(rep: Dictionary) -> void:
 ## loose on the ground is cleared; what you placed stays where it is.
 static func build(rep: Dictionary) -> void:
 	var m: GameMap = Game.maps.homestead
-	var back := {}
-	for y in range(RECT.position.y, RECT.end.y):
-		for x in range(RECT.position.x, RECT.end.x):
-			var kk := GameMap.k(x, y)
-			var s = m.soil.get(kk)
-			if s != null:
-				if s.get("crop") != null and not s.crop.get("dead", false):
-					var seed := seed_for(str(s.crop.id))
-					if seed != "": back[seed] = int(back.get(seed, 0)) + 1
-				m.soil.erase(kk)
-	var spill := {}
-	for id in back:
-		var left := Game.add_item(id, int(back[id]), {"silent": true})
-		if left > 0: spill[id] = left
 	Game.state.flags.yard = true
 	Game.state.flags.erase("yard_pending")
-	apply(m)
-	var shed = m.get_obj(SHED.x, SHED.y)
-	for id in spill:      # no room in your pack: they wait in the shed
-		if shed != null and shed.get("items") is Array: shed.items.append({"id": id, "qty": int(spill[id])})
-	rep.lines.append("Jo laid out your work yard beside the house overnight: bays for your benches, a walkway down the middle and a shed for your things." + (" She lifted the seedlings that were in the way; the seeds are back in your pack." if not back.is_empty() else ""))
+	var lifted := apply(m)
+	rep.lines.append("Jo laid out your work yard by the house overnight: room for your benches, a walkway and a shed for your things. It will grow when Hal upgrades the house." + (" She lifted the seedlings that were in the way; the seeds are back in your pack." if lifted > 0 else ""))
 	Game.quest_event("yard", {"n": 1})
 
 static func seed_for(crop_id: String) -> String:
@@ -98,9 +109,9 @@ static func seed_for(crop_id: String) -> String:
 	return ""
 
 ## Put the yard down for the tier it's at: the floor, the fence, the dividers, the shed and the touches.
-static func apply(m: GameMap) -> void:
+static func apply(m: GameMap) -> int:
 	var t := tier()
-	if t == 0: return
+	if t == 0: return 0
 	var items: Array = []
 	for kk in m.objects.keys():
 		if not m.objects.has(kk): continue
@@ -108,10 +119,13 @@ static func apply(m: GameMap) -> void:
 		if str(o.type).begins_with("yd_"):
 			if o.type == "yd_shed" and o.get("items") is Array: items = o.items
 			m.remove_obj(int(o.x), int(o.y))
-	var x0 := RECT.position.x; var y0 := RECT.position.y; var x1 := RECT.end.x - 1; var y1 := RECT.end.y - 1
+	var spill := {}
+	var lifted := _lift_crops(m, rect(), spill)
+	var x0 := rect().position.x; var y0 := rect().position.y; var x1 := rect().end.x - 1; var y1 := rect().end.y - 1
 	for y in range(y0, y1 + 1):
 		for x in range(x0, x1 + 1):
-			var path := AISLE.has(y) and x < x1
+			if m.structure_at(x, y) != null: continue      # a building of yours got here first: it stays as it is
+			var path := AISLE.has(y)
 			m.set_tile(x, y, "%s%d" % ["ypath" if path else "yard", t])
 			m.soil.erase(GameMap.k(x, y))
 			m.tov.erase(GameMap.k(x, y))
@@ -123,15 +137,15 @@ static func apply(m: GameMap) -> void:
 		var w := int(extra.get("w", 1)); var h := int(extra.get("h", 1))
 		for dy in h:
 			for dx in w:
-				if m.get_obj(x + dx, y + dy) != null: return      # something of yours is there: it stays
+				if m.get_obj(x + dx, y + dy) != null or m.structure_at(x + dx, y + dy) != null: return      # yours: it stays
 		m.add_obj(x, y, type, extra)
 	for x in range(x0, x1 + 1):
 		put.call(x, y0, "yd_fence_" + ("tl" if x == x0 else ("tr" if x == x1 else "t")), {"v": v})
 		put.call(x, y1, "yd_fence_" + ("bl" if x == x0 else ("br" if x == x1 else "b")), {"v": v})
 	for y in range(y0 + 1, y1):
 		if not GATE.has(y): put.call(x0, y, "yd_fence_l", {"v": v})
-		put.call(x1, y, "yd_fence_r", {"v": v})
-	for dx in DIVIDERS:
+		if not GATE.has(y): put.call(x1, y, "yd_fence_r", {"v": v})      # Dec 14: a second gate, on the house side
+	for dx in DIVIDERS[t]:
 		for top in [y0 + 1, AISLE[1] + 1]:
 			put.call(dx, top, "yd_wall_top")
 			put.call(dx, top + 1, "yd_wall_bot")
@@ -140,4 +154,13 @@ static func apply(m: GameMap) -> void:
 	if shed != null and shed.type == "yd_shed":
 		shed["slots"] = SHED_SLOTS[t]
 		if not (shed.get("items") is Array): shed.items = []
-	put.call(x1 - 1, AISLE[0], "yd_lantern" if t == 1 else "yd_lamp")
+	put.call(x1 + 1, AISLE[0] - 1, "yd_lantern" if t == 1 else "yd_lamp")      # just outside the house gate, so no bay loses room
+	for y in GATE:      # a short dirt walk from the house gate to the front path
+		for x in range(x1 + 1, MapBuilder.HOME_HOUSE_DOOR.x):
+			if str(m.tile_at(x, y)) == "grass" and not m.soil.has(GameMap.k(x, y)):
+				m.set_tile(x, y, "dirt")
+				var o = m.get_obj(x, y)
+				if o != null and Terrain.NATURAL.has(str(o.type)): m.remove_obj(x, y)
+	if shed != null and shed.get("items") is Array:      # seeds with no room in your pack wait in the shed
+		for id in spill: shed.items.append({"id": id, "qty": int(spill[id])})
+	return lifted

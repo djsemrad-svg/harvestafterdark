@@ -2344,3 +2344,33 @@ Full tests 645/646 (the old "default is Clear" check; updated, run_modernui then
   (battery is looks only; it still needs a generator). Antenna mast and warning panel no longer used.
 - Checks: full run 653/653 before these three picture changes (the test program then crashed while closing);
   turretlook 7/7 after. Filmed in game. Pushed Dec 14.
+
+## Dec 14: bigger homestead (roadmap 10; pushed Dec 14)
+- Farm is 72 x 66 (was 50 x 38), grown east and south only, so old positions still mean the same tile.
+- Daniel: house and greenhouse swapped (house closer to town); sedan gone; old trailer between them as scenery for
+  now (LimeZu mobile home, tileset 24; rust and moss drawn in code). Later idea: repair it and hire a farm hand
+  (after roadmap 09).
+- Daniel: no assigned zones. Barns and crops go on any clear ground, near the house or far.
+- Daniel drew a swap: the first pond is now east of the house (49,13) and a grove stands where it was.
+- Clear garden east of the front path (x 33..40, y 10..16). Open south meadow. Second pond (64,52). Old orchard on a
+  raised terrace (4 fruit trees). Longer back cliff with the future cave mouth (LimeZu rock cave)
+  screened by pines.
+- Jo's work yard now starts 8 wide and grows west: 11 at house level 2, 14 at level 3. Second gate and a dirt walk on
+  the house side; lantern just outside it. Crops in the way of growth come back as seeds; your buildings stay.
+- Older saves: `scripts/world/farm_grow.gd` moves them once (flag `_farm72`): your objects step aside with their
+  contents, crops there become seeds, farm buildings in the way move south, crab pots follow the pond. Natural brush
+  and trees are removed where buildings, paths, pond and garden go. A note says so on load.
+- Daniel: more trees either side of the pond; the future cave is screened by five old pines (`cave_pine`, iron
+  axe, `HOME_CAVE_TREES`), not man-made barriers. Pond-side trees are ordinary trees (`HOME_POND_TREES`).
+- **Roadmap (add to 12, hidden farm cave):** the player's view of the cave must be completely blocked while the
+  pines still stand. Done this way: the cave is not drawn at all while all five stand, and appears when the first
+  one is felled (`MapBuilder.cave_screened`). Keep it that way when the cave gets built.
+- Tests: `--only=farmgrow`, `--only=yard`.
+- Full tests 674/675 (winter pond check still used the old spot; fixed, run_winter 8/8). Speed, cloud machine, game
+  code only, farm typical ms before / after: noon 12.1 / 12.8, night 12.8 / 13.7.
+
+### Dec 14: portraits zip (looked at only, nothing added)
+`Harvest-Afterdark-All-Portraits.zip` (Daniel's upload, not in the repo): 112 characters x 9 expressions, 24x24, side
+view facing left, PNG only, no license file, not known to be LimeZu. Names match the game's people; 32 are spare.
+Open points: walking sprites differ for several people; townsfolk looks are random per game; no blink frames; the
+game has no mood tags on lines; the player's own portrait is not covered.

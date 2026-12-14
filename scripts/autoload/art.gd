@@ -1210,6 +1210,9 @@ const PINE_KINDS := ["lzpine", "lzpine2", "lzpine3", "lzpine4", "lzpine5"]
 const MANY_LOOKS := {"sea_rock": 10, "dune_grass": 8, "big_sea_rock": 2, "sea_arch": 4, "twig": 12, "dead_tree": 8, "tavern_bar": 8, "rg_mush": 6, "supply_crate": 16}
 func obj_override(o: Dictionary, season: String) -> Dictionary:
 	var t: String = o.type
+	if t == "rock_cave" and o.get("screened", false) and Game.map != null and MapBuilder.cave_screened(Game.map):
+		return {"tex": cached("nothing", func(): return img(1, 1)), "ox": 0, "oy": 0}
+	if t == "cave_pine": t = "pine"      # Dec 14: the old pines in front of the farm's cave look like any big pine
 	var d: Dictionary = Data.obj_defs.get(t, {})
 	if d.get("barrier", false) and (o.get("broken", false) or o.get("open", false)):
 		return {}

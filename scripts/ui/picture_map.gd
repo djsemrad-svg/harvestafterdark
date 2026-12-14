@@ -9,7 +9,7 @@ const PAPER := Color("#e8d6a8")
 const TILE := {"grass": Color("#7fa25a"), "road": Color("#6b6660"), "pave": Color("#b9b1a0"), "water": Color("#5b8fae"),
 	"sand": Color("#d8c48a"), "dirt": Color("#9a7a52"), "bridge": Color("#8a6440"), "cliff": Color("#7d7468"),
 	"walltop": Color("#4a4038"), "wall": Color("#6a5a4a")}
-const TREES := ["tree", "pine", "tree2", "bush", "shrub", "big_tree"]
+const TREES := ["tree", "pine", "tree2", "bush", "shrub", "big_tree", "cave_pine"]
 ## Regions with no map yet: a terrain to paint them with.
 const PAINT := {"forest": "forest", "lakeside": "lake", "coast": "coast", "agricultural": "fields", "quarry": "rock", "mine": "rock"}
 

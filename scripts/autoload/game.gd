@@ -930,12 +930,12 @@ func build_persistent_maps() -> void:
 		"workshop": MapBuilder.room("workshop"),
 		"guild": MapBuilder.room("guild"),
 	}
-	var gh := {"kind": "greenhouse", "x": 26, "y": 3, "w": 7, "h": 6, "door_x": 29, "door_y": 8,
+	var gh := {"kind": "greenhouse", "x": 8, "y": 3, "w": 7, "h": 6, "door_x": MapBuilder.HOME_GREENHOUSE_DOOR.x, "door_y": MapBuilder.HOME_GREENHOUSE_DOOR.y,
 		"warp": {"to": "greenhouse", "tx": 7, "ty": 9, "dir": "up", "requires": "greenhouse"},
 		"locked_text": "The old greenhouse. Most of the glass is cracked and vines have taken the benches. Jo at Mercer Workshop could restore it."}
 	MapScale.fit_to_art(gh, 1)
 	maps.homestead.add_structure(gh)
-	maps["greenhouse"] = MapBuilder.room("greenhouse", ["homestead", 29, 9])
+	maps["greenhouse"] = MapBuilder.room("greenhouse", ["homestead", MapBuilder.HOME_GREENHOUSE_DOOR.x, MapBuilder.HOME_GREENHOUSE_DOOR.y + 1])
 	maps.merge(Districts.all_maps(int(state.seed)))
 	maps.merge(Halvorsen.all_maps(int(state.seed)))
 	maps.merge(Raiders.all_maps(int(state.seed)))
@@ -953,6 +953,9 @@ func build_persistent_maps() -> void:
 	MapScale.fix_arrivals(maps)
 	TownDress.home_rooms(maps)
 	_migrate_scale()
+	var old_farm: bool = state.maps_dyn.has("homestead") and state.maps_dyn.homestead.get("objects") is Dictionary
+	var grow: bool = old_farm and not state.flags.get("_farm72", false)
+	if grow: FarmGrow.move_buildings(maps.homestead, state.get("buildings", []))      # before their insides are made
 	for b in state.get("buildings", []):
 		maps.homestead.add_structure(b)
 		maps[b.kind] = Livestock.interior(b)
@@ -978,6 +981,8 @@ func build_persistent_maps() -> void:
 			Spacing.tidy(m)      # Dec 13: a new map: details spaced out, crates stored against something and given looks that fit
 			state.maps_dyn[id] = {"objects": m.objects, "soil": m.soil}
 		if m.layout != "": state.maps_dyn[id].layout = m.layout
+	if grow: FarmGrow.apply(maps.homestead, int(state.seed))      # Dec 14: an older farm moves onto the bigger one
+	state.flags["_farm72"] = true
 	_restore_dropped()
 	sync_gates()
 	Terrain.setup(maps)
@@ -1009,7 +1014,7 @@ func build_persistent_maps() -> void:
 			for y in range(st.y, st.y + st.h):
 				for x in range(st.x, st.x + st.w):
 					tiles.append(Vector2i(x, y))
-			for y in range(st.door_y + 1, st.door_y + 3):       # keep the doorstep clear too
+			for y in range(st.door_y + 1, st.door_y + (1 if st.get("no_doorstep", false) else 3)):       # keep the doorstep clear too
 				for x in range(st.door_x - 1, st.door_x + 2):
 					tiles.append(Vector2i(x, y))
 			for t in tiles:
@@ -4231,8 +4236,8 @@ func end_day(reason: String) -> void:
 		state.flags.erase("house_upgrade_to")
 		rebuild_house()
 		if Yard.built():
-			Yard.apply(maps.homestead)
-			if house_level() >= 2: rep.lines.append("Hal had wood and pavers to spare: your work yard got new paving, a white fence and %s." % ("a lamp post" if house_level() == 2 else "a bigger shed"))
+			var lifted := Yard.apply(maps.homestead)
+			if house_level() >= 2: rep.lines.append("Hal had wood and pavers to spare: your work yard is wider now, with new paving, a white fence and %s.%s" % ["a lamp post" if house_level() == 2 else "a bigger shed", " The seeds from crops that were in the way are back in your pack." if lifted > 0 else ""])
 		rep.lines.append(["", "Hal cleaned up the farmhouse overnight. It finally feels like a home.", "Hal opened up the farmhouse overnight: a long kitchen, a bedroom nook and a hearth.", "Hal finished the spare room and the cellar overnight. The ladder is in the spare room."][house_level()])
 	if state.flags.has("house_repair_to"):
 		state.flags.house_condition = int(state.flags.house_repair_to)

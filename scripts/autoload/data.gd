@@ -311,6 +311,7 @@ var skills := {
 var obj_defs := {
 	"tree": {"solid": true, "hp": 10, "tool": "axe", "min_tier": 0, "drops": [["wood", 5, 8]], "xp": ["foraging", 10], "becomes": "stump"},
 	"pine": {"solid": true, "hp": 11, "tool": "axe", "min_tier": 0, "drops": [["wood", 6, 9]], "xp": ["foraging", 10], "becomes": "stump"},
+	"cave_pine": {"solid": true, "hp": 16, "tool": "axe", "min_tier": 2, "becomes": "stump", "drops": [["wood", 8, 12], ["hardwood", 1, 2]], "xp": ["foraging", 20], "hint": "This old pine is too thick. An iron axe could bring it down."},
 	"stump": {"solid": true, "hp": 4, "tool": "axe", "min_tier": 0, "drops": [["wood", 2, 3]], "xp": ["foraging", 4]},
 	"big_stump": {"solid": true, "hp": 10, "tool": "axe", "min_tier": 1, "drops": [["wood", 10, 14]], "xp": ["foraging", 20], "hint": "This stump is too large. An upgraded axe could split it."},
 	"rock": {"solid": true, "hp": 3, "tool": "pickaxe", "min_tier": 0, "drops": [["stone", 1, 2]], "xp": ["mining", 3]},
@@ -481,6 +482,7 @@ const CONDITIONS := ["Ruined", "Abandoned", "Weathered", "Patched", "Maintained"
 ## condition: 0-4 (see CONDITIONS). boarded: closed up (business shut or chained).
 ## The farmhouse condition is stored in the save (flags.house_condition) and rises as you repair it.
 var buildings := {
+	"farm_trailer": {"roof": "#8a8a92", "roof2": "#6a6a72", "wall": "#b8b8b0", "trim": "#5a5a58", "windows": 2, "condition": 4, "door": "#8a6a3a", "curtain": "#c8c0a8"},
 	"farmhouse": {"roof": "#7a4a3a", "roof2": "#5e382c", "wall": "#a08c6c", "trim": "#5a4636", "condition": 1, "windows": 2, "door": "#4a6a8a", "curtain": "#e8d8a0"},
 	"store": {"roof": "#3f6f5a", "roof2": "#2f5546", "wall": "#cdb98c", "trim": "#6a5236", "sign": "BRENNAN'S", "awning": "#c0504d", "windows": 2, "condition": 4, "door": "#3f6f5a", "curtain": "#e8d8a0"},
 	"forge": {"roof": "#4a4a55", "roof2": "#36363f", "wall": "#8a7a6a", "trim": "#4a3a2a", "sign": "VARGA FORGE", "chimney": true, "windows": 1, "condition": 3},

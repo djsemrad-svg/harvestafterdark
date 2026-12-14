@@ -27,35 +27,96 @@ static func _open(m: GameMap, x: int, y: int, t := "grass") -> bool:
 	return not m.objects.has(GameMap.k(x, y)) and not m.is_clear(x, y) and m.tile_at(x, y) == t and not m.solid_mask[y * m.w + x]
 
 # ---------------------------------------------------------------- homestead
+# Dec 14 (Daniel: "swap the greenhouse and the farm house, so the house can be a slightly closer walk to town", a
+# trailer in the sedan's place, a patio and enough room for animal buildings): the farm is 72 x 66. Everything that
+# stood on the old 50 x 38 farm keeps its coordinates; the new land is to the east and the south.
+const HOME_OLD := Vector2i(50, 38)
+const HOME_SIZE := Vector2i(72, 66)
+const HOME_HOUSE_DOOR := Vector2i(30, 8)
+const HOME_GREENHOUSE_DOOR := Vector2i(11, 8)
+const HOME_BOX := Vector2i(33, 9)
+const HOME_PUMP := Vector2i(28, 9)
+# Nothing is zoned: you build and plant on any clear ground, near the house or far from it (Daniel, Dec 14: "not an
+# assigned goal, but a farm that give the player the choice"). The rects below only keep some of it open to start with.
+const HOME_ANIMALS := Rect2i(34, 42, 24, 19)      # where an older save's farm building goes if it has to move
+const HOME_POND := Vector2i(49, 13)      # Dec 14 (Daniel drew the swap): the first pond is up by the house...
+const HOME_POND_RECT := Rect2i(43, 9, 13, 8)
+const HOME_GROVE := Rect2i(34, 23, 13, 11)      # ...and the trees are where the pond was
+const HOME_CAVE := Vector2i(64, 9)      # the foot of the cliff where the cave will open one day
+const HOME_CAVE_TREES := [Vector2i(60, 10), Vector2i(62, 10), Vector2i(64, 10), Vector2i(66, 10), Vector2i(68, 10)]
+const HOME_POND_TREES := [[42, 10, "pine"], [41, 13, "tree"], [42, 16, "pine"], [57, 13, "pine"], [58, 16, "tree"], [56, 16, "pine"]]
+const HOME_GARDEN := Rect2i(33, 10, 8, 7)      # Dec 14 (Daniel: "tillable tiles closer to the house"): clear grass east of the front door
+## Where the paths run (tiles), for clearing and for moving old saves onto the new layout.
+const HOME_PATHS := [Rect2i(11, 9, 2, 10), Rect2i(30, 9, 2, 10), Rect2i(11, 18, 61, 3), Rect2i(51, 21, 2, 20), Rect2i(12, 39, 41, 2)]
+## The old orchard terrace's trees: column, row, fruit.
+const HOME_ORCHARD := [[57, 25, "apple"], [65, 25, "pear"], [57, 27, "cherry"], [65, 27, "peach"]]
+
+## True while every one of the old pines stands: the cave behind them isn't drawn at all, so nothing shows.
+static func cave_screened(m: GameMap) -> bool:
+	return HOME_CAVE_TREES.all(func(at):
+		var o = m.get_obj(at.x, at.y)
+		return o != null and str(o.type) == "cave_pine")
+
+static func farmhouse() -> Dictionary:
+	var fh := {"kind": "farmhouse", "x": 27, "y": 4, "w": 6, "h": 5, "door_x": HOME_HOUSE_DOOR.x, "door_y": HOME_HOUSE_DOOR.y,
+		"warp": {"to": "house", "tx": 6, "ty": 8, "dir": "up"}}
+	MapScale.fit_to_art(fh, 1)      # as big as its picture, standing on its door
+	return fh
+
+## The old trailer between the greenhouse and the house: scenery for now (someone may live in it later).
+static func farm_trailer() -> Dictionary:
+	var tr := {"kind": "farm_trailer", "x": 16, "y": 4, "w": 5, "h": 5, "door_x": 18, "door_y": 8, "no_doorstep": true,
+		"text": "An old trailer up on blocks, the door rusted shut. With enough work, someone could live in it."}
+	MapScale.fit_to_art(tr, 1)
+	return tr
+
 static func homestead(world_seed: int) -> GameMap:
-	var m := GameMap.new("homestead", 50, 38, "grass")
+	var m := GameMap.new("homestead", HOME_SIZE.x, HOME_SIZE.y, "grass")
 	m.outdoor = true; m.farmable = true; m.placeable = true; m.fish_zone = "pond"
 	var r := _rng(world_seed ^ 0x51ed)
-	m.fill(11, 9, 2, 10, "dirt")
-	m.fill(11, 18, 39, 3, "dirt")
-	m.ellipse(40, 28, 6.4, 4.6, "sand")
-	m.ellipse(40, 28, 5.2, 3.6, "water")
-	var fh := {"kind": "farmhouse", "x": 8, "y": 4, "w": 6, "h": 5, "door_x": 11, "door_y": 8, "warp": {"to": "house", "tx": 6, "ty": 8, "dir": "up"}}
-	MapScale.fit_to_art(fh, 1)      # as big as its picture, standing on its door
-	m.add_structure(fh)
-	m.warps.append({"x": 49, "y": 18, "w": 1, "h": 3, "to": "town", "tx": 1, "ty": 19, "dir": "right"})
-	m.add_obj(int(fh.x) + int(fh.w) + 1, 8, "shipping_box", {"w": 2})      # Dec 8: LimeZu's crate, two tiles wide
-	m.add_obj(6, 9, "pump")
-	m.add_obj(21, 5, "car_wreck", {"w": 4, "h": 2})
-	m.add_obj(46, 17, "sign", {"text": "$PROPERTY"})
-	m.add_obj(30, 12, "big_stump")
+	for p in HOME_PATHS:
+		m.fill(p.position.x, p.position.y, p.size.x, p.size.y, "dirt")
+	m.ellipse(HOME_POND.x, HOME_POND.y, 6.0, 3.8, "sand")
+	m.ellipse(HOME_POND.x, HOME_POND.y, 4.8, 2.7, "water")
+	m.ellipse(64, 52, 6.4, 4.8, "sand")      # the second fishing pond, past the animal ground
+	m.ellipse(64, 52, 5.0, 3.6, "water")
+	m.add_structure(farmhouse())
+	m.add_structure(farm_trailer())
+	m.warps.append({"x": 71, "y": 18, "w": 1, "h": 3, "to": "town", "tx": 1, "ty": 19, "dir": "right"})
+	m.add_obj(HOME_BOX.x, HOME_BOX.y, "shipping_box", {"w": 2})      # Dec 8: LimeZu's crate, two tiles wide
+	m.add_obj(HOME_PUMP.x, HOME_PUMP.y, "pump")
+	m.add_obj(68, 17, "sign", {"text": "$PROPERTY"})
+	m.add_obj(27, 23, "big_stump")
 	m.add_obj(19, 27, "boulder"); m.add_obj(33, 24, "boulder")
-	m.clear.append_array([Rect2i(4, 8, 13, 4), Rect2i(10, 8, 4, 13), Rect2i(10, 17, 40, 5), Rect2i(33, 22, 15, 12), Rect2i(21, 4, 4, 3)])
-	_border(m, r, [Rect2i(49, 18, 1, 3)])
+	# the mouth of the future cave in the cliff (LimeZu's rock cave), hidden behind old pines that take an iron axe
+	m.add_obj(HOME_CAVE.x - 4, HOME_CAVE.y - 2, "rock_cave", {"w": 8, "h": 3, "v": 0, "screened": true,
+		"text": "A cave mouth in the back cliff. Cold air comes out of it."})
+	for i in HOME_CAVE_TREES.size():
+		var at: Vector2i = HOME_CAVE_TREES[i]
+		m.add_obj(at.x, at.y, "cave_pine", {"tk": 1 + i % 2})
+	for t in HOME_POND_TREES:      # a few either side of the pond ("keep": the cliff's brush clearing leaves them)
+		m.add_obj(int(t[0]), int(t[1]), str(t[2]), {"keep": true})
+	for t in HOME_ORCHARD:
+		m.add_obj(int(t[0]), int(t[1]), "fruit_tree", {"fruit": t[2], "age": 60, "planted": 1, "fruit_n": 0})
+	m.clear.append_array([Rect2i(7, 2, 9, 11), Rect2i(10, 8, 4, 13), Rect2i(29, 8, 4, 13), Rect2i(26, 9, 11, 3), Rect2i(10, 17, 62, 5),
+		HOME_GARDEN, HOME_POND_RECT, Rect2i(50, 21, 4, 20), Rect2i(10, 38, 44, 4), Rect2i(56, 45, 16, 14), Rect2i(58, 9, 12, 8)])
+	# (nothing kept clear where the two hills go up: Terrain would refuse them)
+	_border(m, r, [Rect2i(71, 18, 1, 3)])
 	for y in range(1, m.h - 1):
 		for x in range(1, m.w - 1):
-			if not _open(m, x, y):
+			if not _open(m, x, y) or Rect2i(54, 23, 15, 11).has_point(Vector2i(x, y)):      # the orchard keeps its own trees
 				continue
-			var forest := (x <= 6 and y >= 11) or (x >= 37 and y <= 15) or y >= 33 or y <= 2
+			var forest := y <= 2 or y >= 62 or (x <= 6 and y >= 11 and y < 38) or (x <= 3 and y >= 38) or (x >= 37 and y <= 7) \
+				or HOME_GROVE.has_point(Vector2i(x, y)) or (x >= 57 and y >= 34 and y <= 41) or (x >= 69 and y >= 22)
 			var v := r.randf()
 			if forest:
 				if v < 0.42: m.add_obj(x, y, "pine" if r.randf() < 0.4 else "tree")
 				elif v < 0.5: m.add_obj(x, y, "weeds")
+				continue
+			if y >= 38:      # the south meadow: only a light scatter, and no trees, so it's quick to clear
+				if v < 0.05: m.add_obj(x, y, "weeds")
+				elif v < 0.07: m.add_obj(x, y, "rock")
+				elif v < 0.08: m.add_obj(x, y, "twig")
 				continue
 			if v < 0.15: m.add_obj(x, y, "weeds")
 			elif v < 0.23: m.add_obj(x, y, "rock")
@@ -115,7 +176,7 @@ static func house(level := 0) -> GameMap:
 	m.set_tile(door, sz.y - 1, m.tile_at(door, sz.y - 2))
 	m.placeable = true
 	m.dressed = true
-	m.warps.append({"x": door, "y": sz.y - 1, "w": 1, "h": 1, "to": "homestead", "tx": 11, "ty": 9, "dir": "down", "door": true})
+	m.warps.append({"x": door, "y": sz.y - 1, "w": 1, "h": 1, "to": "homestead", "tx": HOME_HOUSE_DOOR.x, "ty": HOME_HOUSE_DOOR.y + 1, "dir": "down", "door": true})
 	var run := func(x0: int, pieces: Array) -> void:
 		# a kitchen counter run against the back wall: "c0".."c3" counter pieces, "s" the two sink halves, "stove", "fridge"
 		var x := x0
@@ -387,7 +448,7 @@ static func town(world_seed: int) -> GameMap:
 	m.add_structure({"kind": "workshop", "x": 45, "y": 10, "w": 7, "h": 5, "door_x": 48, "door_y": 14, "warp": {"to": "workshop", "tx": 6, "ty": 9, "dir": "up", "shop": "workshop"}})
 	m.add_structure({"kind": "guild", "x": 9, "y": 24, "w": 7, "h": 5, "door_x": 12, "door_y": 28, "warp": {"to": "guild", "tx": 6, "ty": 9, "dir": "up", "shop": "guild"}})
 	m.add_structure({"kind": "ruin", "x": 45, "y": 3, "w": 7, "h": 5, "door_x": 48, "door_y": 7, "text": "A collapsed house. Too dangerous to enter."})
-	m.warps.append({"x": 0, "y": 18, "w": 1, "h": 3, "to": "homestead", "tx": 48, "ty": 19, "dir": "left"})
+	m.warps.append({"x": 0, "y": 18, "w": 1, "h": 3, "to": "homestead", "tx": HOME_SIZE.x - 2, "ty": 19, "dir": "left"})
 	m.warps.append({"x": 27, "y": 0, "w": 3, "h": 1, "to": "mountain", "tx": 19, "ty": 30, "dir": "up"})
 	# barricades where roads enter town (west from the homestead, north from the ridge)
 	for y in [15, 16, 17]: m.add_obj(1, y, "sandbags")

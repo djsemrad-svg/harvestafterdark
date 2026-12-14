@@ -55,7 +55,7 @@ const FIXED := {"highlands": [      # Dec 13 (Daniel: "wide, in some cases whole
 		[14, 5, 28, 13, "stone", "", "face", 4, 30, true], [69, 5, 26, 26, "earth", "", "face", 2, 78, true]],
 		"town": [[6, 74, 12, 3, "stone", "steps"], [24, 74, 12, 3, "stone", "steps"], [39, 74, 10, 3, "stone", "steps"]],      # east of the bridge is the refugee camp
 	"riverside": [[2, 1, 16, 5, "turf"], [25, 1, 17, 5, "turf"]],      # the Row's garden terraces, either side of the path down
-	"homestead": [[36, 0, 14, 7, "earth", "steps", "face"]]}      # (woods kept on top, only the face and its foot cleared)      # Dec 13: the back of the farm rises to the north-east      # the Row's garden terraces, either side of the path down
+	"homestead": [[38, 0, 34, 7, "earth", "steps", "face", 1, 55], [55, 24, 13, 6, "earth", "steps", "face", 1, 59]]}      # (woods kept on top, only the face and its foot cleared)      # Dec 13: the back of the farm rises to the north-east      # the Row's garden terraces, either side of the path down
 ## How often the way up is a steep trail instead of steps, and how often a cliff gets a waterfall (one per map)
 const TRAIL := {"earth": 0.5, "turf": 0.5, "stone": 0.2, "boulder": 0.0}
 const FALL_CHANCE := 0.9      # Dec 7: was 0.65 (Daniel wants waterfalls); new maps only, old worlds keep their land
@@ -172,7 +172,9 @@ static func apply(m: GameMap, r: Dictionary) -> void:
 	var f: int = FACE[st]
 	var sx := int(r.stairs)
 	m.rises.append(r)
-	if str(r.get("clear", "")) == "face":      # hand-placed in the woods: only the face, its foot and the row above
+	if m.id == "homestead" and r.get("cleared", false):
+		pass      # Dec 14: the farm's brush is cleared once; trees you plant there afterwards stay
+	elif str(r.get("clear", "")) == "face":      # hand-placed in the woods: only the face, its foot and the row above
 		for y in range(y1 - 1, y1 + f + 5):
 			for x in range(x0 - 1, x1 + 2):
 				_clear_natural(m, x, y)
@@ -180,6 +182,7 @@ static func apply(m: GameMap, r: Dictionary) -> void:
 		for y in range(y0, y1 + f + 3):
 			for x in range(x0 - 1, x1 + 2):
 				_clear_natural(m, x, y)
+	if m.id == "homestead": r["cleared"] = true
 	for y in range(y0, y1 + 1):
 		for x in range(x0, x1 + 1):
 			m.height[y * m.w + x] = lv
@@ -403,7 +406,7 @@ static func _ov(m: GameMap, x: int, y: int, path: String) -> void:
 
 static func _clear_natural(m: GameMap, x: int, y: int) -> void:
 	var o = m.get_obj(x, y)
-	if o != null and NATURAL.has(str(o.type)):
+	if o != null and NATURAL.has(str(o.type)) and not o.get("keep", false):
 		m.remove_obj(int(o.x), int(o.y))
 
 # ================================================================ planning
@@ -665,7 +668,7 @@ static func _try2(m: GameMap, c: Dictionary, r: RandomNumberGenerator, reach0: D
 				var o = m.get_obj(x, y)
 				# big rocks and stumps may sit up on top, well in from the edges (you climb up to clear them)
 				var on_top: bool = x >= x0 + 1 and x <= x1 - 2 and y >= y0 + 1 and y <= y1 - 2
-				if o != null and not NATURAL.has(str(o.type)) and not (on_top and str(o.type) in ["boulder", "big_stump"]): return _no("obj:" + str(o.type))
+				if o != null and not NATURAL.has(str(o.type)) and not (on_top and str(o.type) in ["boulder", "big_stump", "fruit_tree"]) and str(o.type) != "rock_cave": return _no("obj:" + str(o.type))
 			elif m.structure_at(x, y) != null:
 				return _no("near structure")
 	for stc in ([] if c.get("keep", false) else m.structures):      # Dec 12: never over the ground in front of a door (the Riverlands cabin's deck steps)
