@@ -7,9 +7,9 @@ const FRAMES := 900          # measured frames in one pass
 const SPEED := 1.6           # pixels the route moves each frame, so every computer sees the same views
 const PLACES := [
 	# name, map, time, the route's corners in tiles
-	["Farm, noon", "homestead", 720, [[14, 10], [36, 10], [36, 28], [14, 28]]],
+	["Big farm, noon", "homestead", 720, [[14, 14], [58, 14], [58, 52], [14, 52]]],
 	["Town, noon", "town", 720, [[34, 30], [74, 30], [74, 50], [34, 50]]],
-	["Farm, night", "homestead", 1290, [[14, 10], [36, 10], [36, 28], [14, 28]]],
+	["Big farm, night", "homestead", 1290, [[14, 14], [58, 14], [58, 52], [14, 52]]],
 	["Town, night", "town", 1290, [[34, 30], [74, 30], [74, 50], [34, 50]]],
 ]
 ## Prof's sections, grouped into plain words
@@ -50,6 +50,15 @@ func _ready() -> void:
 			note.text = "Measuring: %s (%d of %d). Please don't touch anything." % [p[0], round_ + 1, passes]
 			if not samples.has(p[0]): samples[p[0]] = []
 			await run(p, samples[p[0]], vp, n_frames)
+	# Dec 14: your own farm too, from a COPY of your newest save (your real save is only read, never written)
+	var mine := newest_save()
+	if not mine.is_empty() and Game.load_game(mine.mode, mine.slot) == "":
+		Game.settings.pause_on_blur = false
+		for p in [["Your farm, noon", "homestead", 720, PLACES[0][3]], ["Your farm, night", "homestead", 1290, PLACES[0][3]]]:
+			if only != "" and not only in str(p[0]): continue
+			note.text = "Measuring: %s. Please don't touch anything." % p[0]
+			samples[p[0]] = []
+			await run(p, samples[p[0]], vp, n_frames * passes)
 	Prof.on = false
 	var text := report(samples, passes)
 	print(text)
@@ -70,6 +79,23 @@ func _ready() -> void:
 	note.get_parent().move_child(bg, 0)
 	if DisplayServer.get_name() == "headless" or OS.get_environment("LAG_QUIT") != "":
 		get_tree().quit()
+
+## Copy the most recently played save into the test folder. Returns its mode and slot, or nothing.
+func newest_save() -> Dictionary:
+	var best := ""
+	var when := 0
+	for f in DirAccess.get_files_at("user://saves/"):
+		var parts := f.trim_suffix(".json").split("_")
+		if not f.ends_with(".json") or parts.size() != 2 or not parts[1].is_valid_int(): continue
+		var t := FileAccess.get_modified_time("user://saves/" + f)
+		if t > when:
+			when = t
+			best = f
+	if best == "": return {}
+	DirAccess.make_dir_recursive_absolute(Game.SAVE_DIR)
+	if DirAccess.copy_absolute("user://saves/" + best, Game.SAVE_DIR + best) != OK: return {}
+	var p := best.trim_suffix(".json").split("_")
+	return {"mode": p[0], "slot": int(p[1])}
 
 func frames(n: int) -> void:
 	for i in n: await get_tree().process_frame
