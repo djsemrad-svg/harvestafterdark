@@ -4986,6 +4986,22 @@ func run_highlands() -> void:
 	check("Frostback Highlands (Dec 13): the army outpost is fenced in (%d garrison, %d soldiers) and sealed until its gate opens; open, the armory and its crates can be reached; the garrison wakes then, tougher than usual; the armory holds military loot" % [garr.size(), soldiers],
 		gates.size() == 2 and shut_out and inside.is_empty() and door_ok and garr.size() >= 14 and soldiers >= 6 and asleep and awake and tough and (loot_tags.has("military") or loot_tags.size() > 0),
 		"gates=%d shut=%s inside=%s door=%s garr=%d asleep=%s awake=%s tough=%s tags=%s" % [gates.size(), shut_out, inside, door_ok, garr.size(), asleep, awake, tough, loot_tags.slice(0, 4)])
+	# Dec 13 (Daniel): ground details keep their distance; a crate out in the open stands against something; crates look like what's in them
+	var crowd := 0
+	var detail := []
+	var strays := 0
+	var bad_look := 0
+	for kk in m.objects:
+		var o: Dictionary = m.objects[kk]
+		if str(o.type) in Spacing.DETAIL and (str(o.type) != "rock" or str(o.get("palette", "field")) == "field"): detail.append(Vector2i(int(o.x), int(o.y)))
+		if str(o.type) == "supply_crate":
+			if not o.get("inside", false) and (not o.has("wv") or int(o.wv) < 0 or int(o.wv) >= Spacing.LOOKS): bad_look += 1
+			if not o.get("inside", false) and not Spacing._anchored(m, Vector2i(int(o.x), int(o.y))): strays += 1
+	for a in detail:
+		for b in detail:
+			if a != b and maxi(absi(a.x - b.x), absi(a.y - b.y)) <= 1 and not Spacing._hugs(m, a) and not Spacing._hugs(m, b): crowd += 1
+	check("Frostback Highlands (Dec 13): rocks, sticks and pebbles don't touch each other (%d details), at most 4 crates stand loose in the open (%d), and every crate has a look from what's inside" % [detail.size(), strays],
+		crowd == 0 and strays <= 4 and bad_look == 0, "crowd=%d strays=%d bad_look=%d" % [crowd, strays, bad_look])
 	# Dec 13 (Daniel: waterfalls fit the tiers): a lake on a high tier spills down the face into a big pool on the tier below
 	var spills := 0
 	var water_seen := 0

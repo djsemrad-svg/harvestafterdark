@@ -975,6 +975,7 @@ func build_persistent_maps() -> void:
 			m.soil = state.maps_dyn[id].soil
 			_reconcile(m, anchors)
 		else:
+			Spacing.tidy(m)      # Dec 13: a new map: details spaced out, crates stored against something and given looks that fit
 			state.maps_dyn[id] = {"objects": m.objects, "soil": m.soil}
 		if m.layout != "": state.maps_dyn[id].layout = m.layout
 	_restore_dropped()
@@ -990,6 +991,7 @@ func build_persistent_maps() -> void:
 	Climate.dress(maps)         # Dec 13: what grows only at the north or south end (once per world): Modern Zoo pieces about the world (needs the terrain)
 	Coast.dress_dec12(maps)     # Dec 12: more LimeZu sea rocks, arches, bobbing buoys and dune plants
 	TallGrass.setup(maps)       # Dec 7: tall grass in the wild places
+	Spacing.tidy_details(maps)  # Dec 13: once per world, rocks, sticks, pebbles and flowers kept apart
 	Festivals.setup(maps)
 	Refugees.setup(maps)
 	Relics.migrate()

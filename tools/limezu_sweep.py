@@ -220,6 +220,15 @@ def build(packs, art):
     for v, k in enumerate([1, 2, 1, 2]):
         trimmed(load("ME_Singles_Camping_16x16_Benched_Table_%d" % k)).save(os.path.join(out, "picnic_table_%d.png" % v)); n += 1
     trimmed(load("ME_Singles_School_16x16_Basketball_Net_1")).save(os.path.join(out, "basketball_net.png")); n += 1
+    # supply crates: 16 looks (Spacing.look picks by what's inside): 0-3 army boxes, 4-6 tool boxes, 7-9 first aid, 10-15 crates, boxes, packs
+    ML = "23_MIlitary_Base_16x16_Military_Tent_"
+    crate_src = [ML + "Box_Small_7", ML + "Box_Small_8", ML + "Box_Small_6", "ME_Singles_Camping_16x16_Pier_Crates_3",
+                 "ME_Singles_Worksite_16x16_Tool_Box_1", "ME_Singles_Worksite_16x16_Tool_Box_2", "ME_Singles_Worksite_16x16_Tool_Box_3",
+                 ML + "First_Aid_Kit_Green", ML + "First_Aid_Kit_Red", ML + "First_Aid_Kit_Dark_Green",
+                 "ME_Singles_Camping_16x16_Pier_Crates_1", "ME_Singles_Camping_16x16_Pier_Crates_2", "ME_Singles_City_Props_16x16_Box_Trash_1",
+                 "ME_Singles_City_Props_16x16_Box_Trash_2", "ME_Singles_Camping_16x16_Backpack_1", "ME_Singles_Camping_16x16_Backpack_3"]
+    for v, nm in enumerate(crate_src):
+        trimmed(load(nm)).save(os.path.join(out, "supply_crate_%d.png" % v)); n += 1
     # LimeZu's own now: tell the recolour tool to leave them be, and take them off its list of converted pictures
     written = sorted("objects/" + f for f in os.listdir(out) if f.endswith(".png") and os.path.getmtime(os.path.join(out, f)) >= START - 1)
     import json
