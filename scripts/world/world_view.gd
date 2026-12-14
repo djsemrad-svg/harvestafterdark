@@ -718,8 +718,7 @@ func _grass_detail_tex(m: GameMap, x: int, y: int, season: String, edge_pic: Tex
 	if not any_s and not any_b:
 		_gdet[kk] = null
 		return null
-	var dirt: Image = Art.get_tile("sand" if m.id == Coast.OUT.id else "dirt", season, int(Art.hash2(x, y, 6) * 997.0) % 4, 0).get_image()
-	dirt.convert(Image.FORMAT_RGBA8)
+	var dirt: Image = GroundSheet.image_of(Art.get_tile("sand" if m.id == Coast.OUT.id else "dirt", season, int(Art.hash2(x, y, 6) * 997.0) % 4, 0))
 	var snow := season == "winter"
 	var out := Image.create(16, 16, false, Image.FORMAT_RGBA8)
 	var B := PackedFloat32Array(); B.resize(18 * 18)       # the bare field with a 1-pixel margin, for the rim
@@ -747,12 +746,11 @@ func _grass_detail_tex(m: GameMap, x: int, y: int, season: String, edge_pic: Tex
 			elif sv < 0.26: out.set_pixel(px, py, Color(0.9, 1.0, 0.55, 0.11) if not snow else Color(1, 1, 1, 0.12))
 			elif sv < 0.29: out.set_pixel(px, py, Color(0.9, 1.0, 0.55, 0.055) if not snow else Color(1, 1, 1, 0.06))
 	if edge_pic != null:
-		var ei: Image = edge_pic.get_image(); var gi: Image = grass_pic.get_image()
-		ei.convert(Image.FORMAT_RGBA8); gi.convert(Image.FORMAT_RGBA8)
+		var ei: Image = GroundSheet.image_of(edge_pic); var gi: Image = GroundSheet.image_of(grass_pic)
 		for py in 16:
 			for px in 16:
 				if not ei.get_pixel(px, py).is_equal_approx(gi.get_pixel(px, py)): out.set_pixel(px, py, Color(0, 0, 0, 0))
-	var tex := ImageTexture.create_from_image(out)
+	var tex := GroundSheet.keep(out)
 	_gdet[kk] = tex
 	return tex
 
@@ -957,7 +955,7 @@ func _farm_tool_strip(anim: String, tier: int) -> Texture2D:
 	var tex: Texture2D = Art.override("characters/farm/tool_%s.png" % anim)
 	# Dec 12: basic axe, pickaxe and hoe have stone heads, so tier 0 takes the stone colour too (not the can or shovel)
 	if tex != null and (tier > 0 or anim in ["chop", "pickaxe", "hoe"]):
-		var im: Image = tex.get_image().duplicate()
+		var im: Image = GroundSheet.image_of(tex).duplicate()
 		if im.is_compressed(): im.decompress()
 		im.convert(Image.FORMAT_RGBA8)
 		var tc := Color(Data.tool_tiers[clampi(tier, 0, 5)].color)
@@ -967,7 +965,7 @@ func _farm_tool_strip(anim: String, tier: int) -> Texture2D:
 				if c.a > 0 and c.s < 0.22 and c.v > 0.3 and c.v < 0.9:
 					var k := c.v / 0.75
 					im.set_pixel(xx, yy, Color(minf(1.0, tc.r * k), minf(1.0, tc.g * k), minf(1.0, tc.b * k), c.a))
-		tex = ImageTexture.create_from_image(im)
+		tex = GroundSheet.keep(im)
 	_farm_tool_tex[key] = tex
 	return tex
 

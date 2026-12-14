@@ -334,7 +334,7 @@ func dirt_tile(pattern: int, fill: String, base_type: String, season: String, v:
 				elif dist == 3 and not sand:
 					c = Color(c.r * 0.93, c.g * 0.9, c.b * 0.88)
 				out.set_pixel(px, py, c)
-		return ImageTexture.create_from_image(out)).call()
+		return preload("res://scripts/world/ground_sheet.gd").keep(out)).call()
 
 ## Dec 12, 14:21 (Daniel: "the grass looks pretty uniform everywhere. I love the patches of sand/dirt"): soft darker
 ## and lighter patches over the grass and the odd rounded patch of bare ground, laid over one grass tile. shade and

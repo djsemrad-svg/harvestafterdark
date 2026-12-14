@@ -84,6 +84,34 @@ func _nearest(s: Dictionary, cols: int, rows: int, mid: Vector2) -> int:
 			best = c
 	return best
 
+## Dec 14 (Daniel's big farm lag): asking a picture for its pixels means fetching them back from the graphics card,
+## which is slow on his computer, and the same few pictures were asked for thousands of times. Each is fetched once.
+static var _images := {}      # texture -> its pixels, ready to stack
+
+static func _remember(t: Texture2D, im: Image) -> void:
+	if _images.size() >= 20000: _images.clear()
+	_images[t] = im
+
+## Make a ground picture and keep its pixels, so they never have to be fetched back.
+static func keep(im: Image) -> ImageTexture:
+	var t := ImageTexture.create_from_image(im)
+	if im.get_format() == Image.FORMAT_RGBA8: _remember(t, im)
+	return t
+
+static func image_of(t: Texture2D) -> Image:
+	var im = _images.get(t)
+	if im != null: return im
+	if t is AtlasTexture and t.atlas != null and t.margin == Rect2():
+		im = image_of(t.atlas).get_region(Rect2i(t.region))
+	else:
+		im = t.get_image()
+		if im.is_compressed() or im.get_format() != Image.FORMAT_RGBA8:
+			im = im.duplicate()
+			if im.is_compressed(): im.decompress()
+			im.convert(Image.FORMAT_RGBA8)
+	_remember(t, im)
+	return im
+
 func _add(view: Node, m: GameMap, season: String, x: int, y: int, i: int) -> void:
 	if not m.in_bounds(x, y): return
 	var t := m.tile_at(x, y)
@@ -92,13 +120,7 @@ func _add(view: Node, m: GameMap, season: String, x: int, y: int, i: int) -> voi
 	layers.append_array(view._ground_extras(m, t, x, y, season))
 	var at := Vector2i((i % CHUNK) * 16, int(i / CHUNK) * 16)
 	for n in layers.size():
-		var im: Image = (layers[n] as Texture2D).get_image()
-		if im.is_compressed():
-			im = im.duplicate()
-			im.decompress()
-		if im.get_format() != Image.FORMAT_RGBA8:
-			im = im.duplicate()
-			im.convert(Image.FORMAT_RGBA8)
+		var im := image_of(layers[n] as Texture2D)
 		if im.get_width() != 16 or im.get_height() != 16: return      # an odd-sized picture: draw it the old way
 		if n == 0: _work.img.blit_rect(im, Rect2i(0, 0, 16, 16), at)
 		else: _work.img.blend_rect(im, Rect2i(0, 0, 16, 16), at)

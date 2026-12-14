@@ -12,6 +12,7 @@ class_name StreetLook
 ## - LimeZu manhole covers down the lanes (steaming in winter) and storm drains in the gutters.
 ## Pictures only. Each map's tile classes are worked out once (and again when a tile changes).
 
+const GroundSheet = preload("res://scripts/world/ground_sheet.gd")
 static var enabled := true
 static var _m: GameMap = null
 static var _rev := -1
@@ -92,7 +93,7 @@ static func overlay(m: GameMap, x: int, y: int, season: String, v: int) -> Textu
 		"p": im = _pave(c, season, v % 4, int(Art.hash2(x, y, 71) * 4))
 		"g": im = _grass(c, season)
 		_: im = _road(c, season, x, y)
-	var tex: Texture2D = ImageTexture.create_from_image(im) if im != null else null
+	var tex: Texture2D = GroundSheet.keep(im) if im != null else null
 	if _pics.size() > 3000: _pics.clear()
 	_pics[key] = tex
 	return tex
@@ -112,7 +113,7 @@ static func _pave(c: Array, season: String, v: int, hv: int) -> Image:
 	var winter := season == "winter"
 	# winter first: snow in the joints between the cobbles, thicker toward the edges, the middle shovelled
 	if winter:
-		var base: Image = Art.get_tile("pave", season, v, 0).get_image()
+		var base: Image = GroundSheet.image_of(Art.get_tile("pave", season, v, 0)).duplicate()
 		base.convert(Image.FORMAT_RGBA8)
 		var lum := 0.0
 		for py in 16:
@@ -358,6 +359,6 @@ static func sand_snow(m: GameMap, x: int, y: int) -> Texture2D:
 			if m.id != "coast": p += 0.32 - Climate.lat(m) * 0.2
 			if p > 0.46: _blend(im, px, py, SNOW.darkened(0.05 * _vn(wx, wy, 4.0, 91)), clampf((p - 0.46) * 2.6, 0.0, 0.92))
 			elif Art.hash2(wx, wy, 92) < 0.06: _blend(im, px, py, SNOW, 0.6)      # loose flakes caught in the sand
-	var tex := ImageTexture.create_from_image(im)
+	var tex := GroundSheet.keep(im)
 	_pics[key] = tex
 	return tex
