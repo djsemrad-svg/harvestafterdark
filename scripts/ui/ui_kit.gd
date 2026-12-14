@@ -454,9 +454,9 @@ static func button(text: String, cb: Callable, kind := "", min_w := 0.0) -> Butt
 	return b
 
 ## A conversation portrait that blinks now and then (Portrait Generator heads only).
-static func blinking(look: Dictionary, px: int) -> TextureRect:
-	var t := icon(Art.get_portrait(look), px)
-	if MiChars.pg_available() and not look.get("infected", false):
+static func blinking(look: Dictionary, px: int, mood := "neutral") -> TextureRect:
+	var t := icon(Art.get_portrait(look, 0, mood), px)
+	if MiChars.pg_available() and not look.get("infected", false) and not look.has("face_id"):
 		var open_tex := Art.get_portrait(look)
 		var shut := Art.get_portrait(look, 2)
 		var tw := t.create_tween().set_loops()

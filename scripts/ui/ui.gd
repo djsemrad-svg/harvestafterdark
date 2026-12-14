@@ -1417,7 +1417,7 @@ func _ov_dialogue() -> Control:
 		var pv2 := K.vbox(1)
 		var frame2 := PanelContainer.new()
 		frame2.add_theme_stylebox_override("panel", K.tsb("portrait", 5, 2) if K.textured else K.sb(Color("#8fbf70"), K.WOOD_DARK, 2, 2, K.OUTLINE, 1, 1))
-		var pi2 := K.blinking(spk.look, 48 if MiChars.pg_available() else 40)
+		var pi2 := K.blinking(spk.look, 48 if MiChars.pg_available() else 40, Faces.mood_for(str(overlay.lines[overlay.idx])))
 		if not MiChars.pg_available(): pi2.custom_minimum_size = Vector2(44, 38)
 		frame2.add_child(pi2)
 		pv2.add_child(frame2)
@@ -1429,7 +1429,7 @@ func _ov_dialogue() -> Control:
 		var pv := K.vbox(1)
 		var frame := PanelContainer.new()
 		frame.add_theme_stylebox_override("panel", K.tsb("portrait", 5, 2) if K.textured else K.sb(Color("#8fbf70"), K.WOOD_DARK, 2, 2, K.OUTLINE, 1, 1))
-		var pi := K.blinking(Data.npcs[npc].look, 48 if MiChars.pg_available() else 40)
+		var pi := K.blinking(Data.npcs[npc].look, 48 if MiChars.pg_available() else 40, Faces.mood_for(str(overlay.lines[overlay.idx])))
 		if not MiChars.pg_available(): pi.custom_minimum_size = Vector2(44, 38)
 		frame.add_child(pi)
 		pv.add_child(frame)
@@ -2621,9 +2621,10 @@ func _ov_shop() -> Control:
 	var pw := _window("", 440)
 	var v: VBoxContainer = pw[1]
 	if sh.get("resident", false):        # a shopkeeper who isn't a neighbour (Mabel at the Curio Cabinet)
-		v.add_child(_shop_head(sh.look, sh.name, "%s · Open %s to %s%s" % [sh.keeper, Game.fmt_time(sh.open), Game.fmt_time(sh.close), (" · Closed " + ", ".join(sh.closed_days)) if not sh.closed_days.is_empty() else ""]))
+		v.add_child(_shop_head(sh.look if not sh.look.is_empty() else Faces.look_for(str(sh.keeper)), sh.name, "%s · Open %s to %s%s" % [sh.keeper, Game.fmt_time(sh.open), Game.fmt_time(sh.close), (" · Closed " + ", ".join(sh.closed_days)) if not sh.closed_days.is_empty() else ""]))
 	elif sh.has("keeper"):        # a visiting merchant (festivals): their own face and name, open today only
-		v.add_child(_shop_head(sh.look if not sh.look.is_empty() else Data.npcs[sh.owner].look, sh.name, "%s · Here today until %s" % [sh.keeper, Game.fmt_time(sh.close)]))
+		var keeper_look: Dictionary = sh.look if not sh.look.is_empty() else Faces.look_for(str(sh.keeper))
+		v.add_child(_shop_head(keeper_look if not keeper_look.is_empty() else Data.npcs[sh.owner].look, sh.name, "%s · Here today until %s" % [sh.keeper, Game.fmt_time(sh.close)]))
 	else:
 		v.add_child(_shop_head(sh.owner, sh.name, "%s · Open %s to %s%s" % [Data.npcs[sh.owner].name, Game.fmt_time(sh.open), Game.fmt_time(sh.close), (" · Closed " + ", ".join(sh.closed_days)) if not sh.closed_days.is_empty() else ""]))
 	var lines: Array = SHOP_LINES.get(str(overlay.shop), [])

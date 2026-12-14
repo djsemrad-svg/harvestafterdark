@@ -71,6 +71,10 @@ static var _day := -1
 
 ## Make (or keep) the people for the map you're on.
 static func refresh(m: GameMap) -> void:
+	_refresh(m)
+	Faces.dress(folk)      # Dec 14: each person looks like their conversation face
+
+static func _refresh(m: GameMap) -> void:
 	if m == null:
 		folk = []
 		groups = []

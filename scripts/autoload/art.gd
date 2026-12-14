@@ -1704,7 +1704,7 @@ func look_key(l: Dictionary) -> String:
 	for k in ["pose", "stuck"]:
 		if l.has(k): parts.append(k + "=" + str(l[k]))
 	if l.has("rot"): parts.append("gore=" + ZombieDecay.gore())      # Dec 8: the Gore setting changes how they're drawn
-	for k in ["rot", "dseed", "wounds", "body", "extra", "scale", "lying", "crawl", "raider", "mi_body", "mi_eyes", "mi_outfit", "mi_hair", "mi_acc", "mi_hair_style", "mi_outfit_style", "mi_outfit_color", "mi_acc_style", "mi_acc_color"]:
+	for k in ["rot", "dseed", "wounds", "body", "extra", "scale", "lying", "crawl", "raider", "mi_body", "mi_eyes", "mi_outfit", "mi_hair", "mi_acc", "mi_hair_style", "mi_outfit_style", "mi_outfit_color", "mi_acc_style", "mi_acc_color", "mi_acc2", "mi_hair_tint", "mi_acc_tint", "mi_acc2_tint", "child", "face_id"]:
 		if l.has(k): parts.append(k + "=" + str(l[k]))
 	return ",".join(parts)
 
@@ -1964,7 +1964,10 @@ func char_frame(look: Dictionary, frame: int, anim: String) -> int:
 	return posmod(frame, 4)
 
 ## Head and shoulders, used in dialogue boxes, shops and the social tab.
-func get_portrait(look: Dictionary, frame := 0) -> ImageTexture:
+func get_portrait(look: Dictionary, frame := 0, mood := "neutral") -> ImageTexture:
+	if look.has("face_id") and not look.get("infected", false):
+		var face := Faces.texture(str(look.face_id), mood)      # Dec 14: these don't blink
+		if face != null: return face
 	if MiChars.pg_available() and not look.get("infected", false):
 		var pg := cached("pg|%d|%s" % [frame, look_key(look)], func(): return MiChars.portrait(look, frame))
 		if pg != null: return pg

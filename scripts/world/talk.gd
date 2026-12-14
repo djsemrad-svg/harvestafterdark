@@ -15,6 +15,7 @@ extends RefCounted
 ##   toast:<text>              a message at the top of the screen
 
 const DIR := "res://dialogue/"
+const FACE_AT := Vector2(340, 135)      # sits on the right end of the textbox, facing into it
 const STYLE := "res://dialogue/harvest_style.tres"     # a textbox in the game's own colours and pixel font
 static var _ready := false
 static var _after := []       # things to do when the timeline ends (open a shop, ...)
@@ -58,6 +59,7 @@ static func _setup(d) -> void:
 	ensure_input()
 	d.signal_event.connect(_on_signal)
 	d.timeline_ended.connect(_on_end)
+	d.Text.about_to_show_text.connect(_on_line)      # Dec 14: the speaker's face, with the line's mood
 
 ## The "next line" input: Enter, Space, E, a left click or a controller's A. Made when the game starts (Dec 3), not at
 ## the first conversation: Dialogic checks this action on every input event, and until it existed each mouse move and
@@ -107,7 +109,39 @@ static func _on_signal(arg) -> void:
 		"toast":
 			Game.toast(str(arg).substr(6), "", "gold")
 
+static var _face: CanvasLayer = null
+
+static func _on_line(info: Dictionary) -> void:
+	var who = info.get("character")
+	var name_: String = str(who.display_name) if who != null else ""
+	var look := Faces.look_for(name_) if name_ != "" else {}
+	if look.is_empty():
+		_drop_face()
+		return
+	if not is_instance_valid(_face):
+		_face = CanvasLayer.new()
+		_face.layer = 40      # over the textbox
+		var frame := PanelContainer.new()
+		frame.name = "Frame"
+		var K = load("res://scripts/ui/ui_kit.gd")
+		frame.add_theme_stylebox_override("panel", K.tsb("portrait", 5, 2) if K.textured else K.sb(Color("#8fbf70"), K.WOOD_DARK, 2, 2, K.OUTLINE, 1, 1))
+		var pic := TextureRect.new()
+		pic.name = "Pic"
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		pic.custom_minimum_size = Vector2(48, 48)
+		frame.add_child(pic)
+		_face.add_child(frame)
+		(Engine.get_main_loop() as SceneTree).root.add_child(_face)
+	(_face.get_node("Frame/Pic") as TextureRect).texture = Faces.texture(str(look.face_id), Faces.mood_for(str(info.get("text", ""))))
+	(_face.get_node("Frame") as Control).position = FACE_AT
+
+static func _drop_face() -> void:
+	if is_instance_valid(_face): _face.queue_free()
+	_face = null
+
 static func _on_end() -> void:
+	_drop_face()
 	_started_at = -10.0
 	Game.click_guard_ms = Time.get_ticks_msec() + 300     # the click that ended it doesn't swing your tool
 	var todo := _after

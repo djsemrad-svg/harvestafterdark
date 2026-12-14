@@ -932,6 +932,9 @@ var look_labels := {"skin": "Skin tone", "hair": "Hair color", "hair_style": "Ha
 var default_look := {"sprite": "player", "skin": "#e8b48f", "hair": "#5a3a22", "hair_style": "Short", "eyes": "#3b2a1a", "face": "Plain", "shirt_style": "Jacket", "shirt": "#b5442f", "pants": "#3f6fb5", "acc": "None", "acc_color": "#b5442f"}
 
 
+func _ready() -> void:
+	Faces.setup(self)      # Dec 14: the neighbours look like their conversation faces
+
 func _init() -> void:
 	# area patterns
 	area_patterns = [

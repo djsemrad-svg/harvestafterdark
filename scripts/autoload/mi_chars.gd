@@ -103,6 +103,7 @@ static func parts(look: Dictionary) -> Dictionary:
 		if look.get("raider", false) and a == "04_Snapback": a = "11_Beanie"     # raiders wear dark knit caps, not ball caps
 		if a == "" and str(look.get("face", "")) == "Beard": a = "13_Beard"
 		p.acc = nearest("acc", a + "_", extra.get("acc_color", look.get("acc_color", look.get("hair", "#333333")))) if a != "" else ""
+	p.acc2 = str(look.get("mi_acc2", ""))      # Dec 14: a beard or moustache under a hat or glasses
 	return p
 
 ## The n-th colour of a part style (1-based, wrapping round when the style has fewer).
@@ -216,6 +217,7 @@ static func compose(look: Dictionary, dir: String, frame: int, anim := "walk", n
 	if capped:
 		layers.erase(["outfit", p.outfit])
 		layers.append(["outfit", p.outfit])
+	if str(p.get("acc2", "")) != "": layers.append(["acc", p.acc2, "mi_acc2_tint"])
 	if hat == null or "Beard" in str(p.acc) or "Glasses" in str(p.acc):
 		layers.append(["acc", p.acc])
 	var decay: bool = infected and (look.has("rot") or look.has("pose"))      # Dec 8 pilot: decay, wounds, posture (ZombieDecay)
@@ -228,6 +230,9 @@ static func compose(look: Dictionary, dir: String, frame: int, anim := "walk", n
 		if sh == null: continue
 		if rect.end.y > sh.get_height(): rect = Rect2i(int(DIRS.get(dir, 3)) * 6 * 16, 64, 16, 32)   # older sheet: walk only
 		var fr := sh.get_region(rect)
+		var tint: String = str(look.get(layer[2] if layer.size() > 2 else "mi_%s_tint" % layer[0], "")) if layer[0] in ["hair", "acc"] else ""
+		if tint != "" and not infected:      # Dec 14: any hair, hat or beard colour, keeping the pack's light and shadow
+			fr = _skin(fr, Color(tint), Color(str(index()[layer[0]].get(layer[1], "#808080"))))
 		if layer[0] == "body":
 			fr = _skin(fr, skin, Color(str(index().body.get(p.body, "#ffcbb0"))))
 		elif infected and layer[0] == "eyes":
@@ -241,7 +246,8 @@ static func compose(look: Dictionary, dir: String, frame: int, anim := "walk", n
 		elif layer[0] == "hair" and capped:
 			var osh := sheet("outfit", p.outfit)
 			if osh != null and rect.end.y <= osh.get_height(): fr = _under_hat(fr, osh.get_region(rect), out)
-		out.blend_rect(fr, Rect2i(0, 0, 16, 32), Vector2i.ZERO)
+		# (the pack's hats, glasses and beards are drawn for grown-ups; a child's head sits 4 pixels lower)
+		out.blend_rect(fr, Rect2i(0, 0, 16, 32), Vector2i(0, 4) if layer[0] == "acc" and look.get("child", false) else Vector2i.ZERO)
 		if decay and layer[0] in ["body", "eyes", "outfit", "hair"]: masks[layer[0]] = fr
 	if hat != null:
 		out.blend_rect((ZombieDecay.cloth(hat, int(look.rot)) if rotting else _dead(hat)) if infected else hat, Rect2i(0, 0, 16, 32), Vector2i.ZERO)

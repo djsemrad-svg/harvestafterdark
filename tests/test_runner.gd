@@ -1411,6 +1411,7 @@ func run_all() -> void:
 	run_corefeel()
 	run_detector()
 	run_modernui()
+	run_faces()
 	run_hats()
 	run_interiors()
 	run_sitting()
@@ -3766,7 +3767,7 @@ func run_packart() -> void:
 	# people from the Modern Interiors character generator
 	var me: Image = Art.char_image(G.state.character.look, "down", 0)
 	var ruth: Dictionary = MiChars.parts(Data.npcs.ruth.look)
-	check("People are built from the character generator: body, eyes, outfit, hair and accessory", MiChars.available() and me.get_width() == 16 and me.get_height() == 32 and ruth.hair == "13_05" and ruth.acc == "15_Glasses_01", str(ruth))
+	check("People are built from the character generator: body, eyes, outfit, hair and accessory", MiChars.available() and me.get_width() == 16 and me.get_height() == 32 and ruth.hair == "13_02" and ruth.acc == "15_Glasses_01", str(ruth))
 	var walk := []
 	for f in 4: walk.append(Art.char_image(G.state.character.look, "down", f).get_data())
 	check("Walking uses four different frames, and every direction has its own picture", walk[0] != walk[1] and walk[1] != walk[3] and Art.char_image(G.state.character.look, "left", 0).get_data() != Art.char_image(G.state.character.look, "right", 0).get_data(), "")
@@ -8892,3 +8893,19 @@ func run_farmgrow() -> void:
 	check("Old save: a crab pot from the old pond is in the new one", pots.size() == 1 and m.tile_at(int(pots[0].x), int(pots[0].y)) == "water")
 	check("Old save: you are told once", G.state.flags.has("farm_moved"))
 	terrain_on = false
+
+# Dec 14: the portraits set. Every named speaker has a face for each mood, and a line picks its expression.
+func run_faces() -> void:
+	var missing := []
+	for n in ["Ada", "Cole", "Corvina", "Dutch", "Elias", "Gus", "Henrik", "Jo", "June", "Mabel", "Mara", "Marguerite", "Nell", "Ottoline", "Ruth", "Tobias", "Wren"]:
+		var look := Faces.look_for(n)
+		if look.is_empty() or Faces.texture(str(look.face_id), "neutral") == null or Faces.texture(str(look.face_id), "angry") == null: missing.append(n)
+	check("Faces: everyone who speaks has a face", missing.is_empty(), str(missing))
+	var jo: Dictionary = Data.npcs.jo.look
+	check("Faces: a neighbour's box and walking character use the same person", str(jo.get("face_id", "")) == "neighbors_jo" and Art.get_portrait(jo) == Faces.texture("neighbors_jo", "neutral"))
+	check("Faces: the face changes with the line", Art.get_portrait(jo, 0, "angry") != Art.get_portrait(jo, 0, "happy") and Faces.mood_for("Thank you, truly.") == "happy" and Faces.mood_for("Pass the salt.") == "neutral")
+	var bad := Moods.LINES.values().filter(func(m): return not Faces.MOODS.has(m))
+	check("Faces: every listed line names a real expression", bad.is_empty() and Moods.LINES.size() > 200, str(Moods.LINES.size()))
+	var twins: Array = [{"name": "Bea", "look": {}, "role": "walk", "seed": 16}, {"name": "Bea", "look": {}, "role": "walk", "seed": 16}]
+	Faces.dress(twins)
+	check("Faces: a second person with the same name gets a different face that suits it", twins[0].look.face_id == "townsfolk_bea" and Faces.SPARE_WOMEN.has(int(str(twins[1].look.face_id).get_slice("_", 2))), str(twins[1].look.face_id))

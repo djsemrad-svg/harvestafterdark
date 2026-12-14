@@ -2369,8 +2369,15 @@ Full tests 645/646 (the old "default is Clear" check; updated, run_modernui then
 - Full tests 674/675 (winter pond check still used the old spot; fixed, run_winter 8/8). Speed, cloud machine, game
   code only, farm typical ms before / after: noon 12.1 / 12.8, night 12.8 / 13.7.
 
-### Dec 14: portraits zip (looked at only, nothing added)
-`Harvest-Afterdark-All-Portraits.zip` (Daniel's upload, not in the repo): 112 characters x 9 expressions, 24x24, side
-view facing left, PNG only, no license file, not known to be LimeZu. Names match the game's people; 32 are spare.
-Open points: walking sprites differ for several people; townsfolk looks are random per game; no blink frames; the
-game has no mood tags on lines; the player's own portrait is not covered.
+### Dec 14: new portraits (Daniel's zip)
+Source: `Harvest-Afterdark-All-Portraits.zip` (Daniel's upload): 112 people x 9 expressions, 24x24, side view. PNG only,
+no license file, source unknown, not known to be LimeZu.
+- `art/faces/<category>_<name>.png` (one strip per person, order in `Faces.MOODS`) and `art/faces/looks.json` (skin,
+  hair, hat, beard, outfit used to make the walking character match; LimeZu parts, some recoloured in code).
+- `scripts/world/faces.gd` gives each neighbour, shopkeeper, resident and townsperson their face. Townsfolk looks are
+  now fixed per person (spare faces `unassigned_extra_XX` cover duplicates).
+- `scripts/world/moods.gd` picks the expression for each written line. New lines: add them there, or they get a guess
+  (`Faces.mood_for`).
+- Dialogic conversations now show the speaker's face (`talk.gd`, `_on_line`).
+- Unchanged: the player's portrait and the infected (old style). The new faces do not blink.
+- Tests: `--only=faces`.

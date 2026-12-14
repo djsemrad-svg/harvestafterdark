@@ -1,0 +1,941 @@
+{
+ "children_finn": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "kid_5_2",
+  "mi_hair_tint": "#efb04e",
+  "mi_outfit": "kid_4",
+  "skin": "#fca869"
+ },
+ "children_lulu": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "kid_6_2",
+  "mi_hair_tint": "#7a4434",
+  "mi_outfit": "kid_5",
+  "skin": "#fca76b"
+ },
+ "children_max": {
+  "mi_acc": "04_Snapback_01",
+  "mi_acc2": "",
+  "mi_acc_tint": "#4a5590",
+  "mi_hair": "kid_5_2",
+  "mi_hair_tint": "#7a4434",
+  "mi_outfit": "kid_3",
+  "skin": "#f6985a"
+ },
+ "children_nora": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "kid_4_2",
+  "mi_hair_tint": "#7a4434",
+  "mi_outfit": "kid_4",
+  "skin": "#c9673c"
+ },
+ "children_pip": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "kid_3_2",
+  "mi_hair_tint": "#c2602e",
+  "mi_outfit": "kid_1",
+  "skin": "#fba669"
+ },
+ "children_rory": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "kid_3_2",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "kid_1",
+  "skin": "#d06f3f"
+ },
+ "children_sam": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "kid_3_2",
+  "mi_hair_tint": "#7a4434",
+  "mi_outfit": "kid_2",
+  "skin": "#f09053"
+ },
+ "children_theo": {
+  "mi_acc": "15_Glasses_02",
+  "mi_acc2": "",
+  "mi_hair": "kid_5_2",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "kid_3",
+  "skin": "#ce6c3e"
+ },
+ "children_tilly": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "kid_4_2",
+  "mi_hair_tint": "#efb04e",
+  "mi_outfit": "kid_5",
+  "skin": "#fba769"
+ },
+ "children_wren_jr": {
+  "mi_acc": "11_Beanie_01",
+  "mi_acc2": "",
+  "mi_acc_tint": "#4f8a70",
+  "mi_hair": "kid_1_2",
+  "mi_hair_tint": "#c98a40",
+  "mi_outfit": "kid_5",
+  "skin": "#fba669"
+ },
+ "festival_a_travelling_trader": {
+  "mi_acc": "",
+  "mi_acc2": "12_Mustache_02",
+  "mi_acc2_tint": "#c8b4bc",
+  "mi_hair": "06_02",
+  "mi_hair_tint": "#c8b4bc",
+  "mi_outfit": "01_08",
+  "skin": "#f29c62"
+ },
+ "festival_ada": {
+  "mi_acc": "11_Beanie_01",
+  "mi_acc2": "",
+  "mi_acc_tint": "#8a7a40",
+  "mi_hair": "15_02",
+  "mi_hair_tint": "#7a4434",
+  "mi_outfit": "01_08",
+  "skin": "#d77a47"
+ },
+ "festival_corvina": {
+  "mi_acc": "11_Beanie_01",
+  "mi_acc2": "",
+  "mi_acc_tint": "#9a4a80",
+  "mi_hair": "09_02",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "01_10",
+  "skin": "#f09a61"
+ },
+ "festival_gus": {
+  "mi_acc": "04_Snapback_01",
+  "mi_acc2": "13_Beard_02",
+  "mi_acc2_tint": "#e8d8cc",
+  "mi_acc_tint": "#4a5590",
+  "mi_hair": "06_02",
+  "mi_hair_tint": "#e8d8cc",
+  "mi_outfit": "28_01",
+  "skin": "#f7975e"
+ },
+ "festival_henrik": {
+  "mi_acc": "11_Beanie_01",
+  "mi_acc2": "13_Beard_02",
+  "mi_acc2_tint": "#c8b4bc",
+  "mi_acc_tint": "#c0382e",
+  "mi_hair": "06_02",
+  "mi_hair_tint": "#c8b4bc",
+  "mi_outfit": "02_02",
+  "skin": "#f4a065"
+ },
+ "festival_june": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "04_02",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "32_05",
+  "skin": "#de834d"
+ },
+ "festival_marguerite": {
+  "mi_acc": "08_Detective_Hat_01",
+  "mi_acc2": "",
+  "mi_acc_tint": "#f0a830",
+  "mi_hair": "04_02",
+  "mi_hair_tint": "#c8b4bc",
+  "mi_outfit": "22_02",
+  "skin": "#fa9b61"
+ },
+ "festival_ottoline": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "11_02",
+  "mi_hair_tint": "#94452c",
+  "mi_outfit": "28_01",
+  "skin": "#f29d62"
+ },
+ "festival_tobias": {
+  "mi_acc": "15_Glasses_01",
+  "mi_acc2": "",
+  "mi_hair": "11_02",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "32_05",
+  "skin": "#faa972"
+ },
+ "neighbors_cole": {
+  "mi_acc": "",
+  "mi_acc2": "13_Beard_02",
+  "mi_acc2_tint": "#94452c",
+  "mi_hair": "18_02",
+  "mi_hair_tint": "#c2602e",
+  "skin": "#f2a36a"
+ },
+ "neighbors_elias": {
+  "mi_acc": "",
+  "mi_acc2": "13_Beard_02",
+  "mi_acc2_tint": "#573238",
+  "mi_hair": "20_02",
+  "mi_hair_tint": "#573238",
+  "skin": "#b7623b"
+ },
+ "neighbors_hal": {
+  "mi_acc": "04_Snapback_01",
+  "mi_acc2": "13_Beard_02",
+  "mi_acc2_tint": "#7a4434",
+  "mi_acc_tint": "#c0382e",
+  "mi_hair": "06_02",
+  "mi_hair_tint": "#7a4434",
+  "skin": "#f3a56d"
+ },
+ "neighbors_ines": {
+  "mi_acc": "11_Beanie_01",
+  "mi_acc2": "",
+  "mi_acc_tint": "#c0382e",
+  "mi_hair": "11_02",
+  "mi_hair_tint": "#573238",
+  "skin": "#e9945c"
+ },
+ "neighbors_jo": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "04_02",
+  "mi_hair_tint": "#c2602e",
+  "skin": "#f4a871"
+ },
+ "neighbors_marisol": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "11_02",
+  "mi_hair_tint": "#7a4434",
+  "skin": "#eb9a62"
+ },
+ "neighbors_ruth": {
+  "mi_acc": "15_Glasses_01",
+  "mi_acc2": "",
+  "mi_hair": "13_02",
+  "mi_hair_tint": "#94808c",
+  "skin": "#af5831"
+ },
+ "neighbors_wren": {
+  "mi_acc": "11_Beanie_01",
+  "mi_acc2": "",
+  "mi_acc_tint": "#ecd4b0",
+  "mi_hair": "04_02",
+  "mi_hair_tint": "#efb04e",
+  "skin": "#fab884"
+ },
+ "refugees_ilse_voss": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "kid_6_2",
+  "mi_hair_tint": "#7a4434",
+  "mi_outfit": "kid_1",
+  "skin": "#f5a971"
+ },
+ "refugees_mara_voss": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "11_02",
+  "mi_hair_tint": "#7a4434",
+  "mi_outfit": "52_02",
+  "skin": "#ee9c64"
+ },
+ "refugees_nell": {
+  "mi_acc": "11_Beanie_01",
+  "mi_acc2": "",
+  "mi_acc_tint": "#ecd4b0",
+  "mi_hair": "13_02",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "25_04",
+  "skin": "#c36e42"
+ },
+ "refugees_officer_dunn": {
+  "mi_acc": "06_Policeman_Hat_01",
+  "mi_acc2": "",
+  "mi_hair": "06_02",
+  "mi_hair_tint": "#c8b4bc",
+  "mi_outfit": "05_01",
+  "skin": "#ec9a62"
+ },
+ "refugees_officer_reyes_kahn": {
+  "mi_acc": "06_Policeman_Hat_01",
+  "mi_acc2": "",
+  "mi_hair": "11_02",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "05_01",
+  "skin": "#dc8450"
+ },
+ "refugees_tomas_voss": {
+  "mi_acc": "",
+  "mi_acc2": "12_Mustache_02",
+  "mi_acc2_tint": "#c8b4bc",
+  "mi_hair": "06_02",
+  "mi_hair_tint": "#c8b4bc",
+  "mi_outfit": "22_02",
+  "skin": "#ee9e65"
+ },
+ "residents_ama_okafor": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "04_02",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "28_01",
+  "skin": "#b75c34"
+ },
+ "residents_bram": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "16_02",
+  "mi_hair_tint": "#7a4434",
+  "mi_outfit": "28_01",
+  "skin": "#faa067"
+ },
+ "residents_dale_pruitt": {
+  "mi_acc": "",
+  "mi_acc2": "13_Beard_02",
+  "mi_acc2_tint": "#94808c",
+  "mi_hair": "15_02",
+  "mi_hair_tint": "#94808c",
+  "mi_outfit": "22_02",
+  "skin": "#f89d5e"
+ },
+ "residents_della": {
+  "mi_acc": "11_Beanie_01",
+  "mi_acc2": "",
+  "mi_acc_tint": "#f0a830",
+  "mi_hair": "13_02",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "01_08",
+  "skin": "#c46638"
+ },
+ "residents_grandpa_yusuf": {
+  "mi_acc": "",
+  "mi_acc2": "13_Beard_02",
+  "mi_acc2_tint": "#e8d8cc",
+  "mi_hair": "06_02",
+  "mi_hair_tint": "#e8d8cc",
+  "mi_outfit": "28_01",
+  "skin": "#bd6337"
+ },
+ "residents_lucia_castellano": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "15_02",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "18_03",
+  "skin": "#faa167"
+ },
+ "residents_mick_doyle": {
+  "mi_acc": "",
+  "mi_acc2": "13_Beard_02",
+  "mi_acc2_tint": "#94452c",
+  "mi_hair": "20_02",
+  "mi_hair_tint": "#94452c",
+  "mi_outfit": "28_01",
+  "skin": "#fa9d64"
+ },
+ "residents_mrs_albee": {
+  "mi_acc": "15_Glasses_01",
+  "mi_acc2": "",
+  "mi_hair": "11_02",
+  "mi_hair_tint": "#c8b4bc",
+  "mi_outfit": "01_08",
+  "skin": "#fba46b"
+ },
+ "residents_peg_aldana": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "15_02",
+  "mi_hair_tint": "#94808c",
+  "mi_outfit": "28_01",
+  "skin": "#ca6a39"
+ },
+ "residents_sven_lindqvist": {
+  "mi_acc": "",
+  "mi_acc2": "12_Mustache_02",
+  "mi_acc2_tint": "#efb04e",
+  "mi_hair": "15_02",
+  "mi_hair_tint": "#efb04e",
+  "mi_outfit": "32_03",
+  "skin": "#fcab74"
+ },
+ "residents_tobi_reyes": {
+  "mi_acc": "04_Snapback_01",
+  "mi_acc2": "",
+  "mi_acc_tint": "#4a5590",
+  "mi_hair": "06_02",
+  "mi_hair_tint": "#7a4434",
+  "mi_outfit": "02_02",
+  "skin": "#fa9c62"
+ },
+ "residents_vi_hollis": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "13_02",
+  "mi_hair_tint": "#c2602e",
+  "mi_outfit": "28_01",
+  "skin": "#fa9c62"
+ },
+ "residents_wynn_abara": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "11_02",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "25_04",
+  "skin": "#c86737"
+ },
+ "story_dutch_calloway": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "18_02",
+  "mi_hair_tint": "#c98a40",
+  "mi_outfit": "32_05",
+  "skin": "#f6a971"
+ },
+ "story_mabel_quill": {
+  "mi_acc": "15_Glasses_01",
+  "mi_acc2": "",
+  "mi_hair": "11_02",
+  "mi_hair_tint": "#c8b4bc",
+  "skin": "#e7935a"
+ },
+ "townsfolk_abe": {
+  "mi_acc": "",
+  "mi_acc2": "13_Beard_02",
+  "mi_acc2_tint": "#7a4434",
+  "mi_hair": "",
+  "mi_outfit": "03_01",
+  "skin": "#a9583e"
+ },
+ "townsfolk_bea": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "15_02",
+  "mi_hair_tint": "#7a4434",
+  "mi_outfit": "28_01",
+  "skin": "#f29d63"
+ },
+ "townsfolk_bo": {
+  "mi_acc": "",
+  "mi_acc2": "13_Beard_02",
+  "mi_acc2_tint": "#94452c",
+  "mi_hair": "",
+  "mi_outfit": "16_01",
+  "skin": "#b45431"
+ },
+ "townsfolk_cal": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "06_02",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "52_02",
+  "skin": "#f09a61"
+ },
+ "townsfolk_cleo": {
+  "mi_acc": "11_Beanie_01",
+  "mi_acc2": "",
+  "mi_acc_tint": "#9a4a80",
+  "mi_hair": "11_02",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "25_05",
+  "skin": "#f79a5d"
+ },
+ "townsfolk_dane": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "18_02",
+  "mi_hair_tint": "#c98a40",
+  "mi_outfit": "22_02",
+  "skin": "#fba467"
+ },
+ "townsfolk_dot": {
+  "mi_acc": "15_Glasses_01",
+  "mi_acc2": "",
+  "mi_hair": "13_02",
+  "mi_hair_tint": "#e8d8cc",
+  "mi_outfit": "28_01",
+  "skin": "#be673d"
+ },
+ "townsfolk_eli": {
+  "mi_acc": "04_Snapback_01",
+  "mi_acc2": "13_Beard_02",
+  "mi_acc2_tint": "#573238",
+  "mi_acc_tint": "#4a5590",
+  "mi_hair": "06_02",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "28_01",
+  "skin": "#d47847"
+ },
+ "townsfolk_ezra": {
+  "mi_acc": "15_Glasses_01",
+  "mi_acc2": "13_Beard_02",
+  "mi_acc2_tint": "#573238",
+  "mi_hair": "13_02",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "25_05",
+  "skin": "#fba568"
+ },
+ "townsfolk_fay": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "10_02",
+  "mi_hair_tint": "#efb04e",
+  "mi_outfit": "28_01",
+  "skin": "#f19e64"
+ },
+ "townsfolk_gus": {
+  "mi_acc": "",
+  "mi_acc2": "12_Mustache_02",
+  "mi_acc2_tint": "#7a4434",
+  "mi_hair": "16_02",
+  "mi_hair_tint": "#94452c",
+  "mi_outfit": "28_01",
+  "skin": "#f29b61"
+ },
+ "townsfolk_gwen": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "04_02",
+  "mi_hair_tint": "#7a4434",
+  "mi_outfit": "25_05",
+  "skin": "#d26f3f"
+ },
+ "townsfolk_hal_jr": {
+  "mi_acc": "04_Snapback_01",
+  "mi_acc2": "13_Beard_02",
+  "mi_acc2_tint": "#c2602e",
+  "mi_acc_tint": "#4a5590",
+  "mi_hair": "06_02",
+  "mi_hair_tint": "#c2602e",
+  "mi_outfit": "04_03",
+  "skin": "#faa064"
+ },
+ "townsfolk_hana": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "15_02",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "18_01",
+  "skin": "#ef9d64"
+ },
+ "townsfolk_ivo": {
+  "mi_acc": "15_Glasses_01",
+  "mi_acc2": "13_Beard_02",
+  "mi_acc2_tint": "#573238",
+  "mi_hair": "20_02",
+  "mi_hair_tint": "#7a4434",
+  "mi_outfit": "32_05",
+  "skin": "#f19c61"
+ },
+ "townsfolk_jun": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "18_02",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "01_08",
+  "skin": "#f29f64"
+ },
+ "townsfolk_kit": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "03_02",
+  "mi_hair_tint": "#c2602e",
+  "mi_outfit": "20_01",
+  "skin": "#ef9b6a"
+ },
+ "townsfolk_lee": {
+  "mi_acc": "15_Glasses_01",
+  "mi_acc2": "",
+  "mi_hair": "13_02",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "28_01",
+  "skin": "#aa5537"
+ },
+ "townsfolk_mae": {
+  "mi_acc": "11_Beanie_01",
+  "mi_acc2": "",
+  "mi_acc_tint": "#f0a830",
+  "mi_hair": "15_02",
+  "mi_hair_tint": "#c8b4bc",
+  "mi_outfit": "21_01",
+  "skin": "#b35b37"
+ },
+ "townsfolk_ned": {
+  "mi_acc": "",
+  "mi_acc2": "13_Beard_02",
+  "mi_acc2_tint": "#c2602e",
+  "mi_hair": "",
+  "mi_outfit": "08_02",
+  "skin": "#f09d6d"
+ },
+ "townsfolk_ola": {
+  "mi_acc": "11_Beanie_01",
+  "mi_acc2": "",
+  "mi_acc_tint": "#4f8a70",
+  "mi_hair": "11_02",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "28_01",
+  "skin": "#be633d"
+ },
+ "townsfolk_pia": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "14_02",
+  "mi_hair_tint": "#c98a40",
+  "mi_outfit": "31_05",
+  "skin": "#f4a374"
+ },
+ "townsfolk_quin": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "13_02",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "05_01",
+  "skin": "#e89261"
+ },
+ "townsfolk_rosa": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "15_02",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "28_01",
+  "skin": "#eb9663"
+ },
+ "townsfolk_sol": {
+  "mi_acc": "08_Detective_Hat_01",
+  "mi_acc2": "",
+  "mi_acc_tint": "#8a7a40",
+  "mi_hair": "15_02",
+  "mi_hair_tint": "#7a4434",
+  "mi_outfit": "28_01",
+  "skin": "#eb9764"
+ },
+ "townsfolk_tess": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "06_02",
+  "mi_hair_tint": "#c8b4bc",
+  "mi_outfit": "02_02",
+  "skin": "#f3a273"
+ },
+ "townsfolk_uri": {
+  "mi_acc": "11_Beanie_01",
+  "mi_acc2": "13_Beard_02",
+  "mi_acc2_tint": "#573238",
+  "mi_acc_tint": "#8a7484",
+  "mi_hair": "20_02",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "32_05",
+  "skin": "#c3683e"
+ },
+ "townsfolk_vi": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "11_02",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "51_03",
+  "skin": "#f09e6c"
+ },
+ "townsfolk_walt": {
+  "mi_acc": "04_Snapback_01",
+  "mi_acc2": "13_Beard_02",
+  "mi_acc2_tint": "#e8d8cc",
+  "mi_acc_tint": "#8a7a40",
+  "mi_hair": "06_02",
+  "mi_hair_tint": "#c8b4bc",
+  "mi_outfit": "22_02",
+  "skin": "#e58c59"
+ },
+ "townsfolk_xan": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "03_02",
+  "mi_hair_tint": "#c98a40",
+  "mi_outfit": "28_01",
+  "skin": "#f3a272"
+ },
+ "townsfolk_yara": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "04_02",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "51_02",
+  "skin": "#bc623c"
+ },
+ "townsfolk_zeke": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "09_02",
+  "mi_hair_tint": "#94452c",
+  "mi_outfit": "50_03",
+  "skin": "#f09e6d"
+ },
+ "unassigned_extra_01": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "13_02",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "01_03",
+  "skin": "#c36539"
+ },
+ "unassigned_extra_02": {
+  "mi_acc": "15_Glasses_01",
+  "mi_acc2": "13_Beard_02",
+  "mi_acc2_tint": "#c8b4bc",
+  "mi_hair": "06_02",
+  "mi_hair_tint": "#c8b4bc",
+  "mi_outfit": "31_05",
+  "skin": "#f39e67"
+ },
+ "unassigned_extra_03": {
+  "mi_acc": "11_Beanie_01",
+  "mi_acc2": "",
+  "mi_acc_tint": "#c0382e",
+  "mi_hair": "15_02",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "25_05",
+  "skin": "#ec9056"
+ },
+ "unassigned_extra_04": {
+  "mi_acc": "",
+  "mi_acc2": "13_Beard_02",
+  "mi_acc2_tint": "#573238",
+  "mi_hair": "18_02",
+  "mi_hair_tint": "#94452c",
+  "mi_outfit": "28_01",
+  "skin": "#ae5531"
+ },
+ "unassigned_extra_05": {
+  "mi_acc": "11_Beanie_01",
+  "mi_acc2": "13_Beard_02",
+  "mi_acc2_tint": "#573238",
+  "mi_acc_tint": "#f0a830",
+  "mi_hair": "06_02",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "25_05",
+  "skin": "#cf6f3b"
+ },
+ "unassigned_extra_06": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "09_02",
+  "mi_hair_tint": "#9a4a80",
+  "mi_outfit": "02_01",
+  "skin": "#f6a26b"
+ },
+ "unassigned_extra_07": {
+  "mi_acc": "",
+  "mi_acc2": "13_Beard_02",
+  "mi_acc2_tint": "#c8b4bc",
+  "mi_hair": "06_02",
+  "mi_hair_tint": "#c8b4bc",
+  "mi_outfit": "22_02",
+  "skin": "#f29b63"
+ },
+ "unassigned_extra_08": {
+  "mi_acc": "08_Detective_Hat_01",
+  "mi_acc2": "",
+  "mi_acc_tint": "#ecd4b0",
+  "mi_hair": "15_02",
+  "mi_hair_tint": "#7a4434",
+  "mi_outfit": "22_02",
+  "skin": "#f29a62"
+ },
+ "unassigned_extra_09": {
+  "mi_acc": "15_Glasses_02",
+  "mi_acc2": "",
+  "mi_hair": "13_02",
+  "mi_hair_tint": "#94808c",
+  "mi_outfit": "01_10",
+  "skin": "#c26438"
+ },
+ "unassigned_extra_10": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "11_02",
+  "mi_hair_tint": "#c2602e",
+  "mi_outfit": "25_05",
+  "skin": "#f49c65"
+ },
+ "unassigned_extra_11": {
+  "mi_acc": "08_Detective_Hat_01",
+  "mi_acc2": "",
+  "mi_acc_tint": "#a87a48",
+  "mi_hair": "06_02",
+  "mi_hair_tint": "#7a4434",
+  "mi_outfit": "25_05",
+  "skin": "#c66738"
+ },
+ "unassigned_extra_12": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "15_02",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "20_01",
+  "skin": "#f49d65"
+ },
+ "unassigned_extra_13": {
+  "mi_acc": "15_Glasses_02",
+  "mi_acc2": "",
+  "mi_hair": "11_02",
+  "mi_hair_tint": "#c8b4bc",
+  "mi_outfit": "02_02",
+  "skin": "#f59f69"
+ },
+ "unassigned_extra_14": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "03_02",
+  "mi_hair_tint": "#94452c",
+  "mi_outfit": "25_05",
+  "skin": "#f7a36c"
+ },
+ "unassigned_extra_15": {
+  "mi_acc": "11_Beanie_01",
+  "mi_acc2": "",
+  "mi_acc_tint": "#c0382e",
+  "mi_hair": "15_02",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "51_03",
+  "skin": "#cb6b3b"
+ },
+ "unassigned_extra_16": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "20_02",
+  "mi_hair_tint": "#7a4434",
+  "mi_outfit": "06_03",
+  "skin": "#f49c65"
+ },
+ "unassigned_extra_17": {
+  "mi_acc": "",
+  "mi_acc2": "13_Beard_02",
+  "mi_acc2_tint": "#c8b4bc",
+  "mi_hair": "20_02",
+  "mi_hair_tint": "#94808c",
+  "mi_outfit": "04_02",
+  "skin": "#ee9a62"
+ },
+ "unassigned_extra_18": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "",
+  "mi_outfit": "28_01",
+  "skin": "#f3a168"
+ },
+ "unassigned_extra_19": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "",
+  "mi_outfit": "50_03",
+  "skin": "#a85436"
+ },
+ "unassigned_extra_20": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "",
+  "mi_outfit": "28_01",
+  "skin": "#af5836"
+ },
+ "unassigned_extra_21": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "15_02",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "52_02",
+  "skin": "#f2a065"
+ },
+ "unassigned_extra_22": {
+  "mi_acc": "08_Detective_Hat_01",
+  "mi_acc2": "12_Mustache_02",
+  "mi_acc2_tint": "#7a4434",
+  "mi_acc_tint": "#94452c",
+  "mi_hair": "06_02",
+  "mi_hair_tint": "#7a4434",
+  "mi_outfit": "28_01",
+  "skin": "#f5a56c"
+ },
+ "unassigned_extra_23": {
+  "mi_acc": "08_Detective_Hat_01",
+  "mi_acc2": "13_Beard_02",
+  "mi_acc2_tint": "#c8b4bc",
+  "mi_acc_tint": "#8a7484",
+  "mi_hair": "",
+  "mi_outfit": "32_05",
+  "skin": "#a75536"
+ },
+ "unassigned_extra_24": {
+  "mi_acc": "11_Beanie_01",
+  "mi_acc2": "",
+  "mi_acc_tint": "#ecd4b0",
+  "mi_hair": "15_02",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "28_01",
+  "skin": "#f19d63"
+ },
+ "unassigned_extra_25": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "15_02",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "02_01",
+  "skin": "#f4a268"
+ },
+ "unassigned_extra_26": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "13_02",
+  "mi_hair_tint": "#c98a40",
+  "mi_outfit": "01_06",
+  "skin": "#f6a56b"
+ },
+ "unassigned_extra_27": {
+  "mi_acc": "15_Glasses_01",
+  "mi_acc2": "",
+  "mi_hair": "06_02",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "07_02",
+  "skin": "#f5a368"
+ },
+ "unassigned_extra_28": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "13_02",
+  "mi_hair_tint": "#c2602e",
+  "mi_outfit": "52_02",
+  "skin": "#d27341"
+ },
+ "unassigned_extra_29": {
+  "mi_acc": "04_Snapback_01",
+  "mi_acc2": "",
+  "mi_acc_tint": "#8a7a40",
+  "mi_hair": "06_02",
+  "mi_hair_tint": "#7a4434",
+  "mi_outfit": "28_01",
+  "skin": "#f4a269"
+ },
+ "unassigned_extra_30": {
+  "mi_acc": "15_Glasses_01",
+  "mi_acc2": "",
+  "mi_hair": "15_02",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "28_01",
+  "skin": "#dd834f"
+ },
+ "unassigned_extra_31": {
+  "mi_acc": "11_Beanie_01",
+  "mi_acc2": "",
+  "mi_acc_tint": "#c2602e",
+  "mi_hair": "06_02",
+  "mi_hair_tint": "#573238",
+  "mi_outfit": "28_01",
+  "skin": "#bc623c"
+ },
+ "unassigned_extra_32": {
+  "mi_acc": "",
+  "mi_acc2": "",
+  "mi_hair": "13_02",
+  "mi_hair_tint": "#efb04e",
+  "mi_outfit": "21_01",
+  "skin": "#f6a56a"
+ }
+}
