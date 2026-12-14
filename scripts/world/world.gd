@@ -667,6 +667,7 @@ func place_at(t: Vector2i, id: String) -> void:
 			Game.toast("A crab pot goes right beside the water.", id, "warn")
 			return
 	Game.remove_item(id, 1)
+	if Data.obj_defs.get(it.place, {}).get("turret", false): extra.face = Game.player.dir      # it sweeps the way you were facing
 	if fr.size != Vector2i.ONE and not over_soil:
 		extra.w = fr.size.x; extra.h = fr.size.y
 		t = fr.position
@@ -1748,6 +1749,8 @@ func update_defenses(dt: float) -> void:
 			var d: Dictionary = Data.obj_defs.get(o.type, {})
 			if d.get("turret", false): _turrets.append(o)
 			elif d.has("electric") or d.has("barbed"): _fences.append(o)
+	for o in _turrets:      # how much longer the picture stays turned to its last target
+		if float(o.get("track", 0.0)) > 0.0: o.track = float(o.track) - dt
 	for i in range(Game.arcs.size() - 1, -1, -1):
 		Game.arcs[i].t -= dt
 		if Game.arcs[i].t <= 0: Game.arcs.remove_at(i)
@@ -1772,6 +1775,7 @@ func update_defenses(dt: float) -> void:
 		o.cd = d.rate
 		o.flash = 0.08
 		o.aim = (best.pos - Vector2(0, 10) - muzzle).angle()
+		o.track = float(d.rate) + 0.7
 		if d.has("ammo"): o.ammo_n = int(o.ammo_n) - 1
 		if d.has("chain"):
 			var hit := [best]
@@ -1779,7 +1783,8 @@ func update_defenses(dt: float) -> void:
 			for i in int(d.chain):
 				var tgt = hit[i] if i < hit.size() else null
 				if tgt == null: break
-				Game.arcs.append({"a": last, "b": tgt.pos - Vector2(0, 10), "t": 0.15})
+				# drawn from the ball on top of the pylon; the reach is still measured from its tile
+				Game.arcs.append({"a": last - Vector2(0, 24) if i == 0 else last, "b": tgt.pos - Vector2(0, 10), "t": 0.15})
 				last = tgt.pos - Vector2(0, 10)
 				damage_enemy(tgt, int(d.damage), Vector2.ZERO)
 				var nxt = null
@@ -1797,7 +1802,7 @@ func update_defenses(dt: float) -> void:
 			var n: int = d.get("pellets", 1)
 			for i in n:
 				var spread := (i - (n - 1) / 2.0) * 0.16
-				Game.projectiles.append({"pos": muzzle, "vel": dir.rotated(spread) * 320.0, "dmg": max(1, int(d.damage / float(n) + 0.5)) if n > 1 else int(d.damage), "life": d.range * 16.0 / 320.0 + 0.05, "kind": "round"})
+				Game.projectiles.append({"look": {"shotgun_turret": "pellet", "crossbow_turret": "bolt", "flame_turret": "flame"}.get(o.type, "round"), "pos": muzzle, "vel": dir.rotated(spread) * 320.0, "dmg": max(1, int(d.damage / float(n) + 0.5)) if n > 1 else int(d.damage), "life": d.range * 16.0 / 320.0 + 0.05, "kind": "round"})
 			Sfx.play("swing")
 
 ## Raiders that bump into a barrier claw at it until it breaks.

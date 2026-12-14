@@ -1418,6 +1418,7 @@ func run_all() -> void:
 	run_decorate()
 	run_radio()
 	run_infected_ai()
+	await run_turretlook()
 	run_crawler()
 	run_picture_map()
 	run_keys_and_fx()
@@ -8728,3 +8729,65 @@ func run_tavern() -> void:
 	check("Tavern (Dec 12): the register opens Ruth's shop; in the evening 14 or more people are in (some sitting down), none in the morning",
 		reg != null and str(reg.get("shop", "")) == "tavern" and shop_open and evening >= 14 and sitting >= 2 and morning == 0,
 		"shop=%s evening=%d sitting=%d morning=%d" % [shop_open, evening, sitting, morning])
+
+# Dec 14: the nail turret turns, sweeping while it waits and facing what it shoots
+func run_turretlook() -> void:
+	start("survivor", 3)
+	var G = Game
+	var V = W.view
+	var sheet: Texture2D = Art.override("objects/nail_turret_scan.png")
+	check("Nail turret: the picture has 16 facings", sheet != null and sheet.get_width() == 640 and sheet.get_height() == 96)
+	var hm: GameMap = G.maps.homestead
+	at("homestead", 30, 24, "right")
+	var t := hm.dt(31, 24)
+	hm.remove_obj(t.x, t.y)
+	G.add_item("nail_turret", 1, {"silent": true})
+	select("nail_turret"); W.use_selected(0, false)
+	var tur = hm.get_obj(t.x, t.y)
+	if tur == null:      # the spot in front of you is design-grid based: place it straight
+		W.place_at(W.player_tile() + Vector2i(1, 0), "nail_turret")
+		tur = hm.get_obj(W.player_tile().x + 1, W.player_tile().y)
+	check("Nail turret: set down, it watches the way you were facing", tur != null and tur.get("face", "") == "right", str(tur))
+	if tur == null: return
+	var lo: float = V.turret_sweep(0.0, 0.0)
+	var hi: float = V.turret_sweep(0.0, V.TURRET_MOVE)
+	check("Nail turret: it sweeps a quarter turn to each side and rests at the ends", is_equal_approx(lo, -PI / 2) and is_equal_approx(hi, PI / 2) and is_equal_approx(V.turret_sweep(0.0, V.TURRET_MOVE + 0.5), PI / 2))
+	tur.ammo_n = 0
+	var a: Dictionary = V._turret_sprite(tur, hm, 1.0)
+	V.anim_t += 2.0
+	var b: Dictionary = V._turret_sprite(tur, hm, 1.0)
+	check("Nail turret: out of nails it stops, with its beam off", a.cell == b.cell and not a.live and not b.live, "%s %s" % [a.cell, b.cell])
+	tur.ammo_n = 50
+	tur.track = 1.0; tur.aim = PI
+	var c: Dictionary = V._turret_sprite(tur, hm, 1.0)
+	check("Nail turret: it swings round to face its target", c.cell % 16 == 8, str(c.cell))
+	var spot := Vector2i(int(tur.x), int(tur.y) + 3)
+	var wrong := []
+	var n := 0
+	for type in V.TURRET_LOOK:      # all six turrets: ready and moving, then empty or unpowered
+		hm.remove_obj(spot.x + n * 2, spot.y)
+		hm.add_obj(spot.x + n * 2, spot.y, type, {"face": "right", "ammo_n": 9, "powered": true})
+		var u = hm.get_obj(spot.x + n * 2, spot.y)
+		n += 1
+		var cells := {}
+		var on := true
+		for i in 8:
+			V.anim_t += 0.5
+			var sp: Dictionary = V._turret_sprite(u, hm, 0.5)
+			if sp.is_empty(): on = false; break
+			cells[sp.cell] = true
+			on = on and sp.live and sp.cell < 32 and sp.tex.get_width() == 40
+		u.ammo_n = 0; u.powered = false
+		var off: Dictionary = V._turret_sprite(u, hm, 0.5)
+		if not on or cells.size() < 2 or off.is_empty() or off.cell < 32 or off.live: wrong.append([type, cells.size(), off.get("cell", -1)])
+	check("Turrets: all six have pictures that move when ready and stop when empty or unpowered", n == 6 and wrong.is_empty(), str(wrong))
+	G.enemies.clear()
+	tur.track = 0.0; tur.cd = 0.0
+	G.player.pos = Vector2(tur.x * 16 - 120, tur.y * 16)
+	var e = W.spawn_enemy("shambler", 30, 24)
+	e.pos = Vector2(tur.x * 16 + 8, tur.y * 16 + 56)
+	e.state = "stun"; e.t = 99.0; e.vel = Vector2.ZERO
+	W._def_t = 0.0
+	W.update_defenses(0.05)
+	check("Nail turret: a shot starts it tracking", float(tur.get("track", 0.0)) > 0.0 and float(tur.get("aim", 0.0)) > 0.5, "track=%s aim=%s" % [tur.get("track"), tur.get("aim")])
+	G.enemies.clear()

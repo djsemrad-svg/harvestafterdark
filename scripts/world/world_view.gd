@@ -1236,6 +1236,76 @@ func _draw_ship_crate(o: Dictionary) -> bool:
 	draw_texture(t, Vector2(int(o.x) * 16 + int((w - t.get_width()) / 2), int(o.y) * 16 + 16 - t.get_height()))
 	return true
 
+## Dec 14: the turrets turn. Each sweeps slowly from side to side while it waits and swings round to what it
+## shoots; the arc pylon stands still and throws sparks. The pictures, objects/<turret>_scan.png (16 across,
+## rows: ready, ready second frame, empty or unpowered), are made by tools/turret_art.py.
+## muzzle: how far out the shot leaves, and how far down from the top of the picture. eye: the same for the
+## red sensor beam, on the two that have one.
+const TURRET_LOOK := {
+	"nail_turret": {"muzzle": [13.0, 13.3], "eye": [3.0, 7.2]},
+	"shotgun_turret": {"muzzle": [17.0, 17.0]},
+	"crossbow_turret": {"muzzle": [14.0, 19.0], "shot": "bolt"},
+	"flame_turret": {"muzzle": [14.0, 18.4], "shot": "flame"},
+	"sentry_turret": {"muzzle": [16.0, 19.5], "eye": [3.0, 13.7]},
+	"arc_pylon": {"muzzle": [0.0, 8.0], "still": true},
+}
+const TURRET_FACE := {"right": 0.0, "down": PI * 0.5, "left": PI, "up": PI * 1.5}
+const TURRET_SWEEP := PI * 0.5      # how far each side of the way it was set down
+const TURRET_MOVE := 3.2            # seconds from one side to the other
+const TURRET_HOLD := 0.9            # and the rest at each end
+var _turret_at := {}                # where each turret points right now, by map and tile
+var _turret_cut := {}
+
+## Where a waiting turret wants to point at time t: side to side around mid.
+static func turret_sweep(mid: float, t: float) -> float:
+	var leg := TURRET_MOVE + TURRET_HOLD
+	var p := fposmod(t, leg * 2.0)
+	var k := smoothstep(0.0, TURRET_MOVE, fmod(p, leg))
+	if p >= leg: k = 1.0 - k
+	return mid + TURRET_SWEEP * (k * 2.0 - 1.0)
+
+## Ready to fire: loaded, or powered for the two that run off the grid.
+static func turret_ready(o: Dictionary) -> bool:
+	if Data.obj_defs.get(o.type, {}).has("ammo"): return int(o.get("ammo_n", 0)) > 0
+	return bool(o.get("powered", false))
+
+func _turret_sprite(o: Dictionary, m: GameMap, dt: float) -> Dictionary:
+	var sheet: Texture2D = Art.override("objects/%s_scan.png" % o.type)
+	if sheet == null: return {}
+	var look: Dictionary = TURRET_LOOK[o.type]
+	var fh := sheet.get_height() / 3
+	var key := "%s:%d,%d" % [m.id, int(o.x), int(o.y)]
+	var mid: float = TURRET_FACE.get(o.get("face", "down"), PI * 0.5)
+	var ready := turret_ready(o)
+	var live := ready and not Repairs.broken(o)      # empty or broken, it stays where it stopped
+	var firing: bool = live and float(o.get("track", 0.0)) > 0.0
+	var cur: float = _turret_at.get(key, mid)
+	var col := 0
+	if look.get("still", false):
+		col = posmod(int(anim_t * 10.0) + int(o.x), 16) if live else 0
+	else:
+		if live:
+			var goal: float = float(o.get("aim", mid)) if firing else turret_sweep(mid, anim_t + int(o.x) * 1.7 + int(o.y) * 0.9)
+			var step: float = (14.0 if firing else 2.5) * dt
+			cur += clampf(angle_difference(cur, goal), -step, step)
+		_turret_at[key] = cur
+		col = posmod(roundi(cur / (PI / 8.0)), 16)
+	var row := 2 if not (live if look.get("still", false) else ready) else (int(anim_t * 8.0) % 2 if live else 0)
+	var cell := row * 16 + col
+	var id := "%s:%d" % [o.type, cell]
+	var cut: AtlasTexture = _turret_cut.get(id)
+	if cut == null or cut.atlas != sheet:
+		cut = AtlasTexture.new()
+		cut.atlas = sheet
+		cut.region = Rect2(col * 40, row * fh, 40, fh)
+		_turret_cut[id] = cut
+	return {"tex": cut, "ox": -15, "oy": 16 - fh, "cell": cell, "aim": cur, "live": live, "firing": firing}
+
+## Where the turret picture's gun ends, or its eye sits, in the world.
+func _turret_point(o: Dictionary, t: Dictionary, spot: Array) -> Vector2:
+	var d := Vector2.from_angle(t.aim)
+	return Vector2(int(o.x) * 16 + 8, int(o.y) * 16 + t.oy + spot[1]) + Vector2(d.x * spot[0], d.y * spot[0] * 0.5)
+
 func _draw_obj(o: Dictionary, m: GameMap, e: Dictionary) -> void:
 	var nb := 0
 	var is_bar: bool = Data.obj_defs.get(o.type, {}).get("barrier", false)
@@ -1266,6 +1336,10 @@ func _draw_obj(o: Dictionary, m: GameMap, e: Dictionary) -> void:
 		_draw_tall_grass(o, e)
 		return
 	var sp = Art.get_obj(o, e.season, fr, nb)
+	var turned := {}
+	if TURRET_LOOK.has(o.type):
+		turned = _turret_sprite(o, m, get_process_delta_time())
+		if not turned.is_empty(): sp = turned
 	if o.type == "ham_radio" and Radio.news() and int(anim_t * 2.0) % 2 == 0:      # today's bulletin not heard yet: the light blinks red
 		var nt: Texture2D = Art.override("objects/ham_radio_news.png")
 		if nt != null: sp = {"tex": nt, "ox": sp.ox, "oy": sp.oy}
@@ -1279,6 +1353,13 @@ func _draw_obj(o: Dictionary, m: GameMap, e: Dictionary) -> void:
 	if m == _kmap and m.in_bounds(int(o.x), int(o.y)) and not o.has("job") and not o.has("wear") and not m.dress_top.has(_kk[int(o.y) * m.w + int(o.x)]):
 		_ext[int(o.y) * m.w + int(o.x)] = [o, o.type, Rect2(opos, sp.tex.get_size())]
 	draw_texture(sp.tex, opos, _see_through(Rect2(opos, sp.tex.get_size()), (int(o.y) + int(o.get("h", 1))) * 16, m))
+	if turned.get("live", false) and TURRET_LOOK[o.type].has("eye"):      # the sensor's thin red beam shows where it is looking
+		var way := Vector2.from_angle(turned.aim)
+		var eye := _turret_point(o, turned, TURRET_LOOK[o.type].eye)
+		draw_line(eye, eye + Vector2(way.x * 14.0, way.y * 8.0), Color(1.0, 0.18, 0.18, 0.55), 1.0)
+		draw_line(eye + Vector2(way.x * 14.0, way.y * 8.0), eye + Vector2(way.x * 30.0, way.y * 17.0), Color(1.0, 0.18, 0.18, 0.22), 1.0)
+	if o.type == "flame_turret" and turned.get("firing", false) and float(o.get("track", 0.0)) > float(Data.obj_defs.flame_turret.rate) + 0.25:
+		_draw_flame_jet(_turret_point(o, turned, TURRET_LOOK[o.type].muzzle), Vector2.from_angle(turned.aim))
 	var dtop = m.dress_top.get(GameMap.k(int(o.x), int(o.y)))
 	if dtop != null:      # Dresser (Dec 2): something set down on a table, counter or desk
 		var tt: Texture2D = Art.override("decor/%s.png" % dtop.n)
@@ -1295,7 +1376,7 @@ func _draw_obj(o: Dictionary, m: GameMap, e: Dictionary) -> void:
 		draw_texture_rect(Art.get_icon(o.job.out), Rect2(bx, by, 12, 12), false)
 	if int(o.get("wear", 0)) > 0 and Repairs.broken(o):
 		# out of action after a raid: grey smoke drifting up and the odd spark (Repairs)
-		var top := Vector2(int(o.x) * 16 + 8, int(o.y) * 16 + sp.oy + 2)
+		var top := Vector2(int(o.x) * 16 + 8, int(o.y) * 16 + sp.oy + (10 if not turned.is_empty() else 2))
 		for i in 3:
 			var ph := fmod(anim_t * 0.6 + i / 3.0, 1.0)
 			var pp := top + Vector2(sin(anim_t * 1.7 + i * 2.1) * 2.0 + (i - 1) * 2, -ph * 12.0)
@@ -1307,7 +1388,19 @@ func _draw_obj(o: Dictionary, m: GameMap, e: Dictionary) -> void:
 			draw_rect(Rect2(spk.round() + Vector2(1, -1), Vector2(1, 1)), Color("#ffb040"))
 	if o.get("flash", 0.0) > 0:
 		var mz := Vector2(int(o.x) * 16 + 8, int(o.y) * 16 + 2) + Vector2.from_angle(o.get("aim", 0.0)) * 8
+		if not turned.is_empty():      # the flash sits at the end of the turned barrel
+			mz = _turret_point(o, turned, TURRET_LOOK[o.type].muzzle)
 		draw_rect(Rect2(mz.round() - Vector2(1, 1), Vector2(3, 3)), Color("#fff0a0"))
+
+## The flame turret's jet: a short cone of fire that flickers.
+func _draw_flame_jet(from: Vector2, way: Vector2) -> void:
+	var across := way.orthogonal()
+	for i in 14:
+		var k := (i + fmod(anim_t * 30.0, 1.0)) / 14.0
+		var p := from + Vector2(way.x, way.y * 0.6) * (k * 26.0) + across * (sin(i * 2.3 + anim_t * 25.0) * k * 5.0)
+		var col := Color("#fff0a0") if k < 0.25 else (Color("#ffb040") if k < 0.6 else Color(0.9, 0.3, 0.15, 0.8 - (k - 0.6)))
+		var sz := 1.0 + floorf(k * 3.0)
+		draw_rect(Rect2((p - Vector2(sz, sz) * 0.5).round(), Vector2(sz, sz)), col)
 
 ## Raised-bed edging, fertilizer specks and a pest-spray tint on tilled soil.
 func _soil_extras(s: Dictionary, pos: Vector2) -> void:
@@ -1534,7 +1627,7 @@ func _ellipse(at: Vector2, r: Vector2, col: Color) -> void:
 	draw_colored_polygon(pts, col)
 
 func _draw_projectile(pr: Dictionary) -> void:
-	var k: String = pr.get("kind", "round")
+	var k: String = pr.get("look", pr.get("kind", "round"))
 	var dirv: Vector2 = pr.vel.normalized() if pr.vel != Vector2.ZERO else Vector2.RIGHT
 	match k:
 		"snowball":      # Dec 13
@@ -1560,6 +1653,8 @@ func _draw_projectile(pr: Dictionary) -> void:
 			draw_set_transform((pr.pos - Vector2(0, up)).round(), anim_t * 10.0, Vector2(0.6, 0.6) * (16.0 / tex2.get_width()))
 			draw_texture(tex2, -tex2.get_size() / 2.0)
 			draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+		"flame":
+			draw_rect(Rect2(pr.pos.round() - Vector2(1, 1), Vector2(3, 3)), Color("#ffb040"))
 		"acid":
 			draw_circle(pr.pos, 2.0, Color("#a8e040"))
 		"flare":

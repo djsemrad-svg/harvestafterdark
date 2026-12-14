@@ -2312,3 +2312,35 @@ object count, both passed on rerun).
   (both) so letters space evenly; his originals untouched. Existing settings move to OS Pixel once (text_default 2).
 - Clear, Pixelify and Pixel remain. Checked screenshots of the menus, tutorial and dialogue.
 Full tests 645/646 (the old "default is Clear" check; updated, run_modernui then 11/11).
+
+## Dec 14: nail turret is now a nail gun on a tripod (pushed Dec 14)
+
+- Daniel asked for more directions and slow side to side scanning, then sent a reference picture (nail gun on a
+  tripod with a sensor box and red laser) and asked to use our nail gun with LimeZu pieces. A nail strip and
+  ammo box were tried; he asked to remove them and put a car battery beside the base instead (looks only,
+  the turret needs no power).
+- Art: `art/objects/nail_turret_scan.png` (16 directions), built by `tools/turret_art.py`. LimeZu: camera tripod
+  legs. Drawn in code: the gun (in our nail gun's colours; `yellow` argument for a yellow one), sensor box, wire,
+  magazine, car battery and leads, shadow.
+- Game: faces the way you faced when placing it, sweeps 90 degrees each side, turns to targets, red beam while
+  loaded (out of nails: stops and the beam goes off). Old `nail_turret.png` and the backpack icon are untouched.
+
+## Dec 14: the other five turrets have new pictures (pushed Dec 14)
+
+- Daniel sent 10 reference pictures (two each for shotgun, crossbow, flamethrower, sentry, arc pylon), said some
+  are too high tech or polished, and to use LimeZu and in-game assets as much as possible.
+- Art: `art/objects/{shotgun_turret,crossbow_turret,flame_turret,sentry_turret,arc_pylon}_scan.png`, built by
+  `tools/turret_art.py` (which runs `tools/turret_art_more.py`). Rerun: `python3 -I tools/turret_art.py <packs> art`.
+- First version (see the changes below): spotlight tripod (shotgun), pier barrel (crossbow base), cross foot (flame), antenna mast and generator
+  warning panel (arc pylon). From our game: shotgun and rifle pictures (Starbound "Realistic Weapons" sheet, not
+  LimeZu), crossbow picture (drawn in code). Everything else is drawn in code.
+- Game: same scan behaviour as the nail turret. Red beam on nail and sentry only. Crossbow shows bolts, shotgun
+  pellets, flamer a flame jet. Arc starts at the top of the pylon (range unchanged). Gameplay numbers unchanged.
+- Old pictures and backpack icons untouched. Ask before changing icons.
+- Same day, Daniel's feedback: shotgun turret now has one barrel (our pump shotgun picture, Starbound sheet, wood
+  stock). Sentry has a bore at the muzzle, darker receiver detail and stands on the LimeZu rusty oil drum
+  (tileset 56) in place of the coded drum and legs. Arc pylon rebuilt to look homemade: LimeZu tires (tileset 22),
+  with a wood post, hand-wound copper coil, taped pot-like ball, glass insulators and car battery drawn in code
+  (battery is looks only; it still needs a generator). Antenna mast and warning panel no longer used.
+- Checks: full run 653/653 before these three picture changes (the test program then crashed while closing);
+  turretlook 7/7 after. Filmed in game. Pushed Dec 14.
