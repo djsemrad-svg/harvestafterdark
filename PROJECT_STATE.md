@@ -2419,3 +2419,18 @@ no license file, source unknown, not known to be LimeZu.
 - Daniel (ring of soil round a centre tile): inside corners carry the lip and the face round the corner, so a gap
   in the middle of a patch gets the same edges as the outside (plain soil, no wooden frame).
 - No gameplay change. Tests `--only=soillook` (5). Full run 695/696 (menu lag object count, the known chance miss).
+
+## Dec 21: the old trailer and a farm hand (not pushed yet; Daniel: "use your picks")
+- `scripts/world/farm_hand.gd` (FarmHand). The trailer's door opens (map `trailer`, 11 x 7). Run-down inside
+  (layout trailer0_v1): crates, barrels, a chair, and a notice board (`trailer_board`, a copy of LimeZu's camping
+  notice board) with the repair list: 150 wood, 40 scrap, 8 iron bars, 20 cloth and 2,500 gold. Jo's crew fixes it
+  overnight (trailer1_v1: bed, kitchen, table, armchair, lamp, rug; the farmhouse's LimeZu furniture).
+- Hiring at the board once the refugee camp is in town (Refugees stage 2+) and camp goodwill is 30+. Three people
+  from the camp: Roz Pike (waters twice as much), Hank Ferro (holds off twice as many at night), Wes Okoye (animals
+  warm twice as fast). Faces: spares 32, 22, 23 from Daniel's portrait set, now reserved (`Faces.RESERVED`).
+- The hand is a neighbour (`Data.npcs.farmhand`, added only while hired; `FarmHand.sync_npc` at session start):
+  schedule on the farm by day and in the trailer at night, talk, gifts, friendship.
+- Each morning, if you have 30 gold: paid, waters up to 40 (80) dry planted tiles nearest the house, pets every
+  animal. In a raid holds off 2 (4). Unpaid: no chores, no help. Let them go at the board.
+- State: `state.farm_hand` {fixed, fix_day, who, since, unpaid}. Tests `--only=farmhand` (11).
+- Full run 703/707: menu lag, a camp tarp count and a boss crew check (both passed alone), and the known one.

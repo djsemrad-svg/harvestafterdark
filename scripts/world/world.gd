@@ -2389,6 +2389,7 @@ func interact_object(o: Dictionary) -> void:
 	var def: Dictionary = Data.obj_defs.get(o.type, {})
 	if Refugees.interact(o): return
 	if FarmCave.interact(o): return
+	if FarmHand.interact(o): return
 	if o.has("owned"):      # a neighbour's cupboards and drawers (TownDress.home_rooms)
 		Game.ui.say("", "Those are %s's things. Best leave them be." % str(o.owned))
 		return

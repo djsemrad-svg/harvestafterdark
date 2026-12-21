@@ -74,14 +74,15 @@ static func dress(folk: Array) -> void:
 ## A second "Bea" gets a spare face that suits the name (no balding, grey-chinned Bea). The other names take any spare.
 const MEN := ["abe", "bo", "cal", "dane", "eli", "ezra", "gus", "hal_jr", "ivo", "ned", "uri", "walt", "zeke"]
 const WOMEN := ["bea", "cleo", "dot", "fay", "gwen", "hana", "mae", "ola", "pia", "rosa", "tess", "vi", "yara"]
-const SPARE_MEN := [2, 4, 5, 7, 10, 11, 14, 16, 17, 18, 19, 20, 22, 23]
-const SPARE_WOMEN := [1, 3, 6, 8, 9, 12, 13, 15, 21, 24, 25, 26, 28, 30, 32]
+const SPARE_MEN := [2, 4, 5, 7, 10, 11, 14, 16, 17, 18, 19, 20]
+const SPARE_WOMEN := [1, 3, 6, 8, 9, 12, 13, 15, 21, 24, 25, 26, 28, 30]
+const RESERVED := [22, 23, 32]      # Dec 21: kept for the farm hands (FarmHand.PEOPLE)
 
 static func spares_for(who: String) -> Array:
 	var s := _slug(who)
 	if MEN.has(s): return SPARE_MEN
 	if WOMEN.has(s): return SPARE_WOMEN
-	return range(1, SPARE + 1)
+	return range(1, SPARE + 1).filter(func(i): return not RESERVED.has(i))
 
 ## The neighbours' looks (Data.npcs), once at start-up.
 static func setup(data) -> void:

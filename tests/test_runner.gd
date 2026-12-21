@@ -1414,6 +1414,7 @@ func run_all() -> void:
 	run_faces()
 	run_farmcave()
 	run_soillook()
+	run_farmhand()
 	run_hats()
 	run_interiors()
 	run_sitting()
@@ -8911,7 +8912,7 @@ func run_faces() -> void:
 	check("Faces: every listed line names a real expression", bad.is_empty() and Moods.LINES.size() > 200, str(Moods.LINES.size()))
 	var twins: Array = [{"name": "Bea", "look": {}, "role": "walk", "seed": 16}, {"name": "Bea", "look": {}, "role": "walk", "seed": 16}]
 	Faces.dress(twins)
-	check("Faces: a second person with the same name gets a different face that suits it", twins[0].look.face_id == "townsfolk_bea" and Faces.SPARE_WOMEN.has(int(str(twins[1].look.face_id).get_slice("_", 2))), str(twins[1].look.face_id))
+	check("Faces: a second person with the same name gets a different face that suits it", twins[0].look.face_id == "townsfolk_bea" and Faces.SPARE_WOMEN.has(int(str(twins[1].look.face_id).get_slice("_", 2))) and not Faces.RESERVED.has(int(str(twins[1].look.face_id).get_slice("_", 2))), str(twins[1].look.face_id))
 
 # Dec 21: roadmap 12, the hidden cave behind the old pines (FarmCave).
 func _reach(m: GameMap, from: Vector2i, to: Vector2i) -> bool:
@@ -9008,3 +9009,53 @@ func run_soillook() -> void:
 	check("Soil: ordinary soil never looks raised", int(plain[1]) == 0)
 	var t0: Texture2D = SL._tile(int(mid[0]), int(mid[1]), false, "spring", 0, 30, 50)
 	check("Soil: pictures are made once and kept", is_same(t0, SL._tile(int(mid[0]), int(mid[1]), false, "spring", 0, 30, 50)))
+
+# Dec 21: the old trailer and the farm hand (FarmHand).
+func run_farmhand() -> void:
+	start("survivor", 3)
+	var G = Game
+	var hm: GameMap = G.maps.homestead
+	check("Trailer: its door on the farm leads inside", hm.warps.any(func(w): return w.to == FarmHand.MAP) and G.maps.has(FarmHand.MAP) and not FarmHand.fixed())
+	G.change_map(FarmHand.MAP, 5, 5, "up", {"silent": true})
+	var board = G.map.get_obj(FarmHand.BOARD.x, FarmHand.BOARD.y)
+	check("Trailer: run-down inside, with the repair list on its board", board != null and str(board.type) == "trailer_board" and G.map.layout == "trailer0_v1")
+	for r in FarmHand.REPAIR: G.add_item(str(r[0]), int(r[1]), {"silent": true})
+	G.state.money = FarmHand.REPAIR_GOLD + 500
+	FarmHand.pay_repair()
+	var paid: bool = G.count_item("iron_bar") == 0 and int(G.state.money) == 500
+	U.close_all()
+	sleep()
+	check("Trailer: Jo's crew fixes it up overnight", paid and FarmHand.fixed() and G.maps[FarmHand.MAP].layout == "trailer1_v1" and G.maps[FarmHand.MAP].get_obj(1, 2).type == "bed")
+	Refugees.st().stage = 1
+	var early: String = FarmHand.can_hire()
+	Refugees.st().stage = 2; Refugees.st().goodwill = 10
+	var low: String = FarmHand.can_hire()
+	Refugees.st().goodwill = 40
+	check("Hand: only once the camp is in town and trusts you", early != "" and low != "" and FarmHand.can_hire() == "")
+	FarmHand.hire("roz")
+	check("Hand: joins the neighbours, with a face from the portrait set", Data.npcs.has(FarmHand.ID) and G.npcs.has(FarmHand.ID) and str(Data.npcs[FarmHand.ID].look.get("face_id", "")) == "unassigned_extra_32")
+	clear_tile(hm, 33, 12); clear_tile(hm, 34, 12)
+	hm.soil["33,12"] = {"w": 0, "crop": {"id": "potato", "g": 1}}
+	hm.soil["34,12"] = {"w": 0, "crop": null}
+	G.state.money = 100
+	G.state.weather_tomorrow = "sun"
+	sleep()
+	var s1 = hm.soil.get("33,12")
+	check("Hand: paid each morning, waters planted soil that is dry", int(G.state.money) == 100 - FarmHand.WAGE and s1 != null and int(s1.w) == 1)
+	G.state.money = 0
+	hm.soil["33,12"].w = 0
+	G.state.weather_tomorrow = "sun"
+	sleep()
+	check("Hand: no pay, no chores", int(FarmHand.st().unpaid) == 1 and int(hm.soil["33,12"].w) == 0 and FarmHand.raid_kills(5) == 0)
+	G.state.money = 200
+	FarmHand.st().unpaid = 0
+	check("Hand: helps hold off raids (the guard holds off more)", FarmHand.raid_kills(5) == 2)
+	sleep()
+	G.quit_to_title()
+	G.load_game("survivor", 3)
+	check("Hand: still there after saving and loading", FarmHand.hired() == "roz" and Data.npcs.has(FarmHand.ID) and G.npcs.has(FarmHand.ID) and FarmHand.fixed())
+	FarmHand.let_go()
+	check("Hand: can be let go", FarmHand.hired() == "" and not Data.npcs.has(FarmHand.ID))
+	G.quit_to_title()
+	start("survivor", 2)
+	check("Hand: a different save has no farm hand", not Data.npcs.has(FarmHand.ID) and not G.npcs.has(FarmHand.ID))

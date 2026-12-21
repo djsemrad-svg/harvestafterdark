@@ -63,10 +63,11 @@ static func farmhouse() -> Dictionary:
 	MapScale.fit_to_art(fh, 1)      # as big as its picture, standing on its door
 	return fh
 
-## The old trailer between the greenhouse and the house: scenery for now (someone may live in it later).
+## The old trailer between the greenhouse and the house (FarmHand: repair it, then a farm hand lives in it).
 static func farm_trailer() -> Dictionary:
 	var tr := {"kind": "farm_trailer", "x": 16, "y": 4, "w": 5, "h": 5, "door_x": 18, "door_y": 8, "no_doorstep": true,
-		"text": "An old trailer up on blocks, the door rusted shut. With enough work, someone could live in it."}
+		"warp": {"to": "trailer", "tx": 5, "ty": 5, "dir": "up"},      # Dec 21: you can go in (FarmHand)
+		"text": "An old trailer up on blocks. With enough work, someone could live in it."}
 	MapScale.fit_to_art(tr, 1)
 	return tr
 

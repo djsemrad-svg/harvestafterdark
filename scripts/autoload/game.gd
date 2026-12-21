@@ -944,6 +944,7 @@ func build_persistent_maps() -> void:
 	maps.merge(Highlands.all_maps(int(state.seed)))      # Dec 13: Frostback Highlands, up past the Ridge
 	maps.merge(Riverside.all_maps(int(state.seed)))
 	maps[FarmCave.ID] = FarmCave.build()
+	maps[FarmHand.MAP] = FarmHand.trailer(FarmHand.fixed())      # Dec 21
 	Angling.add_to_town(maps)
 	Restoration.setup(maps)
 	# outdoor maps are laid out on a design grid and built at twice the size (see MapScale)
@@ -1188,6 +1189,7 @@ func start_session() -> void:
 	gear_changed()
 	apply_carry()
 	build_persistent_maps()
+	FarmHand.sync_npc()      # Dec 21: a hired farm hand is one of the neighbours
 	player = {"pos": Vector2.ZERO, "dir": "down", "frame": 0, "walk_t": 0.0, "moving": false, "swing": null, "iframes": 0.0, "kb": Vector2.ZERO}
 	npcs = {}
 	for id in Data.npcs:
@@ -2405,6 +2407,8 @@ func resolve_raid(m: GameMap) -> Array:
 			var k2: int = min(left, int(Balance.animals.dog_night_kills))
 			dog_kills += k2
 			left -= k2
+	var hand_kills := FarmHand.raid_kills(left)      # Dec 21
+	left -= hand_kills
 	# an open animal door is an invitation
 	var lost_names := []
 	var open_doors := []
@@ -2463,6 +2467,7 @@ func resolve_raid(m: GameMap) -> Array:
 	if int(r.killed) > 0: parts.append("you put down %d yourself" % int(r.killed))
 	if turret_kills > 0: parts.append("your turrets stopped %d" % turret_kills)
 	if dog_kills > 0: parts.append("your dog drove off %d" % dog_kills)
+	if hand_kills > 0: parts.append("your farm hand held off %d" % hand_kills)
 	if wire_kills > 0: parts.append("your wire fences finished off %d" % wire_kills)
 	if damaged > 0: parts.append("%d barrier section%s took damage" % [damaged, "" if damaged == 1 else "s"])
 	if broke > 0: parts.append("%d broke" % broke)
@@ -4199,6 +4204,7 @@ func end_day(reason: String) -> void:
 			s.w = 1 if ((waters and m.outdoor) or keep) else 0
 	var sprinkled := run_sprinklers()
 	if sprinkled: rep.lines.append("Your sprinklers watered %d tiles." % sprinkled)
+	FarmHand.overnight(rep)      # Dec 21: the trailer repair, the farm hand's chores
 	for mid in maps:
 		for kk in maps[mid].objects:
 			var o: Dictionary = maps[mid].objects[kk]
