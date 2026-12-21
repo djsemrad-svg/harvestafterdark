@@ -1412,6 +1412,7 @@ func run_all() -> void:
 	run_detector()
 	run_modernui()
 	run_faces()
+	run_farmcave()
 	run_hats()
 	run_interiors()
 	run_sitting()
@@ -6718,6 +6719,7 @@ func run_terrain() -> void:
 			var post := Rect2i(Outpost.BOX.position.x, Outpost.BOX.position.y, Outpost.BOX.size.x, Outpost.BOX.size.y)      # the army post is sealed by design until its gate opens (own test)
 			for w in m.warps:
 				if id == "highlands" and post.has_point(Vector2i(int(w.x), int(w.y))): continue
+				if w.get("to", "") == FarmCave.ID: continue      # Dec 21: hidden behind the old pines by design (own test, run_farmcave)
 				var ok := false
 				for dy in range(-1, int(w.get("h", 1)) + 1):
 					for dx in range(-1, int(w.get("w", 1)) + 1):
@@ -8823,14 +8825,14 @@ func run_farmgrow() -> void:
 	check("Farm: trees either side of the pond", beside == 6, "trees=%d" % beside)
 	G.change_map("homestead", 64, 12, "up", {"silent": true})
 	var cp: Dictionary = m.get_obj(64, 10)
-	W.apply_tool("axe", 1, [Vector2i(64, 10)])
-	var held: bool = float(cp.hp) == 16.0
+	W.apply_tool("axe", 2, [Vector2i(64, 10)])
+	var held: bool = float(cp.hp) == 22.0
 	var unseen: int = Art.get_obj(mouth, "spring").tex.get_width()
 	for i in 40:
 		if m.get_obj(64, 10) == null or str(m.get_obj(64, 10).type) == "stump": break
-		W.apply_tool("axe", 2, [Vector2i(64, 10)])
+		W.apply_tool("axe", 3, [Vector2i(64, 10)])
 	var felled = m.get_obj(64, 10)
-	check("Farm: the cave pines need an iron axe", held and (felled == null or str(felled.type) == "stump"), "held=%s" % held)
+	check("Farm: the cave pines need a silver axe", held and (felled == null or str(felled.type) == "stump"), "held=%s" % held)
 	var seen: int = Art.get_obj(mouth, "spring").tex.get_width()
 	check("Farm: the cave is hidden until a pine comes down", unseen == 1 and seen > 100, "%d then %d" % [unseen, seen])
 	G.change_map("house", 6, 8, "down", {"silent": true})
@@ -8909,3 +8911,70 @@ func run_faces() -> void:
 	var twins: Array = [{"name": "Bea", "look": {}, "role": "walk", "seed": 16}, {"name": "Bea", "look": {}, "role": "walk", "seed": 16}]
 	Faces.dress(twins)
 	check("Faces: a second person with the same name gets a different face that suits it", twins[0].look.face_id == "townsfolk_bea" and Faces.SPARE_WOMEN.has(int(str(twins[1].look.face_id).get_slice("_", 2))), str(twins[1].look.face_id))
+
+# Dec 21: roadmap 12, the hidden cave behind the old pines (FarmCave).
+func _reach(m: GameMap, from: Vector2i, to: Vector2i) -> bool:
+	var seen := {from: true}
+	var q := [from]
+	while not q.is_empty():
+		var c: Vector2i = q.pop_back()
+		if c == to: return true
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = c + d
+			if seen.has(n) or m.is_solid(n.x, n.y) or not m.can_step(c.x, c.y, n.x, n.y): continue
+			seen[n] = true
+			q.append(n)
+	return false
+
+func run_farmcave() -> void:
+	terrain_on = true
+	start("survivor", 3)
+	var G = Game
+	var m: GameMap = G.maps.homestead
+	var pines := MapBuilder.HOME_CAVE_TREES.filter(func(at): var o = m.get_obj(at.x, at.y); return o != null and str(o.type) == "cave_pine" and int(o.w) == 2)
+	check("Cave: five old pines, two tiles wide, with their own bigger pictures", pines.size() == 5 and Art.get_obj(m.get_obj(60, 10), "summer").tex.get_height() > 110)
+	var mouth: Vector2i = FarmCave.MOUTH[0]
+	check("Cave: no way to the mouth while the pines stand", not _reach(m, Vector2i(64, 14), mouth) and m.warps.any(func(w): return w.to == FarmCave.ID))
+	G.change_map("homestead", 64, 12, "up", {"silent": true})
+	G.state.tools.axe.tier = 2
+	W.apply_tool("axe", 2, [Vector2i(64, 10)])
+	var held: bool = m.get_obj(64, 10) != null and float(m.get_obj(64, 10).hp) == 22.0
+	G.state.tools.axe.tier = 3
+	for i in 40:
+		if m.get_obj(64, 10) == null: break
+		W.apply_tool("axe", 3, [Vector2i(64, 10)])
+	check("Cave: an iron axe can't cut an old pine, a silver one can", held and m.get_obj(64, 10) == null and m.get_obj(65, 10) == null)
+	check("Cave: once a pine is down, the cave shows and you can walk in", _reach(m, Vector2i(64, 14), mouth) and Art.get_obj(m.get_obj(64, 9), "spring").tex.get_width() > 100)
+	G.change_map(FarmCave.ID, FarmCave.ENTRY.x, FarmCave.ENTRY.y, "up", {"silent": true})
+	var c: GameMap = G.map
+	var chest = c.get_obj(3, 3)
+	var lz := ["cave_cache", "cave_journal", "cave_herb", "boarded_tunnel", "cave_campfire", "cave_bedroll", "cave_lantern", "cave_backpack", "cave_logs", "cave_barrel", "cave_rock_0", "cave_rock_1", "cave_rock_2", "cave_rock_3", "cave_mush_0", "cave_mush_1", "part"]
+	var odd := c.objects.values().filter(func(o): return not lz.has(str(o.type))).map(func(o): return o.type)
+	check("Cave: only LimeZu pictures inside (cave_ props, LimeZu floor details, the LimeZu wall and floor)", odd.is_empty() and c.decor.values().all(func(n): return str(n).begins_with("lz_")) and c.tile_at(10, 13) == "mfloor7", str(odd))
+	check("Cave: first visit finds the old owner's cache and journal", G.state.flags.get("farm_cave_found", false) and chest != null and chest.items.size() >= 8 and c.get_obj(7, 3).type == "cave_journal")
+	W.interact_object(c.get_obj(7, 3))
+	U.close_all()
+	check("Cave: reading the journal page is remembered", G.state.flags.get("farm_cave_journal", false))
+	var herb = c.get_obj(FarmCave.HERB.x, FarmCave.HERB.y)
+	var before: int = G.count_item(FarmCave.HERB_ITEM)
+	W.interact_object(herb)
+	check("Cave: the Hollowroot can be picked", G.count_item(FarmCave.HERB_ITEM) == before + 1 and c.get_obj(FarmCave.HERB.x, FarmCave.HERB.y) == null)
+	var picked: int = int(G.state.day)
+	G.state.day = picked + 29; FarmCave.daily(G.maps)
+	var early: bool = c.get_obj(FarmCave.HERB.x, FarmCave.HERB.y) == null
+	G.state.day = picked + 30; FarmCave.daily(G.maps)
+	check("Cave: it grows back after 30 days, not before", early and c.get_obj(FarmCave.HERB.x, FarmCave.HERB.y) != null)
+	G.state.day = picked
+	chest.items.clear()
+	sleep()
+	G.quit_to_title()
+	G.load_game("survivor", 3)
+	var c2: GameMap = G.maps[FarmCave.ID]
+	check("Cave: the cache doesn't come back after saving and loading", c2.get_obj(3, 3).items.is_empty() and G.maps.homestead.get_obj(64, 10) == null)
+	# an older save: pines one tile wide
+	var h: GameMap = G.maps.homestead
+	for at in MapBuilder.HOME_CAVE_TREES:
+		h.remove_obj(at.x, at.y)
+		h.add_obj(at.x, at.y, "cave_pine", {"tk": 1})
+	FarmCave.setup_farm(h)
+	check("Cave: older saves get the wide old pines", MapBuilder.HOME_CAVE_TREES.all(func(at): return int(h.get_obj(at.x, at.y).get("w", 1)) == 2) and not _reach(h, Vector2i(64, 14), mouth))

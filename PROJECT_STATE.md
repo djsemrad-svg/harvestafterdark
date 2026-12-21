@@ -2384,3 +2384,24 @@ no license file, source unknown, not known to be LimeZu.
   The zip's own colours are kept in `art_orig/faces/`; copy them back over `art/faces/` to undo. If the faces are ever
   replaced from a new zip, delete `art_orig/faces/` before running the tool again.
 - Tests: `--only=faces`.
+
+## Dec 21: hidden farm cave (roadmap 12a; not pushed yet)
+- Daniel: the old pines need a tier 3 (silver) axe and should look unique and bigger; a small cave for now.
+- Pines: `cave_pine` is 2 tiles wide (no gaps), hp 22, min tier 3, no stump, more wood and hardwood. Pictures
+  `objects/cave_pine_<season>_<v>.png` (`tools/farm_cave_art.py`): LimeZu pines (lzpine2, lzpine3) with extra crown
+  tiers and a wider, taller trunk, made by repeating and sliding their own rows (nothing resized). Drawn in code:
+  roots, moss, darker bluer needles. Older saves get the wide pines on load (`FarmCave.setup_farm`).
+- The cave still isn't drawn while all five pines stand (`MapBuilder.cave_screened`). Once one is down the mouth
+  (63-64, 9) can be walked into; it is reachable only when pine 62 or 64 is cut.
+- Inside, map `farm_cave` ("Old Pine Cave", `scripts/world/farm_cave.gd`). Daniel (Dec 21): only LimeZu inside.
+  Walls: tile `mwall7` (the mine's LimeZu dirt-topped cliff pieces, copied to `mine/wall_mwall7_*`). Floor: `mfloor7`
+  (LimeZu dirt tiles, darkened). Props are `cave_*` objects cut from Modern Exteriors tilesets 22, 23, 106 (the
+  RPG Maker sheets are exact 3x enlargements, shrunk back to 16 px first) or copied from LimeZu pieces already in
+  the game (crates, barrel, boards); floor details only `lz_*`. Contents: the old owner's crates (`cave_cache`,
+  once; kept by maps_dyn), journal note on a post (flag `farm_cave_journal`), Hollowroot (`cave_herb`, new item,
+  full heal, regrows 30 days after picking, flag `farm_cave_herb_day`), a boarded-up tunnel for the later shortcut
+  network (12b). The Hollowroot's backpack icon is still drawn in code like other items.
+- Terrain: the back cliff may stand right above the cave mouth (warps to the cave are skipped in the warp rule).
+- Tests: `--only=farmcave` (11, includes a LimeZu-only check). Full run after the LimeZu redo 689/691 (menu lag and
+  an infected fence check, which passed alone). Earlier full run 686/690: the cave warp in the terrain reach check (now skipped, terrain
+  7/7) and the back cliff check (fixed, farmgrow 22/22); infected colour and menu lag are the known chance misses.

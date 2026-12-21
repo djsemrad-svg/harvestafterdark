@@ -202,7 +202,7 @@ func is_solid(x: int, y: int) -> bool:
 	var o = objects.get(k(x, y))
 	if o != null:
 		if o.type == "part":
-			return true
+			return not o.get("walk", false)      # Dec 21: a cave mouth's open floor
 		if o.get("broken", false) or o.get("open", false):
 			return false
 		if Data.obj_defs.get(o.type, {}).get("solid", false):

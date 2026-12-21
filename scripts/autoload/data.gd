@@ -311,7 +311,7 @@ var skills := {
 var obj_defs := {
 	"tree": {"solid": true, "hp": 10, "tool": "axe", "min_tier": 0, "drops": [["wood", 5, 8]], "xp": ["foraging", 10], "becomes": "stump"},
 	"pine": {"solid": true, "hp": 11, "tool": "axe", "min_tier": 0, "drops": [["wood", 6, 9]], "xp": ["foraging", 10], "becomes": "stump"},
-	"cave_pine": {"solid": true, "hp": 16, "tool": "axe", "min_tier": 2, "becomes": "stump", "drops": [["wood", 8, 12], ["hardwood", 1, 2]], "xp": ["foraging", 20], "hint": "This old pine is too thick. An iron axe could bring it down."},
+	"cave_pine": {"solid": true, "hp": 22, "w": 2, "tool": "axe", "min_tier": 3, "drops": [["wood", 14, 20], ["hardwood", 3, 5]], "xp": ["foraging", 30], "hint": "This old pine is far too thick. Only a silver axe could bring it down."},
 	"stump": {"solid": true, "hp": 4, "tool": "axe", "min_tier": 0, "drops": [["wood", 2, 3]], "xp": ["foraging", 4]},
 	"big_stump": {"solid": true, "hp": 10, "tool": "axe", "min_tier": 1, "drops": [["wood", 10, 14]], "xp": ["foraging", 20], "hint": "This stump is too large. An upgraded axe could split it."},
 	"rock": {"solid": true, "hp": 3, "tool": "pickaxe", "min_tier": 0, "drops": [["stone", 1, 2]], "xp": ["mining", 3]},
@@ -1136,6 +1136,7 @@ func _init() -> void:
 	Refugees.register(self)
 	Coast.register(self)
 	Hollow.register(self)
+	FarmCave.register(self)      # Dec 21: roadmap 12, the hidden cave behind the old pines
 	Highlands.register(self)      # Dec 13: the northern wild map past the Ridge
 	Radio.register(self)
 

@@ -943,6 +943,7 @@ func build_persistent_maps() -> void:
 	maps.merge(Hollow.all_maps(int(state.seed)))      # Dec 7: Cedar Hollow, down the river
 	maps.merge(Highlands.all_maps(int(state.seed)))      # Dec 13: Frostback Highlands, up past the Ridge
 	maps.merge(Riverside.all_maps(int(state.seed)))
+	maps[FarmCave.ID] = FarmCave.build()
 	Angling.add_to_town(maps)
 	Restoration.setup(maps)
 	# outdoor maps are laid out on a design grid and built at twice the size (see MapScale)
@@ -983,6 +984,7 @@ func build_persistent_maps() -> void:
 		if m.layout != "": state.maps_dyn[id].layout = m.layout
 	if grow: FarmGrow.apply(maps.homestead, int(state.seed))      # Dec 14: an older farm moves onto the bigger one
 	state.flags["_farm72"] = true
+	FarmCave.setup_farm(maps.homestead)      # Dec 21: the old pines and the way into the cave
 	_restore_dropped()
 	sync_gates()
 	Terrain.setup(maps)
@@ -1304,6 +1306,7 @@ func change_map(id: String, tx: int, ty: int, dir: String, opts := {}) -> void:
 	if not event.is_empty() and event.get("map", "") != id:
 		fail_event("You left the overpass. The bus won't come without a clear road. Light the flare again to retry.")
 	map = m
+	if id == FarmCave.ID and not state.is_empty(): FarmCave.entered()
 	if not player.is_empty(): player.erase("sit")
 	if Decorate.on: Decorate.finish()
 	if m.indoor:
@@ -2756,6 +2759,7 @@ func spawn_daily_content(first: bool) -> void:
 					break
 	Coast.daily_beach(maps, r)
 	Hollow.daily(maps, r)
+	FarmCave.daily(maps)
 	Highlands.daily(maps, r)
 	Detector.morning(maps, r)
 	if first:

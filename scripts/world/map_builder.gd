@@ -88,12 +88,12 @@ static func homestead(world_seed: int) -> GameMap:
 	m.add_obj(68, 17, "sign", {"text": "$PROPERTY"})
 	m.add_obj(27, 23, "big_stump")
 	m.add_obj(19, 27, "boulder"); m.add_obj(33, 24, "boulder")
-	# the mouth of the future cave in the cliff (LimeZu's rock cave), hidden behind old pines that take an iron axe
+	# the mouth of the cave in the cliff (LimeZu's rock cave), hidden behind old pines that take a silver axe (FarmCave)
 	m.add_obj(HOME_CAVE.x - 4, HOME_CAVE.y - 2, "rock_cave", {"w": 8, "h": 3, "v": 0, "screened": true,
 		"text": "A cave mouth in the back cliff. Cold air comes out of it."})
 	for i in HOME_CAVE_TREES.size():
 		var at: Vector2i = HOME_CAVE_TREES[i]
-		m.add_obj(at.x, at.y, "cave_pine", {"tk": 1 + i % 2})
+		m.add_obj(at.x, at.y, "cave_pine", {"w": 2, "v": i % 4})
 	for t in HOME_POND_TREES:      # a few either side of the pond ("keep": the cliff's brush clearing leaves them)
 		m.add_obj(int(t[0]), int(t[1]), str(t[2]), {"keep": true})
 	for t in HOME_ORCHARD:

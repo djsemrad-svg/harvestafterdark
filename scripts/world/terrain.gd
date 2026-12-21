@@ -680,6 +680,7 @@ static func _try2(m: GameMap, c: Dictionary, r: RandomNumberGenerator, reach0: D
 			for x in range(x0 - 1, x1 + 2):
 				if m.in_bounds(x, y): _clear_natural(m, x, y)
 	for w in ([] if c.get("keep", false) else m.warps):      # (Dec 13: a plateau that keeps its buildings keeps their doors too)
+		if w.get("to", "") == FarmCave.ID: continue      # Dec 21: the farm cave opens at the foot of the back cliff on purpose
 		if Rect2i(int(w.x) - 2, int(w.y) - 2, int(w.get("w", 1)) + 4, int(w.get("h", 1)) + 4).intersects(Rect2i(x0, y0, int(c.w), int(c.h) + f)): return _no("warp")
 	# steps: somewhere along the front whose foot is open ground on the level below
 	var opts := []

@@ -19,7 +19,8 @@ const TILE_TYPES := ["grass", "dirt", "road", "pave", "sand", "water", "floor", 
 	"floor_oak", "floor_tile", "floor_carpet", "floor_concrete", "floor_lab",
 	"wall_paper", "wall_rose", "wall_panel", "wall_brick", "wall_concrete", "wall_lab",
 	"mfloor3", "mwall3", "mfloor4", "mwall4", "mfloor5", "mwall5", "mfloor6", "mwall6",      # mine depth bands 21-100
-	"yard1", "yard2", "yard3", "ypath1", "ypath2", "ypath3"]      # Dec 13: the work yard
+	"yard1", "yard2", "yard3", "ypath1", "ypath2", "ypath3",      # Dec 13: the work yard
+	"mfloor7", "mwall7"]      # Dec 21: the farm cave (LimeZu dirt floor, LimeZu cliff walls)
 ## Floor and wall styles for rooms (Districts.STYLES picks them per building).
 const FLOOR_STYLES := ["floor", "floor_oak", "floor_tile", "floor_carpet", "floor_concrete", "floor_lab"]
 const WALL_STYLES := ["wall", "wall_paper", "wall_rose", "wall_panel", "wall_brick", "wall_concrete", "wall_lab"]
@@ -29,7 +30,7 @@ var TILE_PROPS := {
 	"water": {"solid": true, "water": true}, "floor": {}, "wall": {"solid": true}, "walltop": {"solid": true},
 	"mfloor": {}, "mwall": {"solid": true}, "cliff": {"solid": true}, "bridge": {}, "void": {"solid": true},
 	"mfloor2": {}, "mwall2": {"solid": true},
-	"mfloor3": {}, "mwall3": {"solid": true}, "mfloor4": {}, "mwall4": {"solid": true}, "mfloor5": {}, "mwall5": {"solid": true}, "mfloor6": {}, "mwall6": {"solid": true},
+	"mfloor3": {}, "mwall3": {"solid": true}, "mfloor4": {}, "mwall4": {"solid": true}, "mfloor5": {}, "mwall5": {"solid": true}, "mfloor6": {}, "mwall6": {"solid": true}, "mfloor7": {}, "mwall7": {"solid": true},
 	"floor_oak": {}, "floor_tile": {}, "floor_carpet": {}, "floor_concrete": {}, "floor_lab": {},
 	"wall_paper": {"solid": true}, "wall_rose": {"solid": true}, "wall_panel": {"solid": true}, "wall_brick": {"solid": true},
 	"wall_concrete": {"solid": true}, "wall_lab": {"solid": true},
@@ -608,13 +609,13 @@ func _draw_tile(type: String, season: String, v: int, frame: int) -> Image:
 			for r in 3: R(x, 0, r * 4 + 3, 16, 1, "#c0cccc")
 			R(x, 7, 0, 1, 13, "#c0cccc")
 			R(x, 0, 13, 16, 3, "#6a7a80")
-		"mfloor", "mfloor2", "mfloor3", "mfloor4", "mfloor5", "mfloor6":
+		"mfloor", "mfloor2", "mfloor3", "mfloor4", "mfloor5", "mfloor6", "mfloor7":
 			var deep := type != "mfloor"
 			R(x, 0, 0, 16, 16, "#4a4654" if deep else "#6a5a4a")
 			for i in 10:
 				var c2 = ("#35313c" if i % 2 else "#565262") if deep else ("#5e4e40" if i % 2 else "#7a6a58")
 				P(x, int(hash2(i, s, 1) * 16), int(hash2(i, s, 2) * 16), c2)
-		"mwall", "mwall2", "mwall3", "mwall4", "mwall5", "mwall6":
+		"mwall", "mwall2", "mwall3", "mwall4", "mwall5", "mwall6", "mwall7":
 			var p4: Array = ["#1e1b24", "#2a2632", "#3a3644", "#4a4656"] if type != "mwall" else ["#2a221c", "#3a3028", "#4e4236", "#62543e"]
 			R(x, 0, 0, 16, 16, p4[1])
 			for i in 18:
@@ -1212,7 +1213,7 @@ func obj_override(o: Dictionary, season: String) -> Dictionary:
 	var t: String = o.type
 	if t == "rock_cave" and o.get("screened", false) and Game.map != null and MapBuilder.cave_screened(Game.map):
 		return {"tex": cached("nothing", func(): return img(1, 1)), "ox": 0, "oy": 0}
-	if t == "cave_pine": t = "pine"      # Dec 14: the old pines in front of the farm's cave look like any big pine
+	# Dec 21: the old pines in front of the farm's cave have their own, bigger pictures (objects/cave_pine_<season>_<v>)
 	var d: Dictionary = Data.obj_defs.get(t, {})
 	if d.get("barrier", false) and (o.get("broken", false) or o.get("open", false)):
 		return {}
