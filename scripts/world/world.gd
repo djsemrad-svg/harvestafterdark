@@ -1766,9 +1766,10 @@ func update_defenses(dt: float) -> void:
 		var muzzle := Vector2(int(o.x) * 16 + 8, int(o.y) * 16 + 2)
 		var best = null
 		var bd: float = d.range * 16.0
+		var own := Vector2i(int(o.x), int(o.y))
 		for e in Game.enemies:
 			var dd: float = (e.pos - Vector2(0, 10)).distance_to(muzzle)
-			if dd < bd:
+			if dd < bd and LineOfFire.clear(Game.map, muzzle, e.pos - Vector2(0, 10), own):      # Dec 21: no shooting into rock
 				bd = dd
 				best = e
 		if best == null: continue
@@ -1802,7 +1803,7 @@ func update_defenses(dt: float) -> void:
 			var n: int = d.get("pellets", 1)
 			for i in n:
 				var spread := (i - (n - 1) / 2.0) * 0.16
-				Game.projectiles.append({"look": {"shotgun_turret": "pellet", "crossbow_turret": "bolt", "flame_turret": "flame"}.get(o.type, "round"), "pos": muzzle, "vel": dir.rotated(spread) * 320.0, "dmg": max(1, int(d.damage / float(n) + 0.5)) if n > 1 else int(d.damage), "life": d.range * 16.0 / 320.0 + 0.05, "kind": "round"})
+				Game.projectiles.append({"look": {"shotgun_turret": "pellet", "crossbow_turret": "bolt", "flame_turret": "flame"}.get(o.type, "round"), "pos": muzzle, "vel": dir.rotated(spread) * 320.0, "dmg": max(1, int(d.damage / float(n) + 0.5)) if n > 1 else int(d.damage), "life": d.range * 16.0 / 320.0 + 0.05, "kind": "round", "skip": own})
 			Sfx.play("swing")
 
 ## Raiders that bump into a barrier claw at it until it breaks.

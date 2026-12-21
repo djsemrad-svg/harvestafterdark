@@ -297,7 +297,7 @@ func _gunner(e: Dictionary, d: Dictionary, to: Vector2, dist: float, dt: float) 
 		for i in n:
 			var ang: float = to.angle() + Game.rng.randf_range(-1.0, 1.0) * float(G.spread) + (i - (n - 1) / 2.0) * 0.12
 			var shot := {"pos": e.pos + Vector2(0, -12), "vel": Vector2.from_angle(ang) * float(G.speed), "life": float(G.range) / float(G.speed) + 0.2,
-				"kind": str(G.get("kind", "round")), "owner": "enemy", "dmg": float(G.dmg), "hurt": "shot", "hit": []}
+				"kind": str(G.get("kind", "round")), "owner": "enemy", "dmg": float(G.dmg), "hurt": "shot", "hit": [], "origin": e.pos + Vector2(0, -4)}
 			if G.get("fire", false):
 				shot.puddle = true      # a flare sets the ground burning where it hits you
 				shot.puddle_kind = "fire"
@@ -332,7 +332,7 @@ func _spitter(e: Dictionary, d: Dictionary, to: Vector2, dist: float) -> Vector2
 		for i in n:
 			var ang: float = to.angle() + (i - (n - 1) / 2.0) * 0.25
 			Game.projectiles.append({"pos": e.pos + Vector2(0, -14), "vel": Vector2.from_angle(ang) * float(sp.speed), "life": float(sp.range) / float(sp.speed) + 0.3,
-				"kind": "acid", "owner": "enemy", "dmg": float(sp.dmg), "hurt": "acid", "puddle": true, "hit": []})
+				"kind": "acid", "owner": "enemy", "dmg": float(sp.dmg), "hurt": "acid", "puddle": true, "hit": [], "origin": e.pos + Vector2(0, -4)})
 		Sfx.play("spit")
 	e.dir = (("left" if to.x < 0 else "right") if abs(to.x) > abs(to.y) else ("up" if to.y < 0 else "down"))
 	if dist < 56.0:
@@ -363,6 +363,8 @@ func _attack_player(e: Dictionary, d: Dictionary, ai: String) -> void:
 		return
 	if float(p.get("roll_t", 0.0)) > 0.0:
 		return       # rolled clear (Nov 30)
+	if not LineOfFire.clear(Game.map, e.pos + Vector2(0, -6), p.pos + Vector2(0, -8)):
+		return       # Dec 21 (roadmap 06): no bites or punches through rock, the same rule as your swings
 	var dmg: float = float(d.damage) * float(e.get("dmg_mult", 1.0))
 	if d.get("human", false):
 		Sfx.voice("attack", raider_voice(e))      # Dec 7: raiders shout as they swing

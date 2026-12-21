@@ -117,6 +117,7 @@ func melee_targets(reach: float, cone: float, n: int, dirv: Vector2) -> Array:
 		var dist := to.length()
 		if dist > reach + 6.0: continue
 		if dist > 10.0 and to.normalized().dot(dirv) < cone: continue
+		if not LineOfFire.clear(Game.map, origin, e.pos + Vector2(0, -6)): continue      # Dec 21: not through rock
 		list.append([dist, e])
 	list.sort_custom(func(a, b): return a[0] < b[0])
 	return list.slice(0, n).map(func(x): return x[1])
@@ -277,7 +278,7 @@ func shoot(s: Dictionary, wd: Dictionary, dir: Vector2, repeat: bool) -> bool:
 			ang += randf_range(-spread, spread)
 		var v := Vector2.from_angle(ang) * speed * randf_range(0.94, 1.06) if kind == "pellet" else Vector2.from_angle(ang) * speed
 		Game.projectiles.append({"pos": muzzle, "vel": v, "dmg": float(wd.damage), "life": life * (randf_range(0.8, 1.0) if kind == "pellet" else 1.0),
-			"kind": kind, "owner": "player", "src": s.id, "pierce": int(fx.get("pierce", 0)), "hit": [], "start": muzzle,
+			"kind": kind, "owner": "player", "src": s.id, "pierce": int(fx.get("pierce", 0)), "hit": [], "start": muzzle, "origin": p.pos + Vector2(0, -4),
 			"ammo": ammo_used, "crit": forced_crit, "double": shots == 2})
 	if not kind in ["arrow", "bolt", "stone", "harpoon"]:      # bows, slingshots and spearguns don't flash
 		p.flash = FLASH_TIME
@@ -387,7 +388,7 @@ func throw(s: Dictionary, wd: Dictionary, dir: Vector2, from_mouse: bool) -> boo
 		var d2 := dir.rotated((i - (n - 1) / 2.0) * 0.15)
 		var kind: String = "axe" if "Axe" in wd.name or wd.id == "the_twins" else ("javelin" if wd.id == "javelin" else "knife")
 		Game.projectiles.append({"pos": start, "vel": d2 * speed, "life": dist / speed, "kind": kind, "owner": "player", "src": s.id,
-			"dmg": float(wd.damage), "pierce": int(fx.get("pierce", 0)), "hit": [], "start": start, "stack": s,
+			"dmg": float(wd.damage), "pierce": int(fx.get("pierce", 0)), "hit": [], "start": start, "stack": s, "origin": p.pos + Vector2(0, -4),
 			"returns": fx.get("returns", false), "back": false, "out": dist, "seek": fx.get("seeking", false)})
 	Sfx.play("throw")
 	Game.wear_item(s, 1)
@@ -653,6 +654,10 @@ func update_projectiles(dt: float) -> void:
 			var tgt = nearest_enemy(pr.pos, 80.0, pr.hit)
 			if tgt != null:
 				pr.vel = pr.vel.lerp((tgt.pos - Vector2(0, 10) - pr.pos).normalized() * pr.vel.length(), minf(1.0, dt * 8.0))
+		var was: Vector2 = pr.pos
+		if pr.has("origin"):      # the first step is checked from the shooter, so a muzzle poking into a rock still stops
+			was = pr.origin
+			pr.erase("origin")
 		pr.pos += pr.vel * dt
 		pr.life -= dt
 		if pr.get("lob", false):
@@ -660,7 +665,16 @@ func update_projectiles(dt: float) -> void:
 				_land(pr)
 				Game.projectiles.remove_at(i)
 			continue
-		if owner == "enemy":
+		# Dec 21 (roadmap 06): anything solid between where it was and where it is now stops it there, before it can
+		# hit anyone beyond (a boomerang on its way back still finds you)
+		var walled := false
+		if not pr.get("snowball", false) and not (pr.get("returns", false) and pr.get("back", false)):
+			var fb := LineOfFire.first_block(Game.map, was, pr.pos, pr.get("skip", Vector2i(-999, -999)))
+			if fb >= 0.0:
+				pr.pos = was.lerp(pr.pos, fb)
+				walled = true
+		if walled: pass
+		elif owner == "enemy":
 			if (p.pos + Vector2(0, -8)).distance_to(pr.pos) < 8.0 and p.iframes <= 0:
 				player_hurt(pr.pos - pr.vel.normalized() * 8.0, float(pr.dmg), pr.get("hurt", "acid"), null)
 				if pr.has("puddle"): add_fire(pr.pos + Vector2(0, 8), 14.0, 4.0, 4.0, str(pr.get("puddle_kind", "acid")))
@@ -694,7 +708,7 @@ func update_projectiles(dt: float) -> void:
 				pr.pierce = int(pr.pierce) - 1
 		var tx := int(floor(pr.pos.x / 16))
 		var ty := int(floor(pr.pos.y / 16))
-		var blocked: bool = not Game.map.in_bounds(tx, ty) or Art.tile_solid(Game.map.tile_at(tx, ty)) or Game.map.solid_mask[ty * Game.map.w + tx] == 1
+		var blocked: bool = walled or not Game.map.in_bounds(tx, ty) or Art.tile_solid(Game.map.tile_at(tx, ty)) or Game.map.solid_mask[ty * Game.map.w + tx] == 1
 		if blocked and pr.get("returns", false) and not pr.back:
 			pr.back = true
 			pr.hit = []

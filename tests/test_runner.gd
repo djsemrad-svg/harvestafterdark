@@ -926,7 +926,7 @@ func run_all() -> void:
 	for pair in rt_.inputs: G.add_item(pair[0], int(pair[1]), {"silent": true})
 	U.open("craft", {"station": rt_.station}); U._craft(rt_); close_all()
 	G.enemies.clear()
-	at("homestead", 30, 24, "down"); clear_tile(hm, 30, 25)
+	at("homestead", 30, 24, "down"); clear_rect(hm, 29, 23, 6, 5)      # Dec 21: a clear line to the target (trees and rocks now stop shots)
 	select("nail_turret"); W.use_selected(0, false)
 	var tur = hm.get_obj(hm.dt(30, 25).x, hm.dt(30, 25).y)
 	var lerr2: String = G.turret_load(tur) if tur != null else "no turret"
@@ -1415,6 +1415,7 @@ func run_all() -> void:
 	run_farmcave()
 	run_soillook()
 	run_farmhand()
+	run_lineoffire()
 	run_hats()
 	run_interiors()
 	run_sitting()
@@ -9059,3 +9060,75 @@ func run_farmhand() -> void:
 	G.quit_to_title()
 	start("survivor", 2)
 	check("Hand: a different save has no farm hand", not Data.npcs.has(FarmHand.ID) and not G.npcs.has(FarmHand.ID))
+
+# Dec 21: roadmap 06, fair fights (LineOfFire): no hits through rock, either way.
+func run_lineoffire() -> void:
+	var G = Game
+	start("adventure", 2)
+	G.change_map("residential", 30, 24, "right", {"silent": true})
+	G.enemies.clear()
+	G.projectiles.clear()
+	var m: GameMap = G.map
+	var pt := Vector2i(int(G.player.pos.x / 16), int((G.player.pos.y - 1) / 16))
+	for y in range(pt.y - 2, pt.y + 3):
+		for x in range(pt.x - 2, pt.x + 6): clear_tile(m, x, y)
+	var rock := func() -> void: m.add_obj(pt.x + 1, pt.y, "rock", {"hp": 99})
+	var unrock := func() -> void: m.remove_obj(pt.x + 1, pt.y)
+	# melee
+	rock.call()
+	var e := foe("shambler", Vector2(26, 0), "chase")
+	e.hp = 9999.0; e.max_hp = 9999.0
+	var through: Array = W.cb.melee_targets(40.0, 0.3, 1, Vector2.RIGHT)
+	unrock.call()
+	var clear_: Array = W.cb.melee_targets(40.0, 0.3, 1, Vector2.RIGHT)
+	check("Fair fights: your swing doesn't reach through a rock, and does once it's gone", through.is_empty() and clear_.size() == 1)
+	# their bite or punch
+	rock.call()
+	G.player.iframes = 0.0
+	var hp0: float = float(G.state.health)
+	W.inf._attack_player(e, Data.enemies[e.type], "shambler")
+	var safe: bool = float(G.state.health) == hp0 and G.player.get("grab_by") == null
+	unrock.call()
+	G.player.iframes = 0.0
+	W.inf._attack_player(e, Data.enemies[e.type], "shambler")
+	var hurt: bool = float(G.state.health) < hp0 or G.player.get("grab_by") == e
+	W.cb.release_grab(true) if G.player.get("grab_by") != null else null
+	check("Fair fights: the infected can't bite or claw through a rock either", safe and hurt, "safe=%s hurt=%s" % [safe, hurt])
+	# bullets both ways, including one long slow frame
+	var shoot := func(owner: String, from: Vector2, to: Vector2, dt: float) -> void:
+		G.projectiles.append({"pos": from, "vel": (to - from).normalized() * 320.0, "dmg": 5.0, "life": 1.0, "kind": "round", "owner": owner, "hit": [], "hurt": "shot"})
+		W.cb.update_projectiles(dt)
+		for i in 40: W.cb.update_projectiles(1.0 / 60.0)
+	rock.call()
+	var ehp: float = float(e.hp)
+	shoot.call("turret", G.player.pos + Vector2(6, -10), e.pos - Vector2(0, 10), 0.2)
+	var blocked_out: bool = float(e.hp) == ehp
+	G.player.iframes = 0.0
+	var php: float = float(G.state.health)
+	shoot.call("enemy", e.pos + Vector2(-6, -10), G.player.pos + Vector2(0, -8), 0.2)
+	var blocked_in: bool = float(G.state.health) == php
+	unrock.call()
+	shoot.call("turret", G.player.pos + Vector2(6, -10), e.pos - Vector2(0, 10), 1.0 / 60.0)
+	check("Fair fights: shots stop at a rock both ways (even on a slow frame) and fly once it's gone", blocked_out and blocked_in and float(e.hp) < ehp, "out=%s in=%s" % [blocked_out, blocked_in])
+	# corners, low things and open gates
+	var a := Vector2(pt.x * 16 + 8, pt.y * 16 + 8)
+	m.add_obj(pt.x + 1, pt.y, "rock", {"hp": 99}); m.add_obj(pt.x, pt.y - 1, "rock", {"hp": 99})
+	var crack: bool = LineOfFire.clear(m, a, a + Vector2(32, -32))
+	m.remove_obj(pt.x, pt.y - 1)
+	var corner: bool = LineOfFire.clear(m, a, a + Vector2(32, -32))
+	m.remove_obj(pt.x + 1, pt.y)
+	m.add_obj(pt.x + 1, pt.y, "fence")
+	var fence: bool = LineOfFire.clear(m, a, a + Vector2(48, 0))
+	m.remove_obj(pt.x + 1, pt.y)
+	m.add_obj(pt.x + 1, pt.y, "twig")
+	var twig: bool = LineOfFire.clear(m, a, a + Vector2(48, 0))
+	m.remove_obj(pt.x + 1, pt.y)
+	m.add_obj(pt.x + 1, pt.y, "crate")
+	var crate: bool = LineOfFire.clear(m, a, a + Vector2(48, 0))
+	m.remove_obj(pt.x + 1, pt.y)
+	check("Fair fights: no shot through a crack between two rocks, past one corner is fine; fences, twigs pass, crates block", not crack and corner and fence and twig and not crate, "crack=%s corner=%s fence=%s twig=%s crate=%s" % [crack, corner, fence, twig, crate])
+	m.add_obj(pt.x + 1, pt.y, "nail_turret")
+	var own := LineOfFire.clear(m, Vector2((pt.x + 1) * 16 + 8, pt.y * 16 + 2), a + Vector2(64, 0), Vector2i(pt.x + 1, pt.y))
+	m.remove_obj(pt.x + 1, pt.y)
+	check("Fair fights: a turret shoots out of its own tile", own)
+	G.enemies.clear(); G.projectiles.clear()

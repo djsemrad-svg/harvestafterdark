@@ -2434,3 +2434,18 @@ no license file, source unknown, not known to be LimeZu.
   animal. In a raid holds off 2 (4). Unpaid: no chores, no help. Let them go at the board.
 - State: `state.farm_hand` {fixed, fix_day, who, since, unpaid}. Tests `--only=farmhand` (11).
 - Full run 703/707: menu lag, a camp tarp count and a boss crew check (both passed alone), and the known one.
+
+## Dec 21: fair fights (roadmap 06; not pushed yet)
+- Cause found: nothing checked for obstacles between attacker and target. Swings and bites only looked at distance
+  and angle; shots checked only the tile they ended a frame on, after hitting, and only ground and buildings, so
+  rocks, ore and trees (objects) never stopped anything, in either direction.
+- `scripts/world/line_of_fire.gd` (LineOfFire): one rule for everyone. A hit lands only if every tile on the straight
+  line is clear: solid ground tiles and buildings (as before), and solid objects until removed. Through an exact
+  corner, blocked only if both tiles beside it block. Not blocking: open or broken things, non-solid things, and
+  player barriers (fences, sandbags, walls, gates) as low cover for now (later balance pass). Movement unchanged.
+- Used by: your melee (`Combat.melee_targets`, saws too), infected and raider bites, claws and punches
+  (`Infected._attack_player`), every shot each frame along the whole stretch it flew (player, raider guns, spit,
+  thrown weapons, turret shots; checked from the shooter for the first step; a returning boomerang still finds you;
+  lobbed grenades and snowballs unchanged), and turrets only pick targets they can hit (no wasted ammo).
+- Tests `--only=lineoffire` (5). The nail turret test now clears its line (trees there stop shots). Full run
+  709/712 (turret test before that fix; waterfall and menu lag chance misses; the waterfall passed on rerun).
