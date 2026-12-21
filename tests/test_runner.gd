@@ -1413,6 +1413,7 @@ func run_all() -> void:
 	run_modernui()
 	run_faces()
 	run_farmcave()
+	run_soillook()
 	run_hats()
 	run_interiors()
 	run_sitting()
@@ -8978,3 +8979,32 @@ func run_farmcave() -> void:
 		h.add_obj(at.x, at.y, "cave_pine", {"tk": 1})
 	FarmCave.setup_farm(h)
 	check("Cave: older saves get the wide old pines", MapBuilder.HOME_CAVE_TREES.all(func(at): return int(h.get_obj(at.x, at.y).get("w", 1)) == 2) and not _reach(h, Vector2i(64, 14), mouth))
+
+# Dec 21: roadmap 09, farmland with depth (SoilLook).
+func run_soillook() -> void:
+	start("survivor", 3)
+	var m: GameMap = Game.maps.homestead
+	var SL = SoilLook
+	m.soil.clear()
+	m.soil["20,50"] = {"w": 0, "crop": null}
+	var lone: Array = SL._mask(m, 20, 50, "20,50")
+	m.soil["21,50"] = {"w": 0, "crop": null}
+	var left: Array = SL._mask(m, 20, 50, "20,50")
+	check("Soil: tilled tiles join into one patch (no edge between neighbours)", int(lone[0]) & SL.E == 0 and int(left[0]) & SL.E != 0)
+	var dry: Image = SL._tile(int(left[0]), 0, false, "spring", 0, 20, 50).get_image()
+	var wet: Image = SL._tile(int(left[0]), 0, true, "spring", 0, 20, 50).get_image()
+	check("Soil: a lip on the grass side, a darker face on the near edge, and wet soil is darker", dry.get_pixel(4, 15).v < dry.get_pixel(4, 5).v and dry.get_pixel(5, 0).v > dry.get_pixel(5, 6).v * 0.99 and wet.get_pixel(4, 5).v < dry.get_pixel(4, 5).v)
+	m.soil.clear()
+	for b in [[30, 50, "30,50"], [33, 50, "33,50"]]:
+		for dy in range(-1, 2):
+			for dx in range(-1, 2): m.soil[GameMap.k(b[0] + dx, b[1] + dy)] = {"w": 0, "crop": null, "raised": true, "bed": b[2]}
+	m.soil["40,50"] = {"w": 0, "crop": null, "raised": true}; m.soil["41,50"] = {"w": 0, "crop": null, "raised": true}
+	m.soil["50,50"] = {"w": 0, "crop": null}
+	var edge_a: Array = SL._mask(m, 31, 50, "31,50")
+	var mid: Array = SL._mask(m, 30, 50, "30,50")
+	var old: Array = SL._mask(m, 40, 50, "40,50")
+	var plain: Array = SL._mask(m, 50, 50, "50,50")
+	check("Soil: two raised beds side by side keep their own frames, older saves share one outer edge", int(edge_a[1]) & SL.E != 0 and int(mid[1]) == 0 and int(old[1]) & SL.E == 0 and int(old[1]) & SL.W != 0)
+	check("Soil: ordinary soil never looks raised", int(plain[1]) == 0)
+	var t0: Texture2D = SL._tile(int(mid[0]), int(mid[1]), false, "spring", 0, 30, 50)
+	check("Soil: pictures are made once and kept", is_same(t0, SL._tile(int(mid[0]), int(mid[1]), false, "spring", 0, 30, 50)))

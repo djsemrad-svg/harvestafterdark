@@ -337,7 +337,7 @@ func _draw() -> void:
 				if m.outdoor: wd.append(Vector2i(x, y))
 			var s = null if m.soil.is_empty() else m.soil.get(keys[y * m.w + x])
 			if s != null:
-				draw_texture(Art.get_soil(int(s.w) == 1, season), pos)
+				SoilLook.draw(self, m, x, y, s, season, pos, keys[y * m.w + x])      # Dec 21: farmland with depth
 				_soil_extras(s, pos)
 			if not m.height.is_empty() or (m.mine and not m.tov.is_empty()):
 				_terrain(m, x, y, pos, season)
@@ -359,7 +359,7 @@ func _draw() -> void:
 	if bd != null:
 		for kk in m.soil:
 			var tt := GameMap.unk(kk)
-			draw_texture(Art.get_soil(int(m.soil[kk].w) == 1, season), Vector2(tt.x * 16, tt.y * 16))
+			SoilLook.draw(self, m, tt.x, tt.y, m.soil[kk], season, Vector2(tt.x * 16, tt.y * 16))
 			_soil_extras(m.soil[kk], Vector2(tt.x * 16, tt.y * 16))
 	var sorted := []
 	# objects are drawn upward from their base and can be wider than a tile (pack trees are up to 4 tiles
@@ -1402,12 +1402,6 @@ func _draw_flame_jet(from: Vector2, way: Vector2) -> void:
 
 ## Raised-bed edging, fertilizer specks and a pest-spray tint on tilled soil.
 func _soil_extras(s: Dictionary, pos: Vector2) -> void:
-	if s.get("raised", false):
-		var wd := Color("#8a6a40")
-		draw_rect(Rect2(pos, Vector2(16, 1)), wd)
-		draw_rect(Rect2(pos + Vector2(0, 15), Vector2(16, 1)), Color("#5e4428"))
-		draw_rect(Rect2(pos, Vector2(1, 16)), wd)
-		draw_rect(Rect2(pos + Vector2(15, 0), Vector2(1, 16)), Color("#5e4428"))
 	var fl := FarmCare.fert_level(s)
 	if fl > 0:
 		var fc := Color("#9ab8e8") if fl == 1 else Color("#f0c850")
@@ -1422,6 +1416,7 @@ func _draw_crop(c: Dictionary, x: int, y: int) -> void:
 		return
 	var stage: int = world.crop_stage(c)
 	var sp = Art.get_crop(c.id, stage)
+	if stage > 0: SoilLook.crop_shadow(self, x, y)
 	draw_texture(sp.tex, Vector2(x * 16, y * 16 + sp.oy))
 	if stage == 4 and int(anim_t / 0.5) % 2 == 0:
 		draw_rect(Rect2(x * 16 + 13, y * 16 + sp.oy + 2, 1, 1), Color(1, 1, 0.8, 0.9))

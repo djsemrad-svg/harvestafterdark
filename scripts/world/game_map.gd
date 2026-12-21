@@ -81,6 +81,7 @@ func in_bounds(x: int, y: int) -> bool:
 func tile_at(x: int, y: int) -> String:
 	return Art.TILE_TYPES[tiles[y * w + x]] if in_bounds(x, y) else "void"
 
+var soil_rev := 0      # Dec 21: bumped when soil changes without being added or removed (raised beds), for SoilLook
 var tile_rev := 0      # Dec 12: bumped on every tile change, so cached edge pictures (dirt, shores) are worked out again
 
 func set_tile(x: int, y: int, t: String) -> void:

@@ -1911,6 +1911,8 @@ func make_raised_bed(t: Vector2i, id: String) -> void:
 		if not m.soil.has(kk2):
 			m.soil[kk2] = {"w": 0, "crop": null}
 		m.soil[kk2].raised = true
+		m.soil[kk2].bed = GameMap.k(c.x, c.y)      # Dec 21: which bed, so two beds side by side keep their own frames
+	m.soil_rev += 1
 	burst(Vector2(c.x * 16 + 8, c.y * 16 + 8), Color("#8a6a40"), 14)
 	Sfx.play("chop")
 	Game.toast("Raised bed built. Crops here grow a little faster and can't be trampled.", id)

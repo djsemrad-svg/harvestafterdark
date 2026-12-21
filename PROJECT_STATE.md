@@ -2405,3 +2405,17 @@ no license file, source unknown, not known to be LimeZu.
 - Tests: `--only=farmcave` (11, includes a LimeZu-only check). Full run after the LimeZu redo 689/691 (menu lag and
   an infected fence check, which passed alone). Earlier full run 686/690: the cave warp in the terrain reach check (now skipped, terrain
   7/7) and the back cliff check (fixed, farmgrow 22/22); infected colour and menu lag are the known chance misses.
+
+## Dec 21: farmland with depth (roadmap 09; not pushed yet)
+- `scripts/world/soil_look.gd` (SoilLook) draws tilled soil, replacing the old one-picture-per-tile soil (Sunnyside,
+  recoloured) in `WorldView`. Drawn in code with LimeZu's dirt and planter-wood colours: furrows that run through
+  neighbouring tiles, a broken sunlit lip on the grass side, a darker face of turned soil on the near edge, rounded
+  outer corners, a few clumps; wet soil darker with an occasional glint; winter specks of snow; small crop shadows.
+- Raised beds: one wooden frame round each bed (plank tops, darker front face, corner joints). New beds record
+  `bed` (their centre), so beds side by side keep their own frames; older saves only have `raised` and share one
+  outer edge. Ordinary soil never gets a frame. `GameMap.soil_rev` is bumped when a bed is built.
+- Speed: each tile's shape and picture are worked out once and kept until the soil changes (size, map, bed, season).
+  Dense 52 x 24 field, cloud machine, ground ms median: before 5.7 to 5.8, after 5.8 to 5.9.
+- Daniel (ring of soil round a centre tile): inside corners carry the lip and the face round the corner, so a gap
+  in the middle of a patch gets the same edges as the outside (plain soil, no wooden frame).
+- No gameplay change. Tests `--only=soillook` (5). Full run 695/696 (menu lag object count, the known chance miss).
