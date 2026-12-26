@@ -853,7 +853,7 @@ func _water_detail(m: GameMap, x: int, y: int, pos: Vector2, season: String) -> 
 	var lg: Vector2i = _logs[m.id]
 	if lg.x == x and lg.y == y:
 		var lt := Art.override("tiles/water_log.png")
-		if lt != null: draw_texture(lt, pos + Vector2(2, 6 + roundf(sin(anim_t * 1.3) * 0.6)))
+		if lt != null: draw_texture(lt, pos + Vector2((32 - lt.get_width()) / 2, 13 - lt.get_height() + roundf(sin(anim_t * 1.3) * 0.6)))
 		return
 	if lg.y == y and (x == lg.x + 1): return
 	var edge: bool = land.call(-1, 0) or land.call(1, 0) or land.call(0, 1)

@@ -2459,3 +2459,31 @@ no license file, source unknown, not known to be LimeZu.
 - Fades: a short fade from black through every door and warp (`UI.fade_in`, off when effects are off), a longer one
   when a game starts, and each morning ("Start the day") with the day's name across the top (`UI.morning_card`).
 - Checks: full run 711/712 (a mine waterfall chance miss); the 103-picture screenshot tour ran with no script errors.
+
+## Dec 25: the countryside south of the farm (roadmap 11 + first pass of 14 and 15; not pushed yet)
+- Daniel: "include all the other farms too. Make sure the player can get to the ocean." `scripts/world/countryside.gd`
+  (Countryside), four real-tile 60 x 44 maps, every route two-way:
+  farm south edge (trail cut through the trees, `FARM_GAP`) <-> Willow Grove (pond, grove, 1-2 infected by day)
+  <-> Miller Place (run-down farm: house and shed to enter, overgrown field, crates with seed, beans, salvage, .22
+  ammo and a .22 rifle; the "single-shot rifle" is the .22 for now) <-> Hollis Farm (overrun: farmhouse and shed,
+  broken sandbags and log wall, Hollis's diary on the porch post, three graves and his remains by the pond, seed
+  crates) <-> west side trail: Kessler Homestead (palisade, barred gate, a voice tells you to leave; roadmap 15 later)
+  and east: Gull Point's north edge down to the coast road (`COAST_GAP`), only once `open_coast` (Jo's slide job).
+- Older saves: `Countryside.setup` cuts natural things out of the two trail strips on every load.
+- Region "Southern Farms" on the picture map (gx 1, gy 6). Latitudes 0.45 to 0.66 (`Countryside.lat`).
+- Not done: Reyes Ranch's move west (roadmap 13; Marisol stays in town), a rescued survivor.
+- Pond log (Daniel: "add a limezu log"): `tools/water_log_art.py` cuts LimeZu's upright log (Modern Exteriors
+  Camping, Tileset_22), turned on its side (rows and columns swapped), bottom 3 rows shaded toward the water. The
+  code-drawn log is gone from import_packs.py and from the recolour list (and art_orig).
+
+## Dec 25: the Kessler family (roadmap 15, first pass; not pushed yet)
+- In `countryside.gd` (`K_*`, `k_stage`, flags `kessler_stage`, `kessler_day`, `kessler_gift`). The gate barricade
+  (`kessler: "gate"`) and a bucket on a rope (`kessler_bucket`, the mine's LimeZu bucket) by the gate.
+  1. Gate: Anna tells you to leave, then hears her boy cough: medicine in the bucket (Antibiotics or a Med Kit).
+  2. Next day the bucket holds 300 gold and her note; she asks for 30 wood and 20 nails for the east wall.
+  3. The morning after (`Countryside.daily`), the gate opens; the first visit gives pumpkin and garlic seed and
+     2 honey (needs bag room). The bucket is then a shop (`kessler_trade`, Anna, spare face unassigned_extra_12):
+     eggs, milk, cheese, butter, honey, smoked meat, seed; buys crops and forage. The cabin stays shut.
+- Test in `--only=countryside`.
+- Tests `--only=countryside` (5): both ways, landing tiles, every exit walkable, the coast lock, loot, old saves.
+  Full run stopped by a restart after 714 checks; its four misses (districts, bites, radio, packart) passed alone.

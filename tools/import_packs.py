@@ -2042,16 +2042,7 @@ if os.path.isdir(MEROOT):
             c.alpha_composite(fl, (3, 0))
             base = c
         save(base, "tiles/water_lily_%d.png" % v)
-    # a log, half under: bark above the waterline, a drowned blue-green below
-    LOG = ["..oooooooooooooooooooooooo..",
-           ".obbbBbbbbbbBbbbbbbBbbbbbbbo",
-           "ocrrbbbbBbbbbbbbBbbbbbbbbbbo",
-           "orcrbbbbbbbbBbbbbbbbbBbbbbbo",
-           "ocrrbbBbbbbbbbbbbbbbbbbbbbbo",
-           ".owwwwwwwwwwwwwwwwwwwwwwwwwo",
-           "..uuuuuuuuuuuuuuuuuuuuuuuuu."]
-    save(_px(LOG, {"o": "#2a1e16", "b": "#6e4a2c", "B": "#4e3420", "r": "#b88a5a", "c": "#8a6440",
-                   "w": "#cfe6ee", "u": "#2f6a78"}), "tiles/water_log.png")
+    # the pond log is LimeZu now: tools/water_log_art.py
     REEDS = [".b...b..",
              ".b..bb.b",
              ".bb.bb.b",

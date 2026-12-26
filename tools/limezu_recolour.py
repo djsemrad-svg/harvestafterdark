@@ -34,7 +34,7 @@ MINE = ["broken_ore_cart", "crystal_scatter", "dirt_clods", "dirt_mound", "dirt_
         "mine_support_gate", "mushrooms", "old_mine_sign", "pebbles", "puddle", "salt_stones", "small_fungi", "still_pool",
         "timber_support", "wall_lichen", "wall_water_seep", "water_edge_mine", "web_patch"]
 CRITTERS = ["butterfly", "crow", "flyer", "rabbit", "rat", "squirrel", "pigeon"]
-TILES = ["grass_", "dirt_", "soil_", "mfloor", "water_rock", "water_lily", "water_log", "water_reeds"]
+TILES = ["grass_", "dirt_", "soil_", "mfloor", "water_rock", "water_lily", "water_reeds"]
 TERRAIN = ["boulder", "steps_boulder"]
 SLATES = [(0x3a, 0x3a, 0x50), (0x46, 0x46, 0x5e), (0x56, 0x59, 0x72), (0x6c, 0x6e, 0x85)]
 

@@ -1059,7 +1059,7 @@ func update_player(dt: float) -> void:
 				if w.has("requires") and not Game.state.flags.get(w.requires, false):
 					Game.last_warp_tile = tk
 					var st = Game.map.structure_at(w.x, w.y)
-					Game.ui.say("", st.get("locked_text", "It's locked.") if st != null else "It's locked.")
+					Game.ui.say("", str(w.get("locked_text", st.get("locked_text", "It's locked.") if st != null else "It's locked.")))
 					break
 				if w.has("hours") and (int(Game.state.time) < int(w.hours[0]) or int(Game.state.time) >= int(w.hours[1])):
 					Game.last_warp_tile = tk
@@ -2391,6 +2391,7 @@ func interact_object(o: Dictionary) -> void:
 	if Refugees.interact(o): return
 	if FarmCave.interact(o): return
 	if FarmHand.interact(o): return
+	if Countryside.interact(o): return
 	if o.has("owned"):      # a neighbour's cupboards and drawers (TownDress.home_rooms)
 		Game.ui.say("", "Those are %s's things. Best leave them be." % str(o.owned))
 		return

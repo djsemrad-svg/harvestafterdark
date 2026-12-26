@@ -117,8 +117,8 @@ static func setup_farm(m: GameMap) -> void:
 static func interact(o: Dictionary) -> bool:
 	match str(o.type):
 		"cave_journal":
-			Game.state.flags["farm_cave_journal"] = true
-			Game.ui.dialogue("", JOURNAL)
+			if not o.has("pages"): Game.state.flags["farm_cave_journal"] = true
+			Game.ui.dialogue("", o.get("pages", JOURNAL))      # other notes on posts carry their own pages (Countryside)
 			return true
 		"boarded_tunnel":
 			Game.ui.say("", str(o.text))

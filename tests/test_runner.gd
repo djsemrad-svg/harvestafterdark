@@ -1416,6 +1416,7 @@ func run_all() -> void:
 	run_soillook()
 	run_farmhand()
 	run_lineoffire()
+	run_countryside()
 	run_hats()
 	run_interiors()
 	run_sitting()
@@ -9132,3 +9133,80 @@ func run_lineoffire() -> void:
 	m.remove_obj(pt.x + 1, pt.y)
 	check("Fair fights: a turret shoots out of its own tile", own)
 	G.enemies.clear(); G.projectiles.clear()
+
+# Dec 25: roadmap 11, the farms to the south and the way to the sea (Countryside).
+func run_countryside() -> void:
+	terrain_on = true
+	start("adventure", 3)
+	var G = Game
+	var ids := ["homestead", "willow_grove", "miller_farm", "hollis_farm", "kessler_place", "coast"]
+	var bad := []
+	for id in ids:
+		var m: GameMap = G.maps[id]
+		for w in m.warps:
+			if not w.to in ids: continue
+			var dest: GameMap = G.maps[w.to]
+			var at := Vector2i(int(w.tx), int(w.ty))
+			if dest.is_solid(at.x, at.y): bad.append("%s -> %s lands on something solid at %s" % [id, w.to, at])
+			if not dest.warps.any(func(b): return b.to == id): bad.append("%s -> %s has no way back" % [id, w.to])
+			# from where you land, every other way out of that map can be walked to
+			for b in dest.warps:
+				if not b.to in ids or b.to == FarmCave.ID: continue
+				var ok := false
+				for dy in b.h:
+					for dx in b.w:
+						if _reach(dest, at, Vector2i(int(b.x) + dx, int(b.y) + dy)): ok = true
+				if not ok: bad.append("%s: from %s you can't walk to the way to %s" % [w.to, at, b.to])
+	check("Countryside: farm, grove, Miller, Hollis, Kessler and Gull Point all join up both ways, and every way out can be walked to", bad.is_empty(), str(bad.slice(0, 5)))
+	var to_coast: Dictionary = G.maps.hollis_farm.warps.filter(func(w): return w.to == "coast")[0]
+	check("Countryside: the way down to the sea waits for the same job as the coast road", str(to_coast.get("requires", "")) == "open_coast")
+	var crates := 0
+	for id in ["miller_farm", "hollis_farm"]:
+		for o in G.maps[id].objects.values():
+			if str(o.type) == "cave_cache" and o.items.size() >= 5: crates += 1
+	var miller_items: Array = G.maps.miller_farm.objects.values().filter(func(o): return str(o.type) == "cave_cache")[0].items.map(func(i): return i.id)
+	check("Countryside: salvage at both old farms (the Millers' .22 and seed among it), graves at Hollis", crates == 2 and miller_items.has("rifle_22") and miller_items.has("canned_beans") and G.maps.hollis_farm.objects.values().filter(func(o): return str(o.type) == "gravestone").size() == 3)
+	check("Countryside: rooms in the farmhouses and sheds", G.maps.has("miller_house") and G.maps.has("hollis_house") and G.maps.has("hollis_shed") and G.maps.miller_house.warps.any(func(w): return w.to == "miller_farm"))
+	# an older save: trees across the trail south
+	var h: GameMap = G.maps.homestead
+	h.add_obj(30, 63, "tree"); h.add_obj(31, 60, "pine")
+	Countryside.setup(G.maps)
+	check("Countryside: older saves get the trail cut through the farm's south trees", h.get_obj(30, 63) == null and h.get_obj(31, 60) == null and h.warps.filter(func(w): return w.to == "willow_grove").size() == 1)
+	# roadmap 15: the Kessler family, through the bucket by the gate
+	var k: GameMap = G.maps.kessler_place
+	G.change_map("kessler_place", 27, 29, "up", {"silent": true})
+	var U = G.ui
+	var gate = k.get_obj(Countryside.K_GATE.x, Countryside.K_GATE.y)
+	var bucket = k.get_obj(Countryside.K_BUCKET.x, Countryside.K_BUCKET.y)
+	var steps := []
+	main.world.interact_object(gate); U.close_all()
+	steps.append(Countryside.k_stage())                     # 1: asked for medicine
+	G.add_item("antibiotics", 1)
+	main.world.interact_object(bucket); U.overlay.choices[0].fn.call(); U.close_all()
+	steps.append(Countryside.k_stage())                     # 2: medicine left
+	main.world.interact_object(bucket); U.close_all()
+	steps.append(Countryside.k_stage())                     # still 2: pay waits for tomorrow
+	G.state.day = int(G.state.day) + 1
+	var gold := int(G.state.money)
+	main.world.interact_object(bucket); U.close_all()
+	steps.append(Countryside.k_stage())                     # 3: paid, asks for wood and nails
+	var paid := int(G.state.money) - gold
+	G.add_item("wood", 30); G.add_item("nails", 20)
+	main.world.interact_object(bucket); U.overlay.choices[0].fn.call(); U.close_all()
+	steps.append(Countryside.k_stage())                     # 4: timber left
+	Countryside.daily(G.maps)
+	steps.append(Countryside.k_stage())                     # same day: still 4
+	G.state.day = int(G.state.day) + 1
+	Countryside.daily(G.maps)
+	steps.append(Countryside.k_stage())                     # 5: open
+	var open := k.get_obj(Countryside.K_GATE.x, Countryside.K_GATE.y) == null and not k.is_solid(Countryside.K_GATE.x, Countryside.K_GATE.y)
+	var honey := G.count_item("honey")
+	G.change_map("hollis_farm", 2, 21, "left", {"silent": true}); U.close_all()
+	G.change_map("kessler_place", 27, 29, "up", {"silent": true}); U.close_all()
+	var gift := G.count_item("honey") - honey
+	main.world.interact_object(bucket); U.overlay.choices[0].fn.call()
+	var shop: bool = U.overlay_type() == "shop"; U.close_all()
+	Countryside.setup(G.maps)
+	check("Kessler family: medicine, then pay the next day, then wood and nails, then the gate opens the morning after; a gift inside and trade through the bucket",
+		steps == [1, 2, 2, 3, 4, 4, 5] and paid == Countryside.K_PAY and open and gift == 2 and shop and k.get_obj(Countryside.K_GATE.x, Countryside.K_GATE.y) == null,
+		"steps=%s paid=%d open=%s gift=%d shop=%s" % [steps, paid, open, gift, shop])

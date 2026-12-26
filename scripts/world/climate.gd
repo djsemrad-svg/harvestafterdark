@@ -25,6 +25,7 @@ const WEATHER_WIND := {"wind": 0.35, "blizzard": 0.5, "storm": 0.3, "snow": 0.08
 
 static func lat(m: GameMap) -> float:
 	if m == null: return 0.45
+	if Countryside.MAPS.has(m.id): return Countryside.lat(m.id)      # Dec 25
 	return float(LAT.get(m.id, 0.45))
 
 static func north(m: GameMap) -> bool:

@@ -1138,6 +1138,7 @@ func _init() -> void:
 	Hollow.register(self)
 	FarmCave.register(self)      # Dec 21: roadmap 12, the hidden cave behind the old pines
 	FarmHand.register(self)      # Dec 21: the old trailer and a farm hand
+	Countryside.register(self)      # Dec 25: the farms to the south (roadmap 11)
 	Highlands.register(self)      # Dec 13: the northern wild map past the Ridge
 	Radio.register(self)
 

@@ -940,6 +940,7 @@ func build_persistent_maps() -> void:
 	maps.merge(Halvorsen.all_maps(int(state.seed)))
 	maps.merge(Raiders.all_maps(int(state.seed)))
 	maps.merge(Coast.all_maps(int(state.seed)))
+	maps.merge(Countryside.all_maps(int(state.seed)))      # Dec 25: the farms to the south, and the way to the sea
 	maps.merge(Hollow.all_maps(int(state.seed)))      # Dec 7: Cedar Hollow, down the river
 	maps.merge(Highlands.all_maps(int(state.seed)))      # Dec 13: Frostback Highlands, up past the Ridge
 	maps.merge(Riverside.all_maps(int(state.seed)))
@@ -986,6 +987,7 @@ func build_persistent_maps() -> void:
 	if grow: FarmGrow.apply(maps.homestead, int(state.seed))      # Dec 14: an older farm moves onto the bigger one
 	state.flags["_farm72"] = true
 	FarmCave.setup_farm(maps.homestead)      # Dec 21: the old pines and the way into the cave
+	Countryside.setup(maps)      # Dec 25: the trail south off the farm and down into Gull Point
 	_restore_dropped()
 	sync_gates()
 	Terrain.setup(maps)
@@ -1310,6 +1312,7 @@ func change_map(id: String, tx: int, ty: int, dir: String, opts := {}) -> void:
 		fail_event("You left the overpass. The bus won't come without a clear road. Light the flare again to retry.")
 	map = m
 	if id == FarmCave.ID and not state.is_empty(): FarmCave.entered()
+	if id == "kessler_place" and not state.is_empty(): Countryside.entered()
 	if not player.is_empty(): player.erase("sit")
 	if Decorate.on: Decorate.finish()
 	if m.indoor:
@@ -2767,6 +2770,7 @@ func spawn_daily_content(first: bool) -> void:
 	Coast.daily_beach(maps, r)
 	Hollow.daily(maps, r)
 	FarmCave.daily(maps)
+	Countryside.daily(maps)
 	Highlands.daily(maps, r)
 	Detector.morning(maps, r)
 	if first:
