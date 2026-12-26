@@ -2449,3 +2449,13 @@ no license file, source unknown, not known to be LimeZu.
   lobbed grenades and snowballs unchanged), and turrets only pick targets they can hit (no wasted ammo).
 - Tests `--only=lineoffire` (5). The nail turret test now clears its line (trees there stop shots). Full run
   709/712 (turret test before that fix; waterfall and menu lag chance misses; the waterfall passed on rerun).
+
+## Dec 25: polish for a playtest (Daniel: "the largest update that will really wow them")
+- Title screen: the farm behind it lives through a day (late afternoon, dusk, lamplit night, dawn; about 100 s) and
+  the season and its weather change every day (`WorldView.env`); the crop patch sits in the new garden; the sign and
+  buttons fade in one after another; footer says "Playtest build".
+- Opening: Ruth's radio words are told over the farm at night with the camera drifting along it (`WorldView.cinematic`),
+  on a dark band low on the screen, page count shown, HUD hidden. Other story cards keep the black screen.
+- Fades: a short fade from black through every door and warp (`UI.fade_in`, off when effects are off), a longer one
+  when a game starts, and each morning ("Start the day") with the day's name across the top (`UI.morning_card`).
+- Checks: full run 711/712 (a mine waterfall chance miss); the 103-picture screenshot tour ran with no script errors.

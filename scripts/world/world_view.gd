@@ -20,6 +20,7 @@ var anim_t := 0.0
 var cam_pos := Vector2.ZERO
 var title_map: GameMap
 var title_t := 0.0
+var _was_cine := false
 var drops_fx := []
 var flash := 0.0
 var font: Font
@@ -110,19 +111,30 @@ func snap_camera() -> void:
 	cam_pos = clamp_cam(Game.map, Game.player.pos - Vector2(0, 16) - view_size() / 2.0)
 	cam.position = cam_pos
 
+## Dec 25: while the opening is told (Ruth on the radio), the farm is shown at dusk behind the words, the camera
+## drifting slowly along it, as on the title screen.
+func cinematic() -> bool:
+	return Game.screen == "game" and Game.ui != null and str(Game.ui.overlay.get("type", "")) == "story_card" and not Game.ui.overlay.has("pages")
+
 func env() -> Dictionary:
+	if cinematic():
+		return {"season": "spring", "time": mini(1400, 1290 + int(title_t * 2.0)), "weather": "sun"}
 	if Game.screen != "game" or Game.state.is_empty():
-		return {"season": ["spring", "summer", "autumn", "winter"][int(anim_t / 20.0) % 4], "time": 1150, "weather": "sun"}
+		# Dec 25 (polish for a playtest): the title farm lives through a day, from late afternoon through dusk and a
+		# lamplit night to dawn, about a minute each, and the season (and its weather) changes every day
+		var clock := 600.0 + title_t * 12.0
+		var season: String = ["spring", "summer", "autumn", "winter"][int(clock / 1200.0) % 4]
+		return {"season": season, "time": 360 + int(fmod(clock, 1200.0)), "weather": {"autumn": "rain", "winter": "snow"}.get(season, "sun")}
 	return {"season": Game.season(), "time": int(Game.state.time), "weather": Game.state.weather}
 
 func current_map() -> GameMap:
-	if Game.screen == "game" and Game.map != null:
+	if Game.screen == "game" and Game.map != null and not cinematic():
 		return Game.map
 	if title_map == null:
 		title_map = MapBuilder.homestead(9177)
 		title_map.soil = {}
-		for x in range(16, 26):
-			for y in range(12, 16):
+		for x in range(MapBuilder.HOME_GARDEN.position.x + 1, MapBuilder.HOME_GARDEN.end.x - 1):      # the garden by the house
+			for y in range(MapBuilder.HOME_GARDEN.position.y + 1, MapBuilder.HOME_GARDEN.end.y - 1):
 				title_map.objects.erase(GameMap.k(x, y))
 				title_map.soil[GameMap.k(x, y)] = {"w": 1 if (x + y) % 3 else 0, "crop": {"id": ["potato", "radish", "snapbean"][x % 3], "g": (x * 7 + y) % 9}}
 	return title_map
@@ -134,7 +146,7 @@ func _process(dt: float) -> void:
 	anim_t += dt
 	_dt = dt
 	var m := current_map()
-	if Game.screen == "game" and Game.map != null:
+	if Game.screen == "game" and Game.map != null and not cinematic():
 		var target := clamp_cam(m, Game.player.pos - Vector2(0, 16) - view_size() / 2.0)
 		cam_pos = cam_pos.lerp(target, min(1.0, dt * 12.0))
 		if cam_pos.distance_to(target) < 0.5:
@@ -146,6 +158,8 @@ func _process(dt: float) -> void:
 		cam.position = c.round()
 	else:
 		title_t += dt
+		if cinematic() and _was_cine == false: title_t = 0.0
+		_was_cine = cinematic()
 		var max_x := m.w * 16.0 - view_size().x
 		cam.position = Vector2(round((sin(title_t * 0.05) * 0.5 + 0.5) * max(max_x, 0.0)), min(6 * 16.0, m.h * 16.0 - view_size().y))
 	update_lighting(m)
@@ -154,7 +168,7 @@ func _process(dt: float) -> void:
 	ground_sheet.step(self, m, env().season, Rect2(cam.position, view_size()))
 	# Dec 5: while a window is open the world stands still (World.step stops), so the last picture is kept instead of
 	# drawing every tile and object again each frame behind the menu
-	if Game.screen == "game" and Game.overlay_open() and _drawn_open:
+	if Game.screen == "game" and Game.overlay_open() and _drawn_open and not cinematic():
 		return
 	_drawn_open = Game.screen == "game" and Game.overlay_open()
 	queue_redraw()

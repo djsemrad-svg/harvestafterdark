@@ -102,6 +102,24 @@ func _ready() -> void:
 	overlay_root.mouse_filter = Control.MOUSE_FILTER_STOP
 	overlay_root.visible = false
 	hud.visible = false
+	fade_rect = ColorRect.new()      # Dec 25: a short fade from black through doors and when a game starts
+	fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fade_rect.color = Color(0.02, 0.015, 0.01)
+	fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fade_rect.modulate.a = 0.0
+	root.add_child(fade_rect)
+
+var fade_rect: ColorRect
+var _fade_tw: Tween
+
+## Start from black and fade the picture in (doors, warps, starting or loading a game).
+func fade_in(dur := 0.35) -> void:
+	if fade_rect == null or not Game.settings.get("effects", true): return
+	if _fade_tw != null and _fade_tw.is_valid(): _fade_tw.kill()
+	fade_rect.modulate.a = 1.0
+	_fade_tw = create_tween()
+	_fade_tw.tween_interval(0.04)
+	_fade_tw.tween_property(fade_rect, "modulate:a", 0.0, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 ## The hidden weapons sandbox: Ctrl + Shift + W on the title screen.
 func _unhandled_key_input(e: InputEvent) -> void:
@@ -198,12 +216,20 @@ func _title_main() -> void:
 	row2.add_child(K.button("How to Play", func(): _go("help")))
 	row2.add_child(K.button("Quit", func(): get_tree().quit()))
 	v.add_child(row2)
-	var foot := K.label("Phase 1 build  ·  saves are kept on this computer", 6, Color("#ffe6c0"))
+	var foot := K.label("Playtest build  ·  saves are kept on this computer", 6, Color("#ffe6c0"))
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(foot)
 	if flow.has("msg"):
 		v.add_child(K.label(flow.msg, 7, Color("#ffe6c0")))
 	_center(v, screen_root)
+	# Dec 25: the sign settles in, then the buttons, one row after the other
+	if not flow.get("shown", false):
+		flow.shown = true
+		var tw := create_tween()
+		for i in v.get_child_count():
+			var c := v.get_child(i) as CanvasItem
+			c.modulate.a = 0.0
+			tw.tween_property(c, "modulate:a", 1.0, 0.6 if i == 0 else 0.3).set_delay(0.5 if i == 0 else 0.05)
 
 func _title_simple(title: String, body: Control) -> void:
 	var p := K.panel(320)
@@ -1204,6 +1230,12 @@ func _confirm(yes: bool) -> void:
 	if fn != null:
 		fn.call()
 
+## Dec 25: a new morning fades up with the day's name across the top.
+func morning_card() -> void:
+	if Game.state.is_empty(): return
+	fade_in(0.9)
+	banner("%s, %s %d" % [Game.weekday(), Game.season().capitalize(), Game.day_of_season()])
+
 func _finish_simple() -> void:
 	var then = overlay.get("then")
 	close()
@@ -1219,7 +1251,7 @@ func render_overlay() -> void:
 	var dim := ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.color = Color(0.04, 0.03, 0.02, 0.12 if overlay.type == "dialogue" else 0.45)
-	if overlay.type == "story_card": dim.color = Color(0.02, 0.02, 0.03, 1.0)
+	if overlay.type == "story_card": dim.color = Color(0.02, 0.02, 0.03, 1.0 if overlay.has("pages") else 0.25)      # Dec 25: the opening shows the farm at dusk behind it
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	if overlay.type == "dialogue":
 		dim.gui_input.connect(func(ev): if ev is InputEventMouseButton and ev.pressed: dialogue_next())
@@ -1227,6 +1259,13 @@ func render_overlay() -> void:
 		dim.gui_input.connect(func(ev): if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT: story_card_next())
 	overlay_root.add_child(dim)
 	var body: Control = call("_ov_" + overlay.type)
+	if overlay.type == "story_card" and not overlay.has("pages"):      # Dec 25: low on the screen, the farm above it
+		body.anchor_left = 0.5; body.anchor_right = 0.5; body.anchor_top = 1.0; body.anchor_bottom = 1.0
+		body.offset_top = -28; body.offset_bottom = -28
+		body.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		body.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		overlay_root.add_child(body)
+		return
 	if overlay.type == "dialogue":
 		# pinned to the bottom of the screen, growing upward
 		body.anchor_left = 0.5; body.anchor_right = 0.5; body.anchor_top = 1.0; body.anchor_bottom = 1.0
@@ -1294,7 +1333,7 @@ func _ov_intro() -> Control:
 	v.add_child(K.label("You arrived last night at an abandoned homestead just west of Brightwater, a small town of survivors. The house leaks, the field is overgrown and the pond is full of weeds. It's a start.", 7, null, true))
 	v.add_child(K.label(("Survivor Mode: watch your hunger and thirst, drink at the hand pump outside, and keep clear of the infected. A single bite sends you back to your last night of sleep.") if Game.is_survivor() else ("Adventure Mode: enjoy the world at your own pace. Food and water are optional boosts, and the infected only cause ordinary damage."), 7, K.INK_SOFT, true))
 	v.add_child(_controls_box())
-	v.add_child(K.button("Begin the first day", close, "big"))
+	v.add_child(K.button("Begin the first day", func(): close(); morning_card(), "big"))
 	for c in v.get_children():
 		if c is Label: c.custom_minimum_size.x = 340
 	return pw[0]
@@ -1310,10 +1349,18 @@ func _ov_story_card() -> Control:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.custom_minimum_size.x = 300
 	v.add_child(l)
-	var hint := K.label("Click to continue", 7, Color("#8a8070"))
+	var hint := K.label("Click to continue  (%d of %d)" % [i + 1, pages.size()], 7, Color("#8a8070"))
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(hint)
-	return v
+	if overlay.has("pages"): return v
+	hud.visible = false      # just the farm and the words
+	# Dec 25: over the dusk farm, the words sit on a dark band low on the screen and fade in page by page
+	var band := PanelContainer.new()
+	band.add_theme_stylebox_override("panel", K.sb(Color(0.03, 0.025, 0.02, 0.82), Color(0, 0, 0, 0), 0, 0, Color(0, 0, 0, 0), 0, 12))
+	band.add_child(v)
+	l.modulate.a = 0.0
+	create_tween().tween_property(l, "modulate:a", 1.0, 0.6)
+	return band
 
 func story_card_next() -> void:
 	var pages: Array = overlay.get("pages", Story.OPENING)
@@ -1324,6 +1371,7 @@ func story_card_next() -> void:
 		render_overlay()
 	else:
 		var then: String = overlay.get("then", "intro")
+		if not overlay.has("pages") and not Game.state.is_empty(): hud.visible = true
 		close()
 		if then != "": open(then)
 
@@ -1528,7 +1576,7 @@ func _ov_report() -> Control:
 			ll.custom_minimum_size.x = 320
 			v.add_child(ll)
 	v.add_child(K.label("Game saved." if r.get("saved", false) else "The game could not be saved.", 7, K.MOSS if r.get("saved", false) else K.DANGER))
-	v.add_child(K.button("Start the day", _finish_simple, "big"))
+	v.add_child(K.button("Start the day", func(): _finish_simple(); morning_card(), "big"))
 	return pw[0]
 
 func _ov_notices() -> Control:

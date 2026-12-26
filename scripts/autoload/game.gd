@@ -1204,6 +1204,7 @@ func start_session() -> void:
 	sync_animals(true)
 	if ui:
 		ui.enter_game()
+		ui.fade_in(0.9)      # Dec 25: the farm fades up from black
 	Sfx.play_music(season())
 	state_loaded.emit()
 
@@ -1339,6 +1340,7 @@ func change_map(id: String, tx: int, ty: int, dir: String, opts := {}) -> void:
 		contract_event("enter", {"map": id})
 	if not opts.get("silent", false):
 		Sfx.play("ladder" if id == "mine" else "door")
+		if ui: ui.fade_in(0.3)      # Dec 25
 		var label := ""
 		if id == "mine": label = "Old Mine, Floor %d (%s)" % [m.floor_n, m.band.name]
 		elif id == "homestead": label = state.property_name
