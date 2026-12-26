@@ -118,12 +118,19 @@ static func _nature(m: GameMap, r: RandomNumberGenerator, gaps: Array, trees: fl
 			for d in dense:
 				if (d[0] as Rect2i).has_point(Vector2i(x, y)): t = float(d[1])
 			var v := r.randf()
+			if v < t and _tree_near(m, x, y): v = t + r.randf() * (1.0 - t)      # no tree right beside another: the crowns still meet, with far less drawn on top of each other (lag)
 			if v < t: m.add_obj(x, y, "pine" if r.randf() < 0.3 else "tree")
 			elif v < t + weeds: m.add_obj(x, y, "weeds")
 			elif v < t + weeds + 0.025: m.add_obj(x, y, "twig")
 			elif v < t + weeds + 0.04: m.add_obj(x, y, "rock")
 			elif v < t + weeds + 0.06: m.add_obj(x, y, "bush")
 			elif v < t + weeds + 0.075: m.add_obj(x, y, "flower_patch")
+
+static func _tree_near(m: GameMap, x: int, y: int) -> bool:
+	for d in [Vector2i(-1, 0), Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1)]:
+		var o = m.get_obj(x + d.x, y + d.y)
+		if o != null and str(o.type) in ["tree", "pine"]: return true
+	return false
 
 ## A building you can enter, like the coast's: the outdoor structure and its room.
 static func _building(m: GameMap, out: Dictionary, b: Dictionary) -> Dictionary:
@@ -294,6 +301,9 @@ static func setup(maps: Dictionary) -> void:
 		for y in range(FARM_GAP.position.y, FARM_GAP.end.y):
 			for x in range(FARM_GAP.position.x + 1, FARM_GAP.end.x - 1): h.set_tile(x, y, "dirt")
 		h.clear.append(FARM_GAP)
+		var sx := FARM_GAP.end.x - 1      # a signpost where the trail starts, so the way south is easy to find
+		if h.get_obj(sx, FARM_GAP.position.y) == null:
+			h.add_obj(sx, FARM_GAP.position.y, "sign", {"text": "A hand-painted signpost: SOUTH TRAIL. Willow Grove, the Miller place, Hollis Farm. Someone has added, in pencil: \"Watch for wanderers.\""})
 		if not h.warps.any(func(w): return w.get("to", "") == "willow_grove"):
 			h.warps.append({"x": FARM_EXIT.position.x, "y": FARM_EXIT.position.y, "w": FARM_EXIT.size.x, "h": 1, "to": "willow_grove", "tx": 30, "ty": 1, "dir": "down"})
 	var c: GameMap = maps.get("coast")

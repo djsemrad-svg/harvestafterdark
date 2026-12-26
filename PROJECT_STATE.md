@@ -2487,3 +2487,11 @@ no license file, source unknown, not known to be LimeZu.
 - Test in `--only=countryside`.
 - Tests `--only=countryside` (5): both ways, landing tiles, every exit walkable, the coast lock, loot, old saves.
   Full run stopped by a restart after 714 checks; its four misses (districts, bites, radio, packart) passed alone.
+
+## Dec 25 late: playtest check of the new countryside (not pushed yet)
+- Lag check on the new maps (lagbench route copy, llvmpipe here, so only relative numbers count): Willow Grove noon
+  was about 22% slower than the big farm (slow frames 43% slower), from tree crowns piled on each other. `_nature`
+  now never puts a tree right beside another (left, up-left, up, up-right): the grove still looks full, and Willow
+  Grove noon is now level with the big farm (66.1 vs 64.6 typical), Hollis close behind.
+- A signpost at the top of the farm's south trail (SOUTH TRAIL. Willow Grove, the Miller place, Hollis Farm).
+- Screenshot tour: 103 pictures, no script errors. Full tests 716/718; districts and highlands misses pass alone.
