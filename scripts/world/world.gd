@@ -676,6 +676,9 @@ func place_at(t: Vector2i, id: String) -> void:
 
 # ================================================================ drops and particles
 func spawn_drop(id: String, qty: int, at: Vector2) -> void:
+	if not Data.items.has(id):      # Dec 26: an unknown item on the ground broke pickups (Daniel's log); say which, drop nothing
+		push_warning("spawn_drop: no item called \"%s\"" % id)
+		return
 	var rng: RandomNumberGenerator = Game.rng
 	for i in qty:
 		Game.map.drops.append({"id": id, "qty": 1, "pos": at + Vector2(rng.randf_range(-3, 3), 2), "z": 0.0, "vz": 50 + rng.randf() * 40,
@@ -712,6 +715,10 @@ func update_drops(dt: float) -> void:
 						break
 				drops.remove_at(i)
 				Sfx.play("pickup")
+			continue
+		if not Data.items.has(d.id):      # Dec 26: an unknown item on the ground; clear it instead of erroring every frame
+			push_warning("drop of unknown item \"%s\" removed" % d.id)
+			drops.remove_at(i)
 			continue
 		if dist < 44 and Game.can_fit(d.id, d.qty):
 			d.pos += to.normalized() * min(150 * dt, dist)

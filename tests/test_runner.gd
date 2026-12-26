@@ -7470,6 +7470,15 @@ func run_dropping() -> void:
 		if G.state.inventory[i] != null and G.state.inventory[i].id == "hoe": tidx = i
 	check("Tools can't be dropped", not G.drop_from_slot(tidx, 1) and G.count_item("hoe") == 1)
 
+	# Dec 26 (Daniel's log): an unknown item on the ground is cleared, not an error every frame
+	var mw = main.world
+	var before: int = G.map.drops.size()
+	mw.spawn_drop("no_such_item", 1, G.player.pos)
+	var none_made: bool = G.map.drops.size() == before
+	G.map.drops.append({"id": "no_such_item", "qty": 1, "pos": G.player.pos + Vector2(4, 0), "z": 0.0, "vz": 0.0, "vel": Vector2.ZERO, "t": 1.0})
+	mw.update_drops(0.016)
+	check("Ground items: an unknown item id is never made, and one already on the ground is cleared",
+		none_made and not G.map.drops.any(func(d): return d.id == "no_such_item"), "made=%s left=%d" % [not none_made, G.map.drops.size()])
 func run_hud() -> void:
 	# Nov 23: the compact HUD
 	var G = Game
